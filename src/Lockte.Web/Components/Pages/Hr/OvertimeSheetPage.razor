@@ -61,18 +61,22 @@
 <MudPaper Class="pa-4 mb-4" Outlined="true">
     <MudText Typo="Typo.subtitle1" Class="mb-2 d-flex align-center gap-1"><MudIcon Icon="@Icons.Material.Filled.PersonAdd" Size="Size.Small" />เพิ่มพนักงานทำ OT</MudText>
     <MudGrid Spacing="2" Class="align-end">
-        <MudItem xs="12" md="4">
+        <MudItem xs="12" md="5">
             <MudAutocomplete T="OvertimeSheetEmployee" Value="picked" ValueChanged="Pick" Label="รหัส (รหัส หรือ ชื่อ)"
                              SearchFunc="FindEmployeesAsync" ToStringFunc="@(e => e is null ? "" : $"{e.Code}  {e.Name}{(e.IsAbsent ? "  (ไม่มาทำงาน)" : "")}")"
                              Clearable="true" ResetValueOnEmptyText="true" MaxItems="50" />
         </MudItem>
-        <MudItem xs="6" sm="3" md="2">
+        <MudItem xs="12" sm="4" md="3">
+            <MudDatePicker Editable="true" Date="day" DateChanged="SetDayAsync" Label="วันที่ทำ"
+                           Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" />
+        </MudItem>
+        <MudItem xs="6" sm="4" md="2">
             <TimeBox @bind-Text="workIn" Label="เวลาเข้า" Choices="choices.StartTimes" />
         </MudItem>
-        <MudItem xs="6" sm="3" md="2">
+        <MudItem xs="6" sm="4" md="2">
             <TimeBox @bind-Text="workOut" Label="เวลาออก" Choices="After(choices.EndTimes, workIn)" />
         </MudItem>
-        <MudItem xs="6" sm="3" md="1">
+        <MudItem xs="6" sm="3" md="2">
             <MudSelect T="int" @bind-Value="restMinutes" Label="เวลาพัก">
                 @foreach (var m in ShiftDto.RestMinuteChoices)
                 {
@@ -80,7 +84,7 @@
                 }
             </MudSelect>
         </MudItem>
-        <MudItem xs="6" sm="3" md="3">
+        <MudItem xs="6" sm="9" md="3">
             <MudSelect T="string" @bind-Value="type" Label="ประเภท">
                 @foreach (var t in WorkTypes.Codes)
                 {
@@ -88,11 +92,7 @@
                 }
             </MudSelect>
         </MudItem>
-        <MudItem xs="12" sm="6" md="3">
-            <MudDatePicker Editable="true" Date="day" DateChanged="SetDayAsync" Label="วันที่ทำ"
-                           Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" />
-        </MudItem>
-        <MudItem xs="12" md="7">
+        <MudItem xs="12" md="5">
             <MudTextField @bind-Value="memo" Label="หมายเหตุ / งานที่ทำ" MaxLength="OvertimeSheetRegistry.MemoLength" />
         </MudItem>
         <MudItem xs="12" md="2">
