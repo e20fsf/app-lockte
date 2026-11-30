@@ -23,7 +23,8 @@
    for both when either is เวลาทั้งหมด). พิมพ์ takes the filters as they are now (as ค้นหา does first), so a แผนก just chosen is the
    sheet's.
    แก้ครั้งที่ 14: ค้นหา is วันที่, แผนก, เวลาเข้า, เวลาออก only (รหัส, หมายเหตุ, เวลาพัก, ประเภท were the add box's twice). พิมพ์ keeps the times
-   of the last ค้นหา and always has the people just added, so people added at different times print on one sheet. *@
+   of the last ค้นหา and always has the people just added, so people added at different times print on one sheet. Then (same round, after
+   using it) the add box has its own เวลาเข้า / เวลาออก again: ค้นหา's two only filter. *@
 <PageTitle>พิมพ์ใบขออนุมัติทำล่วงเวลา — LOCKTE</PageTitle>
 <h1 class="mb-4">พิมพ์ใบขออนุมัติทำงานล่วงเวลา</h1>
 
@@ -59,12 +60,18 @@
 <MudPaper Class="pa-4 mb-4" Outlined="true">
     <MudText Typo="Typo.subtitle1" Class="mb-2 d-flex align-center gap-1"><MudIcon Icon="@Icons.Material.Filled.PersonAdd" Size="Size.Small" />เพิ่มพนักงานทำ OT</MudText>
     <MudGrid Spacing="2" Class="align-end">
-        <MudItem xs="12" md="6">
+        <MudItem xs="12" md="4">
             <MudAutocomplete T="OvertimeSheetEmployee" Value="picked" ValueChanged="Pick" Label="รหัส (รหัส หรือ ชื่อ)"
                              SearchFunc="FindEmployeesAsync" ToStringFunc="@(e => e is null ? "" : $"{e.Code}  {e.Name}{(e.IsAbsent ? "  (ไม่มาทำงาน)" : "")}")"
                              Clearable="true" ResetValueOnEmptyText="true" MaxItems="50" />
         </MudItem>
         <MudItem xs="6" sm="3" md="2">
+            <TimeBox @bind-Text="workIn" Label="เวลาเข้า" Choices="choices.StartTimes" />
+        </MudItem>
+        <MudItem xs="6" sm="3" md="2">
+            <TimeBox @bind-Text="workOut" Label="เวลาออก" Choices="After(choices.EndTimes, workIn)" />
+        </MudItem>
+        <MudItem xs="6" sm="3" md="1">
             <MudSelect T="int" @bind-Value="restMinutes" Label="เวลาพัก">
                 @foreach (var m in ShiftDto.RestMinuteChoices)
                 {
@@ -72,7 +79,7 @@
                 }
             </MudSelect>
         </MudItem>
-        <MudItem xs="6" sm="9" md="4">
+        <MudItem xs="6" sm="3" md="3">
             <MudSelect T="string" @bind-Value="type" Label="ประเภท">
                 @foreach (var t in WorkTypes.Codes)
                 {
@@ -89,7 +96,7 @@
         </MudItem>
     </MudGrid>
     <MudText Typo="Typo.caption" Class="d-block mt-2">
-        คนที่เพิ่มใช้เวลาเข้า @TimeLabel(findIn) – เวลาออก @TimeLabel(findOut) จากกล่องค้นหา บันทึกเป็นวันที่ @ThaiDate.Format(Day) และขึ้นในตารางเป็นแถว "ใหม่"
+        คนที่เพิ่มบันทึกเป็นวันที่ @ThaiDate.Format(Day) และขึ้นในตารางเป็นแถว "ใหม่"
     </MudText>
 </MudPaper>
 
@@ -182,7 +189,9 @@
     private string? findIn = AllTimes, findOut = AllTimes;
     private OvertimeDayFilter applied = new(DateOnly.FromDateTime(DateTime.Today));
 
-    // เพิ่มพนักงานทำ OT (เวลาเข้า / เวลาออก are findIn / findOut, แก้ครั้งที่ 13)
+    // เพิ่มพนักงานทำ OT (แก้ครั้งที่ 14: its own เวลาเข้า / เวลาออก again, 17:20–20:20 to start as before แก้ครั้งที่ 13)
+    private static readonly TimeOnly DefaultIn = new(17, 20), DefaultOut = new(20, 20);
+    private string? workIn, workOut;
     private int restMinutes;
     private string? type;
     private OvertimeSheetEmployee? picked;
@@ -212,7 +221,6 @@
     private static IReadOnlyList<TimeOnly> After(IReadOnlyList<TimeOnly> times, string? start)
         => FilterTime(start) is { } s ? [.. times.Where(t => t > s)] : times;
 
-    private static string TimeLabel(string? text) => FilterTime(text) is { } t ? TimeText.Format(t) : "(ยังไม่ได้เลือก)";
 
     /// <summary>ค้นหา: the filters as they are now become the table and the sheet; the date's ไม่มาทำงาน marks come with them.</summary>
     private async Task SearchAsync()
@@ -240,6 +248,8 @@
 
     private void ResetEntry()
     {
+        workIn = TimeText.Format(DefaultIn);
+        workOut = TimeText.Format(DefaultOut);
         restMinutes = 0;
         type = WorkTypes.Overtime;
         picked = null;
@@ -264,15 +274,14 @@
     }
 
     /// <summary>
-    /// #411: the line keeps the times, rest and type as they are when it is added, so one sheet can hold several shifts. แก้ครั้งที่ 13: the
-    /// times are ค้นหา's เวลาเข้า / เวลาออก.
+    /// #411: the line keeps the times, rest and type as they are when it is added, so one sheet can hold several shifts.
     /// </summary>
     private bool AddLine()
     {
         if (picked is null) return false;
-        if (FilterTime(findIn) is not { } start || FilterTime(findOut) is not { } end)
+        if (!TimeText.TryParse(workIn, out var parsedIn) || !TimeText.TryParse(workOut, out var parsedOut) || parsedIn is not { } start || parsedOut is not { } end)
         {
-            Snackbar.Add("กรุณาเลือกเวลาเข้าและเวลาออกในกล่องค้นหาก่อน (ชั่วโมง:นาที เช่น 17:20)", Severity.Error);
+            Snackbar.Add("เวลาเข้าและเวลาออกต้องเป็น ชั่วโมง:นาที เช่น 17:20", Severity.Error);
             return false;
         }
         lines.Add(new LineForm { Employee = picked, Memo = memo, WorkIn = start, WorkOut = end, RestMinutes = restMinutes, Type = type ?? WorkTypes.Overtime });
@@ -285,8 +294,8 @@
     {
         // A picked employee not yet added is on the sheet too: the legacy subform saved the row being keyed.
         if (picked is not null && !AddLine()) return;
-        // แก้ครั้งที่ 13: a วันที่ or แผนก changed without ค้นหา is the sheet's too. แก้ครั้งที่ 14: but not เวลาเข้า / เวลาออก — they are
-        // picked to add people, so the sheet keeps the times of the last ค้นหา (what the table shows) and the people just added, whatever their times.
+        // แก้ครั้งที่ 13: a วันที่ or แผนก changed without ค้นหา is the sheet's too. แก้ครั้งที่ 14: but not เวลาเข้า / เวลาออก — the sheet
+        // keeps the times of the last ค้นหา (what the table shows) and the people just added, whatever their times.
         var list = applied with { Date = Day, DepartmentId = departmentId };
         if (list.Date != applied.Date) await LoadChoicesAsync(list.Date);
         applied = list;
