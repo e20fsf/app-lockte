@@ -155,6 +155,36 @@ public sealed class HrDocumentTests(LocalDbFixture db)
         Assert.Equal((0, 0), (form.VerbalWarnings, form.WrittenWarnings));
     }
 
+    [Fact] // แก้ครั้งที่ 13: ย้ายข้อมูลการลางาน / ใบเตือน takes the rows off the leave form; the warnings of the year are counted by level
+    public async Task The_leave_form_leaves_out_moved_leave_and_warnings()
+    {
+        var employee = await NewEmployeeAsync(new EmployeeInput { Name = "นาง ย้ายแล้ว", Sex = "F", StartDate = Today.AddYears(-3), DailyWage = 400 });
+        var early = new DateOnly(Today.Year, 1, 3);
+        var late = new DateOnly(Today.Year, 1, 20);
+        foreach (var (from, days) in new[] { (early, 2.0), (late, 1.0) })
+        {
+            var saved = await AsHrAsync(s => s.Get<LeaveRegistry>().SaveAsync(
+                new LeaveInput(null, employee.Id, null, from, from, null, null, days, "1", false, null, null, null)));
+            Assert.True(saved.Save.Succeeded, string.Join(", ", saved.Save.Errors));
+        }
+        foreach (var (date, level) in new[] { (early, WarningLevels.Verbal), (late, WarningLevels.Verbal), (late, WarningLevels.Written), (early.AddYears(-1), WarningLevels.Written) })
+        {
+            var saved = await AsHrAsync(s => s.Get<WarningRegistry>().SaveAsync(new WarningInput(null, date, employee.Id, level, null, null)));
+            Assert.True(saved.Succeeded, string.Join(", ", saved.Errors));
+        }
+
+        var before = (await AsHrAsync(s => s.Get<HrDocumentDirectory>().GetLeaveFormAsync(employee.Id)))!;
+        Assert.Equal(3, before.TotalDays);
+        Assert.Equal((2, 1), (before.VerbalWarnings, before.WrittenWarnings));
+
+        await AsHrAsync(s => s.Get<LeaveRegistry>().MoveAsync(early, early.AddDays(1), true));
+        await AsHrAsync(s => s.Get<WarningRegistry>().MoveAsync(early, early.AddDays(1), true));
+        var after = (await AsHrAsync(s => s.Get<HrDocumentDirectory>().GetLeaveFormAsync(employee.Id)))!;
+
+        Assert.Equal(1, after.TotalDays);
+        Assert.Equal((1, 1), (after.VerbalWarnings, after.WrittenWarnings));
+    }
+
     [Fact] // no leave this year → total and types print blank; under 90 days the X goes in รอบรรจุ
     public async Task A_new_employee_without_leave_has_no_totals_and_is_waiting_for_probation()
     {
