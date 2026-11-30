@@ -21,7 +21,9 @@
    GRED_2 = "NO" flag was for (never cleared here).
    แก้ครั้งที่ 13: เวลาเข้า / เวลาออก are one pair, in ค้นหา — they filter the table and are the times of the people added (เพิ่มในใบ asks
    for both when either is เวลาทั้งหมด). พิมพ์ takes the filters as they are now (as ค้นหา does first), so a แผนก just chosen is the
-   sheet's. *@
+   sheet's.
+   แก้ครั้งที่ 14: ค้นหา is วันที่, แผนก, เวลาเข้า, เวลาออก only (รหัส, หมายเหตุ, เวลาพัก, ประเภท were the add box's twice). พิมพ์ keeps the times
+   of the last ค้นหา and always has the people just added, so people added at different times print on one sheet. *@
 <PageTitle>พิมพ์ใบขออนุมัติทำล่วงเวลา — LOCKTE</PageTitle>
 <h1 class="mb-4">พิมพ์ใบขออนุมัติทำงานล่วงเวลา</h1>
 
@@ -42,34 +44,10 @@
             </MudSelect>
         </MudItem>
         <MudItem xs="12" sm="6" md="3">
-            <MudTextField @bind-Value="findCode" Label="รหัสพนักงาน" Placeholder="ทั้งหมด" Clearable="true" />
-        </MudItem>
-        <MudItem xs="12" sm="6" md="3">
-            <MudTextField @bind-Value="findMemo" Label="หมายเหตุ / งานที่ทำ" Placeholder="ทั้งหมด" Clearable="true" />
-        </MudItem>
-        <MudItem xs="12" sm="6" md="3">
             <TimeBox @bind-Text="findIn" Label="เวลาเข้า" Choices="choices.StartTimes" AllText="@AllTimes" />
         </MudItem>
         <MudItem xs="12" sm="6" md="3">
             <TimeBox @bind-Text="findOut" Label="เวลาออก" Choices="After(choices.EndTimes, findIn)" AllText="@AllTimes" />
-        </MudItem>
-        <MudItem xs="12" sm="6" md="3">
-            <MudSelect T="int?" @bind-Value="findRest" Label="เวลาพัก (นาที)" ToStringFunc="@(m => m is null ? AllText : m.ToString())">
-                <MudSelectItem T="int?" Value="null">@AllText</MudSelectItem>
-                @foreach (var m in ShiftDto.RestMinuteChoices)
-                {
-                    <MudSelectItem T="int?" Value="m">@m</MudSelectItem>
-                }
-            </MudSelect>
-        </MudItem>
-        <MudItem xs="12" sm="6" md="3">
-            <MudSelect T="string" @bind-Value="findType" Label="ประเภท" ToStringFunc="@(t => t is null ? AllText : WorkTypes.Label(t))">
-                <MudSelectItem T="string" Value="null">@AllText</MudSelectItem>
-                @foreach (var t in OvertimeSheetRegistry.OvertimeTypes)
-                {
-                    <MudSelectItem T="string" Value="t">@WorkTypes.Label(t)</MudSelectItem>
-                }
-            </MudSelect>
         </MudItem>
     </MudGrid>
     <MudStack Row="true" Spacing="2" Justify="Justify.FlexEnd" Class="mt-4">
@@ -201,8 +179,7 @@
     // ค้นหา (applied only by the button)
     private DateTime? day = DateTime.Today;
     private int? departmentId;
-    private string? findCode, findMemo, findIn = AllTimes, findOut = AllTimes, findType;
-    private int? findRest;
+    private string? findIn = AllTimes, findOut = AllTimes;
     private OvertimeDayFilter applied = new(DateOnly.FromDateTime(DateTime.Today));
 
     // เพิ่มพนักงานทำ OT (เวลาเข้า / เวลาออก are findIn / findOut, แก้ครั้งที่ 13)
@@ -240,7 +217,7 @@
     /// <summary>ค้นหา: the filters as they are now become the table and the sheet; the date's ไม่มาทำงาน marks come with them.</summary>
     private async Task SearchAsync()
     {
-        var filter = new OvertimeDayFilter(Day, departmentId, FilterTime(findIn), FilterTime(findOut), findRest, findType, findCode, findMemo);
+        var filter = new OvertimeDayFilter(Day, departmentId, FilterTime(findIn), FilterTime(findOut));
         if (filter.Date != applied.Date || choices.Employees.Count == 0) await LoadChoicesAsync(filter.Date);
         applied = filter;
         printed = await Services.RunAsync<OvertimeSheetRegistry, IReadOnlyList<OvertimeSheetLine>>(r => r.GetDayLinesAsync(filter));
@@ -248,7 +225,7 @@
 
     private async Task ClearAsync()
     {
-        (departmentId, findCode, findMemo, findIn, findOut, findRest, findType) = (null, null, null, AllTimes, AllTimes, null, null);
+        (departmentId, findIn, findOut) = (null, AllTimes, AllTimes);
         await SearchAsync();
     }
 
@@ -308,9 +285,11 @@
     {
         // A picked employee not yet added is on the sheet too: the legacy subform saved the row being keyed.
         if (picked is not null && !AddLine()) return;
-        // แก้ครั้งที่ 13: a แผนก (or any filter) changed without ค้นหา is the sheet's too
-        await SearchAsync();
-        var list = applied;
+        // แก้ครั้งที่ 13: a วันที่ or แผนก changed without ค้นหา is the sheet's too. แก้ครั้งที่ 14: but not เวลาเข้า / เวลาออก — they are
+        // picked to add people, so the sheet keeps the times of the last ค้นหา (what the table shows) and the people just added, whatever their times.
+        var list = applied with { Date = Day, DepartmentId = departmentId };
+        if (list.Date != applied.Date) await LoadChoicesAsync(list.Date);
+        applied = list;
         var input = new OvertimeSheetInput(list.Date, list.DepartmentId, null, null, restMinutes, type ?? WorkTypes.Overtime,
             lines.Select(l => new OvertimeSheetLineInput(l.Employee.Id, l.Memo, l.WorkIn, l.WorkOut, l.RestMinutes, l.Type)).ToList(), list);
         busy = true;

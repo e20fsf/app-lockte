@@ -203,6 +203,26 @@ public sealed class OvertimeSheetTests(LocalDbFixture db)
         Assert.Equal([keyedElsewhere.Code], printed.Sheet!.Lines.Select(l => l.EmployeeCode)); // the sheet prints what the screen lists
     }
 
+    [Fact] // แก้ครั้งที่ 14: พิมพ์รวมใบเดียวกัน — คนที่เพิ่มเวลาต่างกันอยู่ในใบเดียว แม้รายการค้นหากรองเวลาเข้าไว้
+    public async Task The_people_just_added_are_on_the_sheet_whatever_the_list_filters_by_time()
+    {
+        var day = NewDay();
+        var department = await NewDepartmentAsync();
+        var early = await NewEmployeeAsync(departmentId: department.Id);
+        var late = await NewEmployeeAsync(departmentId: department.Id);
+        var before = await NewEmployeeAsync(departmentId: department.Id);
+        await PrintAsync(Sheet(day, department.Id, new OvertimeSheetLineInput(before.Id, "ก่อนหน้า", new TimeOnly(15, 20), new TimeOnly(18, 20))));
+
+        var outcome = await PrintAsync(Sheet(day, department.Id,
+                new OvertimeSheetLineInput(early.Id, "ช่วงแรก", new TimeOnly(15, 20), new TimeOnly(18, 20)),
+                new OvertimeSheetLineInput(late.Id, "ช่วงหลัง", new TimeOnly(17, 20), new TimeOnly(20, 20)))
+            with { List = new OvertimeDayFilter(day, department.Id, new TimeOnly(17, 20), new TimeOnly(20, 20)) });
+
+        Assert.True(outcome.Result.Succeeded, string.Join(", ", outcome.Result.Errors));
+        // both just added, by code; the row saved before at 15:20 stays off as the list filters it out
+        Assert.Equal(new[] { early.Code, late.Code }.Order(StringComparer.Ordinal), outcome.Sheet!.Lines.Select(l => l.EmployeeCode));
+    }
+
     [Fact] // แก้ครั้งที่ 12 (ค้นหา): เวลาออก เวลาพัก ประเภท รหัส (ขึ้นต้น) หมายเหตุ (มีคำ) — ว่าง = ทั้งหมด
     public async Task The_search_filters_by_end_time_rest_type_code_and_memo()
     {

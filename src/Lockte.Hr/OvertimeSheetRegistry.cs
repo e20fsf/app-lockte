@@ -99,6 +99,7 @@ public sealed class OvertimeSheetRegistry(HrDbContext db, OrgDirectory org)
         var employees = await db.Employees.Where(e => ids.Contains(e.Id)).ToDictionaryAsync(e => e.Id);
         if (employees.Count != ids.Count) return Refused("ไม่พบพนักงานที่เลือก");
 
+        var rows = new List<WorkTime>();
         foreach (var line in lines)
         {
             var row = new WorkTime
@@ -107,11 +108,15 @@ public sealed class OvertimeSheetRegistry(HrDbContext db, OrgDirectory org)
                 WorkIn = line.WorkIn, WorkOut = line.WorkOut, RestMinutes = line.RestMinutes,
             };
             db.WorkTimes.Add(row);
+            rows.Add(row);
             db.OvertimeSheetEntries.Add(new OvertimeSheetEntry { WorkTime = row, DepartmentId = input.DepartmentId, Memo = line.Memo });
         }
         await db.SaveChangesAsync();
 
-        var sheet = new OvertimeSheet(date, departmentName, type, await GetDayLinesAsync(input.List ?? new OvertimeDayFilter(date, input.DepartmentId)));
+        // แก้ครั้งที่ 14: the lines just saved are on the sheet whatever the list's filters (people added at 15:20 and at 17:20 print together)
+        var saved = rows.Select(r => r.Id).ToHashSet();
+        var sheet = new OvertimeSheet(date, departmentName, type,
+            await GetDayLinesAsync(input.List ?? new OvertimeDayFilter(date, input.DepartmentId), saved));
         return new OvertimeSheetOutcome(ServiceResult.Ok(lines.Count), sheet);
     }
 
@@ -134,7 +139,10 @@ public sealed class OvertimeSheetRegistry(HrDbContext db, OrgDirectory org)
     /// แก้ครั้งที่ 12 (ค้นหา): <see cref="GetDayLinesAsync(DateOnly, int?, TimeOnly?)"/> with every filter of <paramref name="filter"/>; the
     /// รหัส matches from its start and the หมายเหตุ anywhere, both ignoring case.
     /// </summary>
-    public async Task<IReadOnlyList<OvertimeSheetLine>> GetDayLinesAsync(OvertimeDayFilter filter)
+    public Task<IReadOnlyList<OvertimeSheetLine>> GetDayLinesAsync(OvertimeDayFilter filter) => GetDayLinesAsync(filter, null);
+
+    /// <summary>The day's lines of <paramref name="filter"/>, and the เวลาทำงาน rows <paramref name="alsoIds"/> whatever the filter.</summary>
+    private async Task<IReadOnlyList<OvertimeSheetLine>> GetDayLinesAsync(OvertimeDayFilter filter, IReadOnlySet<int>? alsoIds)
     {
         var (date, departmentId, workIn) = (filter.Date, filter.DepartmentId, filter.WorkIn);
         var code = string.IsNullOrWhiteSpace(filter.EmployeeCode) ? null : filter.EmployeeCode.Trim();
@@ -155,7 +163,8 @@ public sealed class OvertimeSheetRegistry(HrDbContext db, OrgDirectory org)
             .ToListAsync();
         var departments = (await org.GetDepartmentsAsync()).ToDictionary(d => d.Id, d => DepartmentLabel(d.Name));
         return rows
-            .Where(r => (departmentId is null || r.DepartmentId == departmentId) && (workIn is null || r.WorkIn == workIn)
+            .Where(r => alsoIds?.Contains(r.Id) == true
+                        || (departmentId is null || r.DepartmentId == departmentId) && (workIn is null || r.WorkIn == workIn)
                         && (filter.WorkOut is null || r.WorkOut == filter.WorkOut) && (filter.RestMinutes is null || r.RestMinutes == filter.RestMinutes)
                         && (type is null || r.Type == type) && (code is null || r.Code.StartsWith(code, StringComparison.OrdinalIgnoreCase))
                         && (memo is null || (r.Memo ?? "").Contains(memo, StringComparison.OrdinalIgnoreCase)))
