@@ -17,16 +17,18 @@ public sealed class OvertimeSheetRegistry(HrDbContext db, OrgDirectory org)
     public const int MemoLength = 255;
 
     /// <summary>
-    /// เวลาเข้า / เวลาออก offered besides the OT times of the shifts (#356, UAT-20): the one place these are listed. The box still takes
-    /// any other time typed.
+    /// แก้ครั้งที่ 13: the เวลาเข้า the box offers, as the user listed them (they replace the shifts' OT times and the extras of #356);
+    /// the one place these are listed. The box still takes any other time typed.
     /// </summary>
-    public static IReadOnlyList<TimeOnly> ExtraStartTimes { get; } = [new(15, 20), new(15, 0), new(16, 0), new(17, 0)];
+    public static IReadOnlyList<TimeOnly> StartTimes { get; } = Times(
+        "06:00", "07:00", "08:00", "09:00", "10:00", "11:00", "15:00", "15:20", "16:00", "16:20", "17:00", "17:20");
 
-    public static IReadOnlyList<TimeOnly> ExtraEndTimes { get; } = [new(18, 20), new(15, 0), new(16, 0), new(17, 0), new(18, 0), new(19, 0), new(20, 0)];
+    /// <summary>แก้ครั้งที่ 13: the เวลาออก the box offers, as the user listed them; see <see cref="StartTimes"/>.</summary>
+    public static IReadOnlyList<TimeOnly> EndTimes { get; } = Times(
+        "15:00", "15:20", "16:00", "17:00", "17:20", "18:00", "18:20", "19:00", "19:20", "20:00", "20:20", "21:00", "21:20", "22:00", "22:20", "23:20");
 
-    /// <summary>The times of the shifts and the extras, each once, earliest first.</summary>
-    public static IReadOnlyList<TimeOnly> WithExtras(IEnumerable<TimeOnly> shiftTimes, IEnumerable<TimeOnly> extras)
-        => [.. shiftTimes.Concat(extras).Distinct().Order()];
+    private static IReadOnlyList<TimeOnly> Times(params string[] times)
+        => [.. times.Select(t => TimeOnly.ParseExact(t, "HH:mm", System.Globalization.CultureInfo.InvariantCulture)).Order()];
 
     /// <summary>
     /// #411: the แผนก the master data calls "ทั่วไป" (everyone, no one แผนก) is offered and printed as "แผนกรวม" on this sheet; the name of the
@@ -51,10 +53,7 @@ public sealed class OvertimeSheetRegistry(HrDbContext db, OrgDirectory org)
             .Select(e => new OvertimeSheetEmployee(e.Id, e.Code, e.Name,
                 e.DepartmentId is { } d ? departments.GetValueOrDefault(d) : null, e.Duty, absent.Contains(e.Id)))
             .ToList();
-        var shifts = await org.GetShiftsAsync();
-        return new OvertimeSheetChoices(employees,
-            WithExtras(shifts.Select(s => s.OvertimeIn).OfType<TimeOnly>(), ExtraStartTimes),
-            WithExtras(shifts.Select(s => s.OvertimeOut).OfType<TimeOnly>(), ExtraEndTimes));
+        return new OvertimeSheetChoices(employees, StartTimes, EndTimes);
     }
 
     /// <summary>

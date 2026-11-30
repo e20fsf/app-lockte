@@ -15,15 +15,20 @@ public sealed class HrDocumentDirectory(HrDbContext db, OrgDirectory org, TimePr
     private DateTime Now => clock.GetLocalNow().DateTime;
 
     /// <summary>RPT-50 ใบลางาน (BR-065); null when there is no such employee.</summary>
+    /// <remarks>
+    /// แก้ครั้งที่ 13: the leave and the warnings moved by ย้ายข้อมูลการลางาน / ใบเตือน (SCR-60) are not counted, as the legacy
+    /// counted its current tables LEAVE / ใบเตือน only — moving a year empties the ประวัติการลางาน box for the next one. The
+    /// moved rows stay in the leave reports and RPT-30.
+    /// </remarks>
     public async Task<LeaveFormData?> GetLeaveFormAsync(int employeeId)
     {
         if (await db.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.Id == employeeId && !e.IsMigrationStub) is not { } e) return null;
         var now = Now;
         var today = DateOnly.FromDateTime(now);
-        var leaves = await db.Leaves.AsNoTracking().Where(l => l.EmployeeId == employeeId && l.FromDate.Year == today.Year)
+        var leaves = await db.Leaves.AsNoTracking().Where(l => l.EmployeeId == employeeId && l.FromDate.Year == today.Year && !l.Moved)
             .Select(l => new { l.Type, l.Days }).ToListAsync();
         var byType = leaves.GroupBy(l => l.Type).ToDictionary(g => g.Key, g => g.Sum(l => l.Days));
-        var (verbal, written) = await CountWarningsAsync(employeeId);
+        var (verbal, written) = await CountWarningsAsync(employeeId, today.Year);
         var place = await PlaceAsync(e);
         return new LeaveFormData(e.Code, e.Name, place.Department?.Name, place.ShiftCode, e.StartDate,
             OnProbation: e.StartDate is { } start && today.DayNumber - start.DayNumber < 90,
@@ -32,10 +37,18 @@ public sealed class HrDocumentDirectory(HrDbContext db, OrgDirectory org, TimePr
     }
 
     /// <summary>
-    /// ใบเตือนด้วยวาจา (CODE 1) / เป็นหนังสือ (CODE 2) of the employee for RPT-50. ใบเตือน is built by #59; until it
-    /// lands both are 0, as the legacy printed for someone without any.
+    /// ใบเตือนด้วยวาจา (CODE 1) / เป็นหนังสือ (CODE 2) of the employee for RPT-50: the warnings of the year not moved by
+    /// ย้ายข้อมูลใบเตือน. Every round before was migrated into the same table unmoved (#59), so the year keeps them out as
+    /// the legacy's ใบเตือนADD did.
     /// </summary>
-    private static Task<(int Verbal, int Written)> CountWarningsAsync(int employeeId) => Task.FromResult((0, 0));
+    private async Task<(int Verbal, int Written)> CountWarningsAsync(int employeeId, int year)
+    {
+        var levels = await db.Warnings.AsNoTracking()
+            .Where(w => w.EmployeeId == employeeId && w.Date.Year == year && !w.Moved
+                && (w.Level == WarningLevels.Verbal || w.Level == WarningLevels.Written))
+            .Select(w => w.Level).ToListAsync();
+        return (levels.Count(l => l == WarningLevels.Verbal), levels.Count(l => l == WarningLevels.Written));
+    }
 
     /// <summary>
     /// คิวรี พิมพ์ใบลางาน14 Expr4: "ไม่มีสิทธิลาพักร้อน" in the first 364 days; then 6 วัน from the second calendar year

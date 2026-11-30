@@ -126,34 +126,33 @@ public sealed class OvertimeSheetLargeTests(ChromiumFixture chromium)
 {
     private static string Hm(TimeOnly t) => t.ToString("HH:mm", CultureInfo.InvariantCulture);
 
-    [Fact] // เวลาเข้า / เวลาออก: the shifts' times and the extras, each once, in time order
-    public void The_times_are_the_shifts_and_the_extras_without_repeats()
+    [Fact] // แก้ครั้งที่ 13: เวลาเข้า / เวลาออก are the user's lists, in time order
+    public void The_times_are_the_users_lists_in_time_order()
     {
-        var start = OvertimeSheetRegistry.WithExtras([new(17, 20), new(5, 30)], OvertimeSheetRegistry.ExtraStartTimes).Select(Hm);
-        var end = OvertimeSheetRegistry.WithExtras([new(20, 10), new(20, 20), new(8, 10)], OvertimeSheetRegistry.ExtraEndTimes).Select(Hm);
-
-        Assert.Equal(["05:30", "15:00", "15:20", "16:00", "17:00", "17:20"], start);
-        Assert.Equal(["08:10", "15:00", "16:00", "17:00", "18:00", "18:20", "19:00", "20:00", "20:10", "20:20"], end);
+        Assert.Equal(["06:00", "07:00", "08:00", "09:00", "10:00", "11:00", "15:00", "15:20", "16:00", "16:20", "17:00", "17:20"],
+            OvertimeSheetRegistry.StartTimes.Select(Hm));
+        Assert.Equal(["15:00", "15:20", "16:00", "17:00", "17:20", "18:00", "18:20", "19:00", "19:20", "20:00", "20:20", "21:00", "21:20", "22:00", "22:20", "23:20"],
+            OvertimeSheetRegistry.EndTimes.Select(Hm));
     }
 
     [Fact] // แก้ครั้งที่ 11 ข้อ 3: เวลาออก opens on 20:20, which no shift ends OT at — the box offered nothing, so no time could be picked
     public void A_box_holding_a_time_that_is_not_a_choice_still_offers_every_choice()
     {
-        var ends = OvertimeSheetRegistry.WithExtras([new TimeOnly(8, 10)], OvertimeSheetRegistry.ExtraEndTimes);
+        var ends = OvertimeSheetRegistry.EndTimes;
         var all = ends.Select(Hm).ToList();
 
         Assert.Equal(all, TimeText.Search(ends, "20:20"));
         Assert.Equal(all, TimeText.Search(ends, "18:20"));
         Assert.Equal(all, TimeText.Search(ends, ""));
         Assert.Equal(["18:00", "18:20"], TimeText.Search(ends, "18"));
-        Assert.Equal(["15:00", "16:00", "17:00", "18:00", "18:20", "19:00"], TimeText.Search(ends, "1"));
-        Assert.Empty(TimeText.Search(ends, "21"));
+        Assert.Equal(["15:00", "15:20", "16:00", "17:00", "17:20", "18:00", "18:20", "19:00", "19:20"], TimeText.Search(ends, "1"));
+        Assert.Empty(TimeText.Search(ends, "0"));
     }
 
     [Fact] // #411: ตัวเลือกบนหน้าจอ
     public void The_screen_offers_the_extra_end_times_the_type_descriptions_and_the_combined_department()
     {
-        var ends = OvertimeSheetRegistry.WithExtras([new TimeOnly(20, 20)], OvertimeSheetRegistry.ExtraEndTimes);
+        var ends = OvertimeSheetRegistry.EndTimes;
         foreach (var t in new[] { "15:00", "16:00", "17:00", "18:00", "18:20", "19:00", "20:00" })
             Assert.Contains(TimeOnly.Parse(t), ends);
         Assert.Equal(ends.Distinct().Order(), ends);

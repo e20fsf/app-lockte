@@ -42,8 +42,9 @@ public sealed record OvertimeSheetLine(string EmployeeCode, string EmployeeName,
 public sealed record OvertimeSheetOutcome(ServiceResult Result, OvertimeSheet? Sheet);
 
 /// <summary>
-/// The dropdowns of SCR-14 for one date: employees still working, by code (combo ID of OT1), and the distinct OT times
-/// of the shifts (combos W_IN/W_OUT, T-SHIFT.O_IN/O_OUT).
+/// The dropdowns of SCR-14 for one date: employees still working, by code (combo ID of OT1), and the เวลาเข้า / เวลาออก
+/// offered (แก้ครั้งที่ 13: <see cref="OvertimeSheetRegistry.StartTimes"/> / <see cref="OvertimeSheetRegistry.EndTimes"/>; the legacy combos
+/// W_IN/W_OUT listed T-SHIFT.O_IN/O_OUT).
 /// </summary>
 public sealed record OvertimeSheetChoices(IReadOnlyList<OvertimeSheetEmployee> Employees, IReadOnlyList<TimeOnly> StartTimes,
     IReadOnlyList<TimeOnly> EndTimes);

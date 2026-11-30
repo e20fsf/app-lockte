@@ -3,16 +3,27 @@
 @using Lockte.SharedKernel.Persistence
 @inject ScopedServices Services
 @inject ISnackbar Snackbar
+@inject IDialogService Dialogs
 
 @* อัตราเงินสมทบกองทุนสงเคราะห์ลูกจ้าง (UAT-43): the table of rate ranges and the form to add, change or delete one. Shown on the
-   rates page (เมนู ปิดงวดค่าแรง) and on the program กองทุนสงเคราะห์ลูกจ้าง (เมนู ปิดงวดค่าแรงตามปกติ, UAT 8). *@
+   rates page (เมนู ปิดงวดค่าแรง) and on the program กองทุนสงเคราะห์ลูกจ้าง (เมนู ปิดงวดค่าแรงตามปกติ, UAT 8). แก้ครั้งที่ 13: every row has
+   its own แก้ไข / ลบ buttons (ลบ asks first), so a range added by mistake is deleted without finding the row click. *@
 <MudTable Items="rows" Dense="true" Hover="true" T="WelfareRateDto" OnRowClick="@((TableRowClickEventArgs<WelfareRateDto> e) => Edit(e.Item!))"
           Style="max-width:44rem">
-    <HeaderContent><MudTh>วันเริ่มมีผล</MudTh><MudTh>วันสิ้นสุด</MudTh><MudTh>อัตรา (ฝ่ายละ)</MudTh></HeaderContent>
+    <HeaderContent><MudTh>วันเริ่มมีผล</MudTh><MudTh>วันสิ้นสุด</MudTh><MudTh>อัตรา (ฝ่ายละ)</MudTh><MudTh Style="width:6rem"></MudTh></HeaderContent>
     <RowTemplate>
         <MudTd>@ThaiDate.Format(context.StartDate)</MudTd>
         <MudTd>@(context.EndDate is { } end ? ThaiDate.Format(end) : "เป็นต้นไป")</MudTd>
         <MudTd>@WelfareRateTable.PercentText(context.Percent)</MudTd>
+        <MudTd Style="white-space:nowrap" @onclick:stopPropagation="true">
+            <MudTooltip Text="แก้ไข">
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="แก้ไข" Disabled="busy" OnClick="@(() => Edit(context))" />
+            </MudTooltip>
+            <MudTooltip Text="ลบ">
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" aria-label="ลบ" Disabled="busy"
+                               OnClick="@(() => ConfirmDeleteAsync(context))" />
+            </MudTooltip>
+        </MudTd>
     </RowTemplate>
     <NoRecordsContent><MudText>ยังไม่มีอัตรา</MudText></NoRecordsContent>
 </MudTable>
@@ -65,7 +76,19 @@
         return RunAsync(r => r.SaveAsync(input), "บันทึกอัตราแล้ว");
     }
 
-    private Task DeleteAsync() => RunAsync(r => r.DeleteAsync(form.Id!.Value, form.RowVersion!), "ลบช่วงอัตราแล้ว");
+    private Task DeleteAsync() => ConfirmDeleteAsync(form.Id!.Value, form.RowVersion!, rows.FirstOrDefault(r => r.Id == form.Id));
+
+    private Task ConfirmDeleteAsync(WelfareRateDto row) => ConfirmDeleteAsync(row.Id, row.RowVersion, row);
+
+    /// <summary>แก้ครั้งที่ 13: ลบ says which range goes before it goes.</summary>
+    private async Task ConfirmDeleteAsync(int id, byte[] rowVersion, WelfareRateDto? row)
+    {
+        var what = row is null ? "ช่วงอัตรานี้"
+            : $"ช่วงอัตรา {ThaiDate.Format(row.StartDate)} – {(row.EndDate is { } end ? ThaiDate.Format(end) : "เป็นต้นไป")} ({WelfareRateTable.PercentText(row.Percent)})";
+        var confirmed = await Dialogs.ShowMessageBoxAsync("ลบช่วงอัตรา", $"ลบ{what}?", yesText: "ลบ", cancelText: "ยกเลิก");
+        if (confirmed != true) return;
+        await RunAsync(r => r.DeleteAsync(id, rowVersion), "ลบช่วงอัตราแล้ว");
+    }
 
     private async Task RunAsync(Func<WelfareRateRegistry, Task<ServiceResult>> action, string done)
     {
