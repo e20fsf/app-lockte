@@ -24,7 +24,8 @@
    sheet's.
    แก้ครั้งที่ 14: ค้นหา is วันที่, แผนก, เวลาเข้า, เวลาออก only (รหัส, หมายเหตุ, เวลาพัก, ประเภท were the add box's twice). พิมพ์ keeps the times
    of the last ค้นหา and always has the people just added, so people added at different times print on one sheet. Then (same round, after
-   using it) the add box has its own เวลาเข้า / เวลาออก again: ค้นหา's two only filter. *@
+   using it) the add box has its own เวลาเข้า / เวลาออก again: ค้นหา's two only filter; and วันที่ทำ shows in the add box too (the same
+   date, see SetDayAsync), labelled without the day name. *@
 <PageTitle>พิมพ์ใบขออนุมัติทำล่วงเวลา — LOCKTE</PageTitle>
 <h1 class="mb-4">พิมพ์ใบขออนุมัติทำงานล่วงเวลา</h1>
 
@@ -32,7 +33,7 @@
     <MudText Typo="Typo.subtitle1" Class="mb-2 d-flex align-center gap-1"><MudIcon Icon="@Icons.Material.Filled.FilterList" Size="Size.Small" />ค้นหา</MudText>
     <MudGrid Spacing="2" Class="align-end">
         <MudItem xs="12" sm="6" md="3">
-            <MudDatePicker Editable="true" @bind-Date="day" Label="@($"วันที่ทำ ({Day.ToString("dddd", ThaiDate.Culture)})")"
+            <MudDatePicker Editable="true" Date="day" DateChanged="SetDayAsync" Label="วันที่ทำ"
                            Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" />
         </MudItem>
         <MudItem xs="12" sm="6" md="3">
@@ -87,7 +88,11 @@
                 }
             </MudSelect>
         </MudItem>
-        <MudItem xs="12" md="10">
+        <MudItem xs="12" sm="6" md="3">
+            <MudDatePicker Editable="true" Date="day" DateChanged="SetDayAsync" Label="วันที่ทำ"
+                           Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" />
+        </MudItem>
+        <MudItem xs="12" md="7">
             <MudTextField @bind-Value="memo" Label="หมายเหตุ / งานที่ทำ" MaxLength="OvertimeSheetRegistry.MemoLength" />
         </MudItem>
         <MudItem xs="12" md="2">
@@ -235,6 +240,16 @@
     {
         (departmentId, findIn, findOut) = (null, AllTimes, AllTimes);
         await SearchAsync();
+    }
+
+    /// <summary>
+    /// แก้ครั้งที่ 14: วันที่ทำ is in ค้นหา and in เพิ่มพนักงานทำ OT, one value (a sheet is one day) — changing either changes both and the
+    /// ไม่มาทำงาน marks follow at once; the table still changes only on ค้นหา.
+    /// </summary>
+    private async Task SetDayAsync(DateTime? value)
+    {
+        day = value;
+        await LoadChoicesAsync(Day);
     }
 
     /// <summary>ไม่มาทำงาน depends on the date: the lines already keyed take the new marks.</summary>
