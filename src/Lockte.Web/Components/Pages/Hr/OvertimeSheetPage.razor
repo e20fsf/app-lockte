@@ -27,15 +27,21 @@
    using it) the add box has its own เวลาเข้า / เวลาออก again: ค้นหา's two only filter; and วันที่ทำ shows in the add box too (the same
    date, see SetDayAsync), labelled without the day name.
    แก้ครั้งที่ 15: ค้นหา is แผนก only — วันที่ทำ, เวลาเข้า, เวลาออก were the add box's twice. วันที่ทำ is the add box's and changing it shows
-   that day's table at once (there is no date in ค้นหา to press ค้นหา for); the table and the sheet have every time of the day. *@
+   that day's table at once (there is no date in ค้นหา to press ค้นหา for); the table and the sheet have every time of the day.
+   แก้ครั้งที่ 15 (ต่อ): no ค้นหา box at all — one box laid out as the legacy form OT (วันที่ทำ, แผนก, เวลาเข้า, เวลาออก, เวลาพัก, ประเภท,
+   then รหัส and หมายเหตุ); changing วันที่ทำ or แผนก shows that table at once. *@
 <PageTitle>พิมพ์ใบขออนุมัติทำล่วงเวลา — LOCKTE</PageTitle>
 <h1 class="mb-4">พิมพ์ใบขออนุมัติทำงานล่วงเวลา</h1>
 
 <MudPaper Class="pa-4 mb-4" Outlined="true">
-    <MudText Typo="Typo.subtitle1" Class="mb-2 d-flex align-center gap-1"><MudIcon Icon="@Icons.Material.Filled.FilterList" Size="Size.Small" />ค้นหา</MudText>
+    <MudText Typo="Typo.subtitle1" Class="mb-2 d-flex align-center gap-1"><MudIcon Icon="@Icons.Material.Filled.PersonAdd" Size="Size.Small" />เพิ่มพนักงานทำ OT</MudText>
     <MudGrid Spacing="2" Class="align-end">
-        <MudItem xs="12" sm="6" md="3">
-            <MudSelect T="int?" @bind-Value="departmentId" Label="แผนก" ToStringFunc="DepartmentText">
+        <MudItem xs="12" sm="4" md="2">
+            <MudDatePicker Editable="true" Date="day" DateChanged="SetDayAsync" Label="วันที่ทำ"
+                           Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" />
+        </MudItem>
+        <MudItem xs="12" sm="8" md="3">
+            <MudSelect T="int?" Value="departmentId" ValueChanged="SetDepartmentAsync" Label="แผนก" ToStringFunc="DepartmentText">
                 <MudSelectItem T="int?" Value="null">@AllDepartments</MudSelectItem>
                 @foreach (var d in departments.Where(x => x.IsActive))
                 {
@@ -43,32 +49,13 @@
                 }
             </MudSelect>
         </MudItem>
-    </MudGrid>
-    <MudStack Row="true" Spacing="2" Justify="Justify.FlexEnd" Class="mt-4">
-        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.FilterAltOff" OnClick="ClearAsync" Disabled="busy">ล้างตัวกรอง</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Search" OnClick="SearchAsync" Disabled="busy">ค้นหา</MudButton>
-    </MudStack>
-</MudPaper>
-
-<MudPaper Class="pa-4 mb-4" Outlined="true">
-    <MudText Typo="Typo.subtitle1" Class="mb-2 d-flex align-center gap-1"><MudIcon Icon="@Icons.Material.Filled.PersonAdd" Size="Size.Small" />เพิ่มพนักงานทำ OT</MudText>
-    <MudGrid Spacing="2" Class="align-end">
-        <MudItem xs="12" md="5">
-            <MudAutocomplete T="OvertimeSheetEmployee" Value="picked" ValueChanged="Pick" Label="รหัส (รหัส หรือ ชื่อ)"
-                             SearchFunc="FindEmployeesAsync" ToStringFunc="@(e => e is null ? "" : $"{e.Code}  {e.Name}{(e.IsAbsent ? "  (ไม่มาทำงาน)" : "")}")"
-                             Clearable="true" ResetValueOnEmptyText="true" MaxItems="50" />
-        </MudItem>
-        <MudItem xs="12" sm="4" md="3">
-            <MudDatePicker Editable="true" Date="day" DateChanged="SetDayAsync" Label="วันที่ทำ"
-                           Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" />
-        </MudItem>
-        <MudItem xs="6" sm="4" md="2">
+        <MudItem xs="6" sm="3" md="2">
             <TimeBox @bind-Text="workIn" Label="เวลาเข้า" Choices="choices.StartTimes" />
         </MudItem>
-        <MudItem xs="6" sm="4" md="2">
+        <MudItem xs="6" sm="3" md="2">
             <TimeBox @bind-Text="workOut" Label="เวลาออก" Choices="After(choices.EndTimes, workIn)" />
         </MudItem>
-        <MudItem xs="6" sm="3" md="2">
+        <MudItem xs="6" sm="2" md="1">
             <MudSelect T="int" @bind-Value="restMinutes" Label="เวลาพัก">
                 @foreach (var m in ShiftDto.RestMinuteChoices)
                 {
@@ -76,7 +63,7 @@
                 }
             </MudSelect>
         </MudItem>
-        <MudItem xs="6" sm="9" md="3">
+        <MudItem xs="6" sm="4" md="2">
             <MudSelect T="string" @bind-Value="type" Label="ประเภท">
                 @foreach (var t in WorkTypes.Codes)
                 {
@@ -84,7 +71,12 @@
                 }
             </MudSelect>
         </MudItem>
-        <MudItem xs="12" md="5">
+        <MudItem xs="12" md="4">
+            <MudAutocomplete T="OvertimeSheetEmployee" Value="picked" ValueChanged="Pick" Label="รหัส (รหัส หรือ ชื่อ)"
+                             SearchFunc="FindEmployeesAsync" ToStringFunc="@(e => e is null ? "" : $"{e.Code}  {e.Name}{(e.IsAbsent ? "  (ไม่มาทำงาน)" : "")}")"
+                             Clearable="true" ResetValueOnEmptyText="true" MaxItems="50" />
+        </MudItem>
+        <MudItem xs="12" md="6">
             <MudTextField @bind-Value="memo" Label="หมายเหตุ / งานที่ทำ" MaxLength="OvertimeSheetRegistry.MemoLength" />
         </MudItem>
         <MudItem xs="12" md="2">
@@ -93,14 +85,14 @@
         </MudItem>
     </MudGrid>
     <MudText Typo="Typo.caption" Class="d-block mt-2">
-        คนที่เพิ่มบันทึกเป็นวันที่ @ThaiDate.Format(Day) และขึ้นในตารางเป็นแถว "ใหม่"
+        ตารางด้านล่างแสดงคนทำ OT วันที่ @ThaiDate.Format(Day) ตามแผนกที่เลือก — คนที่เพิ่มขึ้นในตารางเป็นแถว "ใหม่"
     </MudText>
 </MudPaper>
 
 <MudPaper Class="pa-4" Outlined="true">
     <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap" Class="mb-2">
         <MudText Typo="Typo.subtitle1" Class="d-flex align-center gap-1">
-            <MudIcon Icon="@Icons.Material.Filled.List" Size="Size.Small" />ผลการค้นหา
+            <MudIcon Icon="@Icons.Material.Filled.List" Size="Size.Small" />รายชื่อในใบ
             <MudText Typo="Typo.body2" Inline="true" Color="Color.Secondary">(@(printed.Count + lines.Count) คน)</MudText>
         </MudText>
         <MudStack Row="true" Spacing="2">
@@ -112,7 +104,7 @@
         </MudStack>
     </MudStack>
 
-    @* The day's OT already saved (read-only, "บันทึกแล้ว") as last searched, then the new lines — the sheet prints them all. *@
+    @* The day's OT already saved (read-only, "บันทึกแล้ว") for the วันที่ / แผนก chosen, then the new lines — the sheet prints them all. *@
     <MudSimpleTable Dense="true">
         <thead>
             <tr><th>ที่</th><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>แผนก</th><th>เริ่มงาน</th><th>เลิกงาน</th><th>พัก</th><th>ประเภท</th><th>หมายเหตุ</th><th></th></tr>
@@ -162,11 +154,11 @@
             }
             @if (printed.Count == 0 && lines.Count == 0)
             {
-                <tr><td colspan="10">ไม่พบคนทำ OT ตามที่ค้นหา</td></tr>
+                <tr><td colspan="10">ยังไม่มีคนทำ OT วันนี้ในแผนกที่เลือก</td></tr>
             }
         </tbody>
     </MudSimpleTable>
-    <MudText Typo="Typo.caption" Class="d-block mt-2">กดพิมพ์แล้วแถว "ใหม่" จะถูกบันทึกเข้าเวลาทำงานทันที — แถว "บันทึกแล้ว" แก้หรือลบได้ที่หน้าแก้ไขเวลาทำงาน ใบที่พิมพ์ออกมาตามผลการค้นหา</MudText>
+    <MudText Typo="Typo.caption" Class="d-block mt-2">กดพิมพ์แล้วแถว "ใหม่" จะถูกบันทึกเข้าเวลาทำงานทันที — แถว "บันทึกแล้ว" แก้หรือลบได้ที่หน้าแก้ไขเวลาทำงาน ใบที่พิมพ์มีทุกแถวในตาราง</MudText>
 </MudPaper>
 
 <MudButton Href="@EmployeeMenu.HrefOf(7)" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mt-4">กลับเมนูเดิม</MudButton>
@@ -180,7 +172,7 @@
     private IReadOnlyList<DepartmentDto> departments = [];
     private OvertimeSheetChoices choices = new([], [], []);
 
-    // ค้นหา (applied only by the button). แก้ครั้งที่ 15: แผนก only; วันที่ทำ is the add box's.
+    // วันที่ทำ / แผนก: the table and the sheet (แก้ครั้งที่ 15: shown as soon as either changes, no ค้นหา button).
     private DateTime? day = DateTime.Today;
     private int? departmentId;
     private OvertimeDayFilter applied = new(DateOnly.FromDateTime(DateTime.Today));
@@ -204,7 +196,7 @@
     {
         departments = await Services.RunAsync<OrgDirectory, IReadOnlyList<DepartmentDto>>(o => o.GetDepartmentsAsync());
         ResetEntry();
-        await SearchAsync();
+        await ShowDayAsync();
     }
 
     private string DepartmentText(int? id) => id is { } d && departments.FirstOrDefault(x => x.Id == d) is { } found
@@ -215,8 +207,8 @@
         => TimeText.TryParse(start, out var parsed) && parsed is { } s ? [.. times.Where(t => t > s)] : times;
 
 
-    /// <summary>ค้นหา: the filters as they are now become the table and the sheet; the date's ไม่มาทำงาน marks come with them.</summary>
-    private async Task SearchAsync()
+    /// <summary>วันที่ทำ / แผนก as they are now become the table and the sheet; the date's ไม่มาทำงาน marks come with them.</summary>
+    private async Task ShowDayAsync()
     {
         var filter = new OvertimeDayFilter(Day, departmentId);
         if (filter.Date != applied.Date || choices.Employees.Count == 0) await LoadChoicesAsync(filter.Date);
@@ -224,20 +216,17 @@
         printed = await Services.RunAsync<OvertimeSheetRegistry, IReadOnlyList<OvertimeSheetLine>>(r => r.GetDayLinesAsync(filter));
     }
 
-    private async Task ClearAsync()
+    private async Task SetDepartmentAsync(int? value)
     {
-        departmentId = null;
-        await SearchAsync();
+        departmentId = value;
+        await ShowDayAsync();
     }
 
-    /// <summary>
-    /// แก้ครั้งที่ 15: วันที่ทำ is only in เพิ่มพนักงานทำ OT (a sheet is one day) — changing it shows that day's table (with the แผนก
-    /// chosen) and its ไม่มาทำงาน marks at once.
-    /// </summary>
+    /// <summary>แก้ครั้งที่ 15: changing วันที่ทำ (a sheet is one day) shows that day's table and its ไม่มาทำงาน marks at once.</summary>
     private async Task SetDayAsync(DateTime? value)
     {
         day = value;
-        await SearchAsync();
+        await ShowDayAsync();
     }
 
     /// <summary>ไม่มาทำงาน depends on the date: the lines already keyed take the new marks.</summary>
@@ -297,7 +286,7 @@
     {
         // A picked employee not yet added is on the sheet too: the legacy subform saved the row being keyed.
         if (picked is not null && !AddLine()) return;
-        // แก้ครั้งที่ 13: a แผนก changed without ค้นหา is the sheet's too. The sheet has the people just added, whatever their times.
+        // The sheet is the วันที่ทำ / แผนก shown and the people just added, whatever their times.
         var list = applied with { Date = Day, DepartmentId = departmentId };
         if (list.Date != applied.Date) await LoadChoicesAsync(list.Date);
         applied = list;
