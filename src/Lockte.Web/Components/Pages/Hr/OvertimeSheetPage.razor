@@ -25,17 +25,15 @@
    แก้ครั้งที่ 14: ค้นหา is วันที่, แผนก, เวลาเข้า, เวลาออก only (รหัส, หมายเหตุ, เวลาพัก, ประเภท were the add box's twice). พิมพ์ keeps the times
    of the last ค้นหา and always has the people just added, so people added at different times print on one sheet. Then (same round, after
    using it) the add box has its own เวลาเข้า / เวลาออก again: ค้นหา's two only filter; and วันที่ทำ shows in the add box too (the same
-   date, see SetDayAsync), labelled without the day name. *@
+   date, see SetDayAsync), labelled without the day name.
+   แก้ครั้งที่ 15: ค้นหา is แผนก only — วันที่ทำ, เวลาเข้า, เวลาออก were the add box's twice. วันที่ทำ is the add box's and changing it shows
+   that day's table at once (there is no date in ค้นหา to press ค้นหา for); the table and the sheet have every time of the day. *@
 <PageTitle>พิมพ์ใบขออนุมัติทำล่วงเวลา — LOCKTE</PageTitle>
 <h1 class="mb-4">พิมพ์ใบขออนุมัติทำงานล่วงเวลา</h1>
 
 <MudPaper Class="pa-4 mb-4" Outlined="true">
     <MudText Typo="Typo.subtitle1" Class="mb-2 d-flex align-center gap-1"><MudIcon Icon="@Icons.Material.Filled.FilterList" Size="Size.Small" />ค้นหา</MudText>
     <MudGrid Spacing="2" Class="align-end">
-        <MudItem xs="12" sm="6" md="3">
-            <MudDatePicker Editable="true" Date="day" DateChanged="SetDayAsync" Label="วันที่ทำ"
-                           Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" />
-        </MudItem>
         <MudItem xs="12" sm="6" md="3">
             <MudSelect T="int?" @bind-Value="departmentId" Label="แผนก" ToStringFunc="DepartmentText">
                 <MudSelectItem T="int?" Value="null">@AllDepartments</MudSelectItem>
@@ -44,12 +42,6 @@
                     <MudSelectItem T="int?" Value="d.Id">@OvertimeSheetRegistry.DepartmentLabel(d.Name)</MudSelectItem>
                 }
             </MudSelect>
-        </MudItem>
-        <MudItem xs="12" sm="6" md="3">
-            <TimeBox @bind-Text="findIn" Label="เวลาเข้า" Choices="choices.StartTimes" AllText="@AllTimes" />
-        </MudItem>
-        <MudItem xs="12" sm="6" md="3">
-            <TimeBox @bind-Text="findOut" Label="เวลาออก" Choices="After(choices.EndTimes, findIn)" AllText="@AllTimes" />
         </MudItem>
     </MudGrid>
     <MudStack Row="true" Spacing="2" Justify="Justify.FlexEnd" Class="mt-4">
@@ -181,17 +173,16 @@
 
 @code {
     /// <summary>แก้ครั้งที่ 12: the choices that leave a filter out.</summary>
-    private const string AllText = "ทั้งหมด", AllDepartments = "ทุกแผนก", AllTimes = "เวลาทั้งหมด";
+    private const string AllDepartments = "ทุกแผนก";
 
     [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
 
     private IReadOnlyList<DepartmentDto> departments = [];
     private OvertimeSheetChoices choices = new([], [], []);
 
-    // ค้นหา (applied only by the button)
+    // ค้นหา (applied only by the button). แก้ครั้งที่ 15: แผนก only; วันที่ทำ is the add box's.
     private DateTime? day = DateTime.Today;
     private int? departmentId;
-    private string? findIn = AllTimes, findOut = AllTimes;
     private OvertimeDayFilter applied = new(DateOnly.FromDateTime(DateTime.Today));
 
     // เพิ่มพนักงานทำ OT (แก้ครั้งที่ 14: its own เวลาเข้า / เวลาออก again, 17:20–20:20 to start as before แก้ครั้งที่ 13)
@@ -219,18 +210,15 @@
     private string DepartmentText(int? id) => id is { } d && departments.FirstOrDefault(x => x.Id == d) is { } found
         ? OvertimeSheetRegistry.DepartmentLabel(found.Name) : AllDepartments;
 
-    /// <summary>A time box's value as a filter: null = เวลาทั้งหมด (or nothing typed that is a time).</summary>
-    private static TimeOnly? FilterTime(string? text) => text != AllTimes && TimeText.TryParse(text, out var t) ? t : null;
-
     /// <summary>เวลาออก choices: only the times after <paramref name="start"/> when one is chosen (OT ends after it starts).</summary>
     private static IReadOnlyList<TimeOnly> After(IReadOnlyList<TimeOnly> times, string? start)
-        => FilterTime(start) is { } s ? [.. times.Where(t => t > s)] : times;
+        => TimeText.TryParse(start, out var parsed) && parsed is { } s ? [.. times.Where(t => t > s)] : times;
 
 
     /// <summary>ค้นหา: the filters as they are now become the table and the sheet; the date's ไม่มาทำงาน marks come with them.</summary>
     private async Task SearchAsync()
     {
-        var filter = new OvertimeDayFilter(Day, departmentId, FilterTime(findIn), FilterTime(findOut));
+        var filter = new OvertimeDayFilter(Day, departmentId);
         if (filter.Date != applied.Date || choices.Employees.Count == 0) await LoadChoicesAsync(filter.Date);
         applied = filter;
         printed = await Services.RunAsync<OvertimeSheetRegistry, IReadOnlyList<OvertimeSheetLine>>(r => r.GetDayLinesAsync(filter));
@@ -238,18 +226,18 @@
 
     private async Task ClearAsync()
     {
-        (departmentId, findIn, findOut) = (null, AllTimes, AllTimes);
+        departmentId = null;
         await SearchAsync();
     }
 
     /// <summary>
-    /// แก้ครั้งที่ 14: วันที่ทำ is in ค้นหา and in เพิ่มพนักงานทำ OT, one value (a sheet is one day) — changing either changes both and the
-    /// ไม่มาทำงาน marks follow at once; the table still changes only on ค้นหา.
+    /// แก้ครั้งที่ 15: วันที่ทำ is only in เพิ่มพนักงานทำ OT (a sheet is one day) — changing it shows that day's table (with the แผนก
+    /// chosen) and its ไม่มาทำงาน marks at once.
     /// </summary>
     private async Task SetDayAsync(DateTime? value)
     {
         day = value;
-        await LoadChoicesAsync(Day);
+        await SearchAsync();
     }
 
     /// <summary>ไม่มาทำงาน depends on the date: the lines already keyed take the new marks.</summary>
@@ -309,8 +297,7 @@
     {
         // A picked employee not yet added is on the sheet too: the legacy subform saved the row being keyed.
         if (picked is not null && !AddLine()) return;
-        // แก้ครั้งที่ 13: a วันที่ or แผนก changed without ค้นหา is the sheet's too. แก้ครั้งที่ 14: but not เวลาเข้า / เวลาออก — the sheet
-        // keeps the times of the last ค้นหา (what the table shows) and the people just added, whatever their times.
+        // แก้ครั้งที่ 13: a แผนก changed without ค้นหา is the sheet's too. The sheet has the people just added, whatever their times.
         var list = applied with { Date = Day, DepartmentId = departmentId };
         if (list.Date != applied.Date) await LoadChoicesAsync(list.Date);
         applied = list;
