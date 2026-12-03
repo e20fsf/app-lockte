@@ -9,7 +9,8 @@
    calendar year against each BR-020 limit, then the person's leave of the year, edited in the table one row at a time.
    Choosing ได้ค่าแรง is the legacy check point (BR-020) and saves the row, as SAL_AfterUpdate → Macro1 did: the legacy
    message shows in a box; a failed check clears จำนวนวัน and saves nothing. ลบข้อมูลการลา by date range is its own page since
-   UAT 10 (SCR-31, LeaveDelete). Rows moved by ย้ายข้อมูลการลางาน (SCR-60) are not listed but still count in the quota. *@
+   UAT 10 (SCR-31, LeaveDelete). Rows moved by ย้ายข้อมูลการลางาน (SCR-60) are not listed but still count in the quota.
+   แก้ครั้งที่ 17: ตั้งแต่เวลา / ถึงเวลา offer 06:00–17:00 every hour (any time can still be typed). *@
 <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Class="mb-2">
     <MudSelect T="int" Value="year" ValueChanged="ChangeYearAsync" Label="ปี" Dense="true" Style="max-width:8rem">
         @foreach (var y in Years)
@@ -125,8 +126,9 @@
 }
 
 @code {
-    private static readonly IReadOnlyList<TimeOnly> FromTimes = [new(8, 0), new(13, 0)];
-    private static readonly IReadOnlyList<TimeOnly> ToTimes = [new(12, 0), new(17, 0)];
+    /// <summary>แก้ครั้งที่ 17: ตั้งแต่เวลา and ถึงเวลา offer the whole hours 06:00–17:00 (they hold the half-day 08:00, 12:00, 13:00, 17:00).</summary>
+    private static readonly IReadOnlyList<TimeOnly> FromTimes = [.. Enumerable.Range(6, 12).Select(h => new TimeOnly(h, 0))];
+    private static readonly IReadOnlyList<TimeOnly> ToTimes = FromTimes;
 
     [Parameter, EditorRequired] public EmployeeDto Employee { get; set; } = null!;
 
