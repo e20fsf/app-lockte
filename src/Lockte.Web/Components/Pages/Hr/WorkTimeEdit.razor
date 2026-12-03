@@ -16,7 +16,8 @@
    "ลบข้อมูลเฉพาะคน" / "ลบข้อมูลทั้งวัน" are BR-015 (ฟอร์ม วันทำงาน2 / วันทำงาน3): W or O1 only, as the legacy.
    Unlike the legacy, deleting every employee's rows asks first.
    The same หน้ารายคน has the การลา tab (SCR-30, #41): เมนู 4 "บันทึกและแก้ไขการลางาน" (/hr/leave) opens it there and goes back
-   to เมนู 4. "ลบข้อมูลการลางาน" (SCR-31) has its own page since UAT 10 (LeaveDelete). *@
+   to เมนู 4. "ลบข้อมูลการลางาน" (SCR-31) has its own page since UAT 10 (LeaveDelete).
+   แก้ครั้งที่ 16: เข้า / ออก offer 06:00–17:00 every hour besides the กะ times (any time can still be typed). *@
 <PageTitle>@Title — LOCKTE</PageTitle>
 <h1 class="mb-4">@Title</h1>
 
@@ -175,6 +176,8 @@
     private IReadOnlyList<ShiftDto> shifts = [];
     private IReadOnlyList<TimeOnly> startChoices = [];
     private IReadOnlyList<TimeOnly> endChoices = [];
+    /// <summary>แก้ครั้งที่ 16: the whole hours 06:00–17:00, in both เข้า and ออก, whatever the กะ are.</summary>
+    private static readonly TimeOnly[] HourChoices = [.. Enumerable.Range(6, 12).Select(h => new TimeOnly(h, 0))];
     private DateTime? personDay = DateTime.Today;
     private DateTime? rangeFrom = DateTime.Today;
     private DateTime? rangeTo = DateTime.Today;
@@ -194,8 +197,8 @@
     {
         tab = OpenedForLeave ? LeaveTabIndex : TimeTab;
         shifts = await Services.RunAsync<OrgDirectory, IReadOnlyList<ShiftDto>>(o => o.GetShiftsAsync());
-        startChoices = shifts.SelectMany(s => new[] { s.WorkIn, s.OvertimeIn }).OfType<TimeOnly>().Distinct().Order().ToList();
-        endChoices = shifts.SelectMany(s => new[] { s.WorkOut, s.OvertimeOut }).OfType<TimeOnly>().Distinct().Order().ToList();
+        startChoices = shifts.SelectMany(s => new[] { s.WorkIn, s.OvertimeIn }).OfType<TimeOnly>().Concat(HourChoices).Distinct().Order().ToList();
+        endChoices = shifts.SelectMany(s => new[] { s.WorkOut, s.OvertimeOut }).OfType<TimeOnly>().Concat(HourChoices).Distinct().Order().ToList();
         employees = (await Services.RunAsync<EmployeeDirectory, IReadOnlyList<EmployeeListItem>>(d => d.SearchAsync())).ToList();
         var periods = await Services.RunAsync<PayPeriodDirectory, IReadOnlyList<PayPeriodDto>>(d => d.ListAsync());
         if (periods.Count > 0)
