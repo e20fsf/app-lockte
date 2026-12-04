@@ -17,13 +17,13 @@
     @if (loaded is not null)
     {
         <MudGrid Spacing="2" Class="mt-2">
-            <MudItem xs="12" sm="4"><MudDatePicker Editable="true" @bind-Date="date1" Label="วันที่ประเมินครั้งที่ 1" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" /></MudItem>
+            <MudItem xs="12" sm="4"><MudDatePicker Editable="true" @bind-Date="date1" Label="วันที่ประเมินครั้งที่ 1" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" /></MudItem>
             <MudItem xs="6" sm="4"><MudNumericField T="int?" @bind-Value="score1" Label="คะแนนครั้งที่ 1" /></MudItem>
             <MudItem xs="6" sm="4"><MudTextField @bind-Value="grade1" Label="เกรดครั้งที่ 1" MaxLength="EvaluationRegistry.GradeLength" /></MudItem>
-            <MudItem xs="12" sm="4"><MudDatePicker Editable="true" @bind-Date="date2" Label="วันที่ประเมินครั้งที่ 2" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" /></MudItem>
+            <MudItem xs="12" sm="4"><MudDatePicker Editable="true" @bind-Date="date2" Label="วันที่ประเมินครั้งที่ 2" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" /></MudItem>
             <MudItem xs="6" sm="4"><MudNumericField T="int?" @bind-Value="score2" Label="คะแนนครั้งที่ 2" /></MudItem>
             <MudItem xs="6" sm="4"><MudTextField @bind-Value="grade2" Label="เกรดครั้งที่ 2" MaxLength="EvaluationRegistry.GradeLength" /></MudItem>
-            <MudItem xs="12" sm="4"><MudDatePicker Editable="true" @bind-Date="passed" Label="วันที่บรรจุ" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" /></MudItem>
+            <MudItem xs="12" sm="4"><MudDatePicker Editable="true" @bind-Date="passed" Label="วันที่บรรจุ" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" /></MudItem>
             <MudItem xs="12" sm="8"><MudTextField @bind-Value="memo" Label="หมายเหตุ" MaxLength="EvaluationRegistry.MemoLength" /></MudItem>
         </MudGrid>
         <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2">

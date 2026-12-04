@@ -70,6 +70,14 @@
             <MudButton Color="Color.Error" OnClick="DeleteAsync" Disabled="busy" StartIcon="@Icons.Material.Filled.Delete">ลบผู้ขายนี้</MudButton>
         }
     </MudStack>
+    @* แก้ไขวัตถุดิบครั้งที่ 3: the other buttons sit right under บันทึก, not under the list *@
+    <MudStack Row="true" Spacing="2" Class="mt-3" Wrap="Wrap.Wrap">
+        <MudButton Variant="Variant.Outlined" Href="purch/suppliers/options" StartIcon="@Icons.Material.Filled.Tune">แก้ตัวเลือกเครดิตและประเภทธุรกิจ</MudButton>
+        <MudButton Variant="Variant.Outlined" Href="reports/purch/lists/suppliers" Target="_blank" StartIcon="@Icons.Material.Filled.Print">พิมพ์รายชื่อผู้ขายตามรหัส</MudButton>
+        <MudButton Variant="Variant.Outlined" Href="reports/purch/lists/suppliers?byName=true" Target="_blank" StartIcon="@Icons.Material.Filled.Print">พิมพ์รายชื่อผู้ขายตามชื่อ</MudButton>
+        <MudButton Variant="Variant.Outlined" Href="reports/purch/approved-suppliers" Target="_blank" StartIcon="@Icons.Material.Filled.Print">พิมพ์ทะเบียนผู้ขาย (ASL)</MudButton>
+        <MudButton Variant="Variant.Outlined" Href="purch/reports/commitment" StartIcon="@Icons.Material.Filled.Print">พิมพ์หนังสือแสดงความมุ่งมั่น</MudButton>
+    </MudStack>
 </MudPaper>
 
 <MudPaper Class="pa-4 mt-4" Outlined="true">
@@ -91,14 +99,6 @@
         <NoRecordsContent><MudText>ไม่พบผู้ขาย</MudText></NoRecordsContent>
     </MudTable>
 </MudPaper>
-
-<MudStack Row="true" Spacing="2" Class="mt-4">
-    <MudButton Variant="Variant.Outlined" Href="purch/suppliers/options" StartIcon="@Icons.Material.Filled.Tune">แก้ตัวเลือกเครดิตและประเภทธุรกิจ</MudButton>
-    <MudButton Variant="Variant.Outlined" Href="reports/purch/lists/suppliers" Target="_blank" StartIcon="@Icons.Material.Filled.Print">พิมพ์รายชื่อผู้ขายตามรหัส</MudButton>
-    <MudButton Variant="Variant.Outlined" Href="reports/purch/lists/suppliers?byName=true" Target="_blank" StartIcon="@Icons.Material.Filled.Print">พิมพ์รายชื่อผู้ขายตามชื่อ</MudButton>
-    <MudButton Variant="Variant.Outlined" Href="reports/purch/approved-suppliers" Target="_blank" StartIcon="@Icons.Material.Filled.Print">พิมพ์ทะเบียนผู้ขาย (ASL)</MudButton>
-    <MudButton Variant="Variant.Outlined" Href="purch/reports/commitment" StartIcon="@Icons.Material.Filled.Print">พิมพ์หนังสือแสดงความมุ่งมั่น</MudButton>
-</MudStack>
 
 <MudButton Href="@PurchMenu.HrefOf(9)" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mt-4">กลับเมนูเดิม</MudButton>
 

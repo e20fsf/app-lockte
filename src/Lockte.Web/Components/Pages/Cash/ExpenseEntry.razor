@@ -10,7 +10,7 @@
 <h1 class="mb-4">บันทึกค่าใช้จ่ายเงินสดย่อย</h1>
 
 <MudPaper Class="pa-4 mb-4" Outlined="true">
-    <MudDatePicker Editable="true" Date="date" DateChanged="OnDateAsync" Label="วันที่" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Style="max-width:16rem" />
+    <MudDatePicker Editable="true" Date="date" DateChanged="OnDateAsync" Label="วันที่" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:16rem" />
 </MudPaper>
 
 @if (date is not null)

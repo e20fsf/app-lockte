@@ -28,8 +28,8 @@
                 <MudSelectItem T="string" Value="s.Name">@s.Name</MudSelectItem>
             }
         </MudSelect>
-        <MudDatePicker Editable="true" @bind-Date="dueOn" Label="วันที่ครบกำหนด" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" />
-        <MudDatePicker Editable="true" @bind-Date="returnBy" Label="วันที่ส่งกลับ" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" />
+        <MudDatePicker Editable="true" @bind-Date="dueOn" Label="วันที่ครบกำหนด" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" />
+        <MudDatePicker Editable="true" @bind-Date="returnBy" Label="วันที่ส่งกลับ" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" />
         <MudStack Row="true" Spacing="2">
             <MudButton Href="@PrintHref" Target="_blank" Disabled="selected is null" Variant="Variant.Filled" Color="Color.Primary"
                        StartIcon="@Icons.Material.Filled.Print">พิมพ์</MudButton>

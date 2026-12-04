@@ -300,13 +300,18 @@ public sealed class PurchaseRequestDirectory(PurchDbContext db)
 
     /// <summary>
     /// ใบขอซื้อที่เลขที่มี <paramref name="text"/> (ว่าง = ทั้งหมด), newest number first, at most <paramref name="max"/>: SCR-08 as a search
-    /// (there is no number register). Requests that have been fully ordered are listed too — they can still be edited and printed again.
+    /// (there is no number register). With <paramref name="waitingOnly"/> only the requests that still have a line waiting to be ordered (ยอดค้างสั่ง &gt; 0) — the Access
+    /// list (T-PO_RECEI) lost a request once it was ordered in full (BR-021 ขั้น 7), and แก้ไขวัตถุดิบครั้งที่ 3 asks for that back; a request ordered in full is still found
+    /// by typing its number, to print it again.
     /// </summary>
-    public async Task<IReadOnlyList<PurchaseRequestSummary>> SearchAsync(string? text = null, int max = 100)
+    public async Task<IReadOnlyList<PurchaseRequestSummary>> SearchAsync(string? text = null, int max = 100, bool waitingOnly = false)
     {
         var term = text?.Trim();
-        return await db.PurchaseRequests.AsNoTracking()
-            .Where(r => string.IsNullOrEmpty(term) || r.RequestNo.Contains(term))
+        var query = db.PurchaseRequests.AsNoTracking().Where(r => string.IsNullOrEmpty(term) || r.RequestNo.Contains(term));
+        if (waitingOnly)
+            query = query.Where(r => r.Lines.Any(l => l.Quantity - l.AbandonedQuantity
+                - (db.PurchaseOrderLines.Where(o => o.PurchaseRequestLineId == l.Id).Sum(o => (decimal?)o.Quantity) ?? 0) > 0));
+        return await query
             .OrderByDescending(r => r.RequestDate).ThenByDescending(r => r.RequestNo).Take(max)
             .Select(r => new PurchaseRequestSummary(r.Id, r.RequestNo, r.RequestDate, r.DepartmentId, r.Lines.Count)).ToListAsync();
     }

@@ -3,10 +3,13 @@
 
 @* ช่องเลือกวัตถุดิบ (#212): searches the register by code or name and lists รหัส ชื่อ หน่วย ราคา ผู้ขายล่าสุด; used by the request and order screens. *@
 <MudAutocomplete T="MaterialDto" Value="Value" ValueChanged="ValueChanged" SearchFunc="SearchAsync" Label="@Label" Dense="Dense" Margin="Margin.Dense"
-                 ToStringFunc="@(m => m is null ? "" : $"{m.Code}  {m.Name}")" Clearable="true" ResetValueOnEmptyText="true" MaxItems="50" CoerceText="false">
+                 ToStringFunc="@(m => m is null ? "" : $"{m.Code}  {m.Name}")" Clearable="true" ResetValueOnEmptyText="true" MaxItems="50" CoerceText="false" SelectValueOnTab="true">
     <ItemTemplate Context="m">
         <span>@m.Code  @m.Name</span>
-        <span class="mud-text-secondary"> · @m.Unit · @m.Cost.ToString("N2")@(m.LatestSupplierName is null ? "" : " · " + m.LatestSupplierName)</span>
+        @if (!Brief)
+        {
+            <span class="mud-text-secondary"> · @m.Unit · @m.Cost.ToString("N2")@(m.LatestSupplierName is null ? "" : " · " + m.LatestSupplierName)</span>
+        }
     </ItemTemplate>
 </MudAutocomplete>
 
@@ -15,6 +18,9 @@
     [Parameter] public EventCallback<MaterialDto?> ValueChanged { get; set; }
     [Parameter] public string Label { get; set; } = "วัตถุดิบ (รหัสหรือชื่อ)";
     [Parameter] public bool Dense { get; set; }
+
+    /// <summary>Only รหัส and ชื่อ in the list, as the Access combo of the ใบขออนุมัติสั่งซื้อ shows them (แก้ไขวัตถุดิบครั้งที่ 3).</summary>
+    [Parameter] public bool Brief { get; set; }
 
     /// <summary>UAT-4 (#449): the arrow opens the list too — when the box still shows the chosen item's own text ("CA130  name") it is not a search term, so the list is every item.</summary>
     public static string? Term(string? text, MaterialDto? chosen)

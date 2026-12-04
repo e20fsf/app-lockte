@@ -27,8 +27,8 @@
         }
         <MudText Typo="Typo.h6">แบบฟอร์มการรับพนักงานเข้าทดลองงาน</MudText>
         <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
-            <MudDatePicker Editable="true" @bind-Date="appliedOn" Label="วันที่สมัคร" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Style="max-width:12rem" />
-            <MudDatePicker Editable="true" @bind-Date="interviewedOn" Label="วันที่สัมภาษณ์" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Style="max-width:12rem" />
+            <MudDatePicker Editable="true" @bind-Date="appliedOn" Label="วันที่สมัคร" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:12rem" />
+            <MudDatePicker Editable="true" @bind-Date="interviewedOn" Label="วันที่สัมภาษณ์" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:12rem" />
         </MudStack>
         <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
             @* both forms print เงินเดือน / ค่าแรง (#277) *@

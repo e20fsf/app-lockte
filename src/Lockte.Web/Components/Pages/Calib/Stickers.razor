@@ -21,8 +21,8 @@ else
     <MudPaper Class="pa-4" Outlined="true" Style="max-width:40rem">
         <MudAutocomplete T="string" @bind-Value="pattern" Label="หมายเลขเครื่อง" SearchFunc="SearchAsync" CoerceValue="true" CoerceText="true" Clearable="true"
                          HelperText="ถ้าต้องการทั้งหมดใส่ *" MaxLength="InstrumentRegistry.CodeLength" />
-        <MudDatePicker Editable="true" @bind-Date="cal" Label="วันที่สอบเทียบ" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Class="mt-2" />
-        <MudDatePicker Editable="true" @bind-Date="due" Label="วันที่ต้องสอบเทียบครั้งต่อไป" HelperText="1 ปีนับจากวันที่สอบเทียบ" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Class="mt-2" />
+        <MudDatePicker Editable="true" @bind-Date="cal" Label="วันที่สอบเทียบ" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Class="mt-2" />
+        <MudDatePicker Editable="true" @bind-Date="due" Label="วันที่ต้องสอบเทียบครั้งต่อไป" HelperText="1 ปีนับจากวันที่สอบเทียบ" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Class="mt-2" />
         @if (dateMissing)
         {
             <MudAlert Severity="Severity.Warning" Class="mt-3">กรุณากรอกวันที่สอบเทียบและวันที่ต้องสอบเทียบครั้งต่อไป</MudAlert>

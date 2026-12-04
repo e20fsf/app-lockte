@@ -142,13 +142,16 @@ public sealed class MaterialDirectory(PurchDbContext db)
             .Select(ToDto).ToList();
     }
 
-    /// <summary>วัตถุดิบ whose code or name contains <paramref name="text"/> (ignoring case), by ชื่อ, at most <paramref name="max"/> — what the item pickers search.</summary>
+    /// <summary>
+    /// วัตถุดิบ whose code or name contains <paramref name="text"/> (ignoring case), at most <paramref name="max"/> — what the item pickers search: the exact code first,
+    /// then the codes that start with the text, then by ชื่อ (<see cref="NameOrder.ByCodeThenName{T}"/>).
+    /// </summary>
     public async Task<IReadOnlyList<MaterialDto>> SearchAsync(string? text, int max = 50)
     {
         var term = text?.Trim();
         var found = await db.Materials.AsNoTracking().Include(m => m.LatestSupplier)
             .Where(m => string.IsNullOrEmpty(term) || m.Code.Contains(term) || m.Name.Contains(term)).ToListAsync();
-        return NameOrder.ByName(found, m => m.Name, m => m.Code).Take(max).Select(ToDto).ToList();
+        return NameOrder.ByCodeThenName(found, term, m => m.Name, m => m.Code).Take(max).Select(ToDto).ToList();
     }
 
     public async Task<MaterialDto?> GetAsync(int id)

@@ -21,9 +21,9 @@
     <MudStack Spacing="2">
         <MudStack Row="true" Spacing="2">
             <MudDatePicker Editable="true" @bind-Date="from" Label="@(Kind == "monthly" ? "ตั้งแต่วันที่จ่าย" : "ตั้งแต่วันที่")"
-                           Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Style="max-width:12rem" />
+                           Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:12rem" />
             <MudDatePicker Editable="true" @bind-Date="to" Label="@(Kind == "monthly" ? "ถึงวันที่จ่าย" : "ถึงวันที่")"
-                           Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Style="max-width:12rem" />
+                           Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:12rem" />
         </MudStack>
         @if (Kind == "month-end")
         {

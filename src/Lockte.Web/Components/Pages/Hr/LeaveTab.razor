@@ -194,7 +194,7 @@
     }
 
     private RenderFragment EditRow(RowForm f) => @<tr>
-        <td><MudDatePicker Editable="true" @bind-Date="f.RecordedOn" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Style="min-width:8rem" /></td>
+        <td><MudDatePicker Editable="true" @bind-Date="f.RecordedOn" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="min-width:8rem" /></td>
         <DateRangePicker AsCells="true" @bind-From="f.FromDate" @bind-To="f.ToDate" OnChanged="() => DatesChangedAsync(f)" Style="min-width:8rem" />
         <td><TimeBox @bind-Text="f.FromTime" @bind-Text:after="() => RecalculateDaysAsync(f)" Choices="FromTimes" Style="min-width:5.5rem" /></td>
         <td><TimeBox @bind-Text="f.ToTime" @bind-Text:after="() => RecalculateDaysAsync(f)" Choices="ToTimes" Style="min-width:5.5rem" /></td>

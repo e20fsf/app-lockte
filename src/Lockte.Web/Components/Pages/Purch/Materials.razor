@@ -48,6 +48,20 @@
             <MudButton Color="Color.Error" OnClick="DeleteAsync" Disabled="busy" StartIcon="@Icons.Material.Filled.Delete">ลบวัตถุดิบนี้</MudButton>
         }
     </MudStack>
+    @* แก้ไขวัตถุดิบครั้งที่ 3: the other buttons sit right under บันทึก, not under the list *@
+    <MudStack Row="true" Spacing="2" Class="mt-3" Wrap="Wrap.Wrap">
+        <MudButton Variant="Variant.Outlined" Href="purch/materials/groups" StartIcon="@Icons.Material.Filled.Tune">แก้กลุ่มรหัสวัตถุดิบ</MudButton>
+        @* แก้ไขวัตถุดิบครั้งที่ 3: like the Access form (เลือกรหัสที่ต้องการ), the button first asks which กลุ่มรหัส to print *@
+        <MudMenu Label="พิมพ์รายชื่อตามรหัส" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Print" EndIcon="@Icons.Material.Filled.ArrowDropDown"
+                 MaxHeight="400" AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft">
+            <MudMenuItem Href="reports/purch/lists/materials" Target="_blank">ทุกกลุ่ม</MudMenuItem>
+            @foreach (var g in groups)
+            {
+                <MudMenuItem Href="@($"reports/purch/lists/materials?group={Uri.EscapeDataString(g)}")" Target="_blank">@g*</MudMenuItem>
+            }
+        </MudMenu>
+        <MudButton Variant="Variant.Outlined" Href="reports/purch/lists/materials?byName=true" Target="_blank" StartIcon="@Icons.Material.Filled.Print">พิมพ์รายชื่อตามชื่อ (ทั้งหมด)</MudButton>
+    </MudStack>
 </MudPaper>
 
 <MudPaper Class="pa-4 mt-4" Outlined="true">
@@ -75,12 +89,6 @@
         <NoRecordsContent><MudText>ไม่พบวัตถุดิบ</MudText></NoRecordsContent>
     </MudTable>
 </MudPaper>
-
-<MudStack Row="true" Spacing="2" Class="mt-4">
-    <MudButton Variant="Variant.Outlined" Href="purch/materials/groups" StartIcon="@Icons.Material.Filled.Tune">แก้กลุ่มรหัสวัตถุดิบ</MudButton>
-    <MudButton Variant="Variant.Outlined" Href="@($"reports/purch/lists/materials?group={Uri.EscapeDataString(group ?? "")}")" Target="_blank" StartIcon="@Icons.Material.Filled.Print">พิมพ์รายชื่อตามรหัส@(string.IsNullOrEmpty(group) ? "" : " (กลุ่ม " + group + "*)")</MudButton>
-    <MudButton Variant="Variant.Outlined" Href="reports/purch/lists/materials?byName=true" Target="_blank" StartIcon="@Icons.Material.Filled.Print">พิมพ์รายชื่อตามชื่อ (ทั้งหมด)</MudButton>
-</MudStack>
 
 <MudButton Href="@PurchMenu.HrefOf(10)" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mt-4">กลับเมนูเดิม</MudButton>
 

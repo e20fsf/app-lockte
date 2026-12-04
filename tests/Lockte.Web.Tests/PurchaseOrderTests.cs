@@ -161,4 +161,20 @@ public sealed class PurchaseOrderTests(LocalDbFixture db)
         Assert.True((await AsBuyerAsync(s => s.Get<PurchaseRequestRegistry>().UpdateAsync(Update(4m)))).Succeeded); // down to what was ordered is fine
         Assert.True((await AsBuyerAsync(s => s.Get<PurchaseRequestRegistry>().DeleteLineAsync(untouched.Id, untouched.RowVersion))).Succeeded); // the other one was never ordered
     }
+    [Fact]
+    public async Task The_request_list_drops_a_request_once_it_is_ordered_in_full_but_its_number_still_finds_it()
+    {
+        // แก้ไขวัตถุดิบครั้งที่ 3: MT69-0026 stayed in the list after it was ordered
+        var request = await RequestAsync((100m, 2m), (200m, 1m));
+        var supplier = await SupplierAsync();
+        Task<IReadOnlyList<PurchaseRequestSummary>> WaitingAsync() => AsBuyerAsync(s => s.Get<PurchaseRequestDirectory>().SearchAsync(null, 100_000, waitingOnly: true));
+
+        Assert.Contains(await WaitingAsync(), r => r.Id == request.Id);
+        Assert.True((await IssueAsync(supplier, NewOrderNo(), true, new PurchaseOrderLineInput(request.Lines[0].Id, 2m))).Succeeded);
+        Assert.Contains(await WaitingAsync(), r => r.Id == request.Id);   // one line still waits
+
+        Assert.True((await IssueAsync(supplier, NewOrderNo(), true, new PurchaseOrderLineInput(request.Lines[1].Id, 1m))).Succeeded);
+        Assert.DoesNotContain(await WaitingAsync(), r => r.Id == request.Id);
+        Assert.Contains(await AsBuyerAsync(s => s.Get<PurchaseRequestDirectory>().SearchAsync(request.RequestNo)), r => r.Id == request.Id);
+    }
 }

@@ -37,7 +37,7 @@
             <MudTd Style="text-align:right">@context.Source.OutstandingQuantity.ToString("0.####")</MudTd>
             <MudTd Style="text-align:right">@context.Source.UnitPrice?.ToString("N2")</MudTd>
             <MudTd>@(context.Source.DueDate is { } due ? ThaiDate.Format(due) : "")</MudTd>
-            <MudTd Style="min-width:11rem"><MudDatePicker Editable="true" @bind-Date="context.DeliveryDate" @bind-Date:after="() => SaveRowAsync(context)" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Margin="Margin.Dense" Clearable="true" /></MudTd>
+            <MudTd Style="min-width:11rem"><MudDatePicker Editable="true" @bind-Date="context.DeliveryDate" @bind-Date:after="() => SaveRowAsync(context)" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Margin="Margin.Dense" Clearable="true" /></MudTd>
             <MudTd Style="min-width:8rem"><MudTextField @bind-Value="context.InvoiceNo" @bind-Value:after="() => SaveRowAsync(context)" MaxLength="SalesDeliveryRegistry.InvoiceNoLength" Margin="Margin.Dense" /></MudTd>
             <MudTd Style="min-width:5rem"><MudNumericField T="int?" @bind-Value="context.InvoiceLine" @bind-Value:after="() => SaveRowAsync(context)" HideSpinButtons="true" Margin="Margin.Dense" /></MudTd>
             <MudTd Style="min-width:7rem"><MudNumericField T="decimal?" @bind-Value="context.Quantity" @bind-Value:after="() => SaveRowAsync(context)" HideSpinButtons="true" Margin="Margin.Dense" Min="0m" /></MudTd>

@@ -18,7 +18,7 @@
     <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
         @if (Mode == "date")
         {
-            <MudDatePicker Editable="true" @bind-Date="searchDate" Label="วันที่ผลิต" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Style="max-width:14rem" />
+            <MudDatePicker Editable="true" @bind-Date="searchDate" Label="วันที่ผลิต" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:14rem" />
         }
         else
         {
@@ -53,7 +53,7 @@
             <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">ใบนี้เข้าสต็อกแล้ว — การแก้ที่นี่ยังไม่เปลี่ยนสต็อก จนกว่าจะโอนผลผลิตช่วงนี้ซ้ำ (และถ้าโอนซ้ำ ค่าที่แก้จะเป็นค่าที่เข้าสต็อก)</MudAlert>
         }
         <MudGrid Spacing="2" Class="mb-2">
-            <MudItem xs="12" sm="3"><MudDatePicker Editable="true" @bind-Date="reportDate" Label="วันที่" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Clearable="true" /></MudItem>
+            <MudItem xs="12" sm="3"><MudDatePicker Editable="true" @bind-Date="reportDate" Label="วันที่" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Clearable="true" /></MudItem>
             <MudItem xs="12" sm="3"><MudTextField @bind-Value="reportNo" Label="เลขที่" MaxLength="ProductionReportRegistry.ReportNoLength" /></MudItem>
             <MudItem xs="12" sm="4">
                 <MudSelect T="int?" @bind-Value="machineId" Label="เครื่อง" Clearable="true">

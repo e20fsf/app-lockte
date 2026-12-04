@@ -33,7 +33,7 @@
         <MudButton OnClick="New" StartIcon="@Icons.Material.Filled.Add">รายการใหม่</MudButton>
     </MudStack>
     <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-        <MudDatePicker Editable="true" @bind-Date="form.Date" Label="วันที่" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Required="true" RequiredError="กรุณากรอกวันที่" Style="max-width:12rem" />
+        <MudDatePicker Editable="true" @bind-Date="form.Date" Label="วันที่" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Required="true" RequiredError="กรุณากรอกวันที่" Style="max-width:12rem" />
         <MudTextField @bind-Value="form.Name" Label="ชื่อวันหยุด" MaxLength="CalendarRegistry.PublicHolidayNameLength" Style="min-width:20rem" />
         <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="busy">บันทึก</MudButton>
         @if (form.Id is not null)

@@ -13,8 +13,8 @@
 
 <MudPaper Class="pa-4 mb-4" Outlined="true">
     <MudGrid Spacing="2">
-        <MudItem xs="6" sm="2"><MudDatePicker @bind-Date="from" Label="ตั้งแต่วันที่" Culture="ThaiCulture" DateFormat="d/M/yyyy" Clearable="true" Error="DateRangeRule.IsInvalid(from, to)" ErrorText="@DateRangeRule.Message" /></MudItem>
-        <MudItem xs="6" sm="2"><MudDatePicker @bind-Date="to" Label="ถึงวันที่" Culture="ThaiCulture" DateFormat="d/M/yyyy" Clearable="true" Error="DateRangeRule.IsInvalid(from, to)" /></MudItem>
+        <MudItem xs="6" sm="2"><MudDatePicker @bind-Date="from" Label="ตั้งแต่วันที่" Culture="ThaiCulture" DateFormat="d/M/yyyy" Converter="ThaiDateConverter.Instance" Clearable="true" Error="DateRangeRule.IsInvalid(from, to)" ErrorText="@DateRangeRule.Message" /></MudItem>
+        <MudItem xs="6" sm="2"><MudDatePicker @bind-Date="to" Label="ถึงวันที่" Culture="ThaiCulture" DateFormat="d/M/yyyy" Converter="ThaiDateConverter.Instance" Clearable="true" Error="DateRangeRule.IsInvalid(from, to)" /></MudItem>
         <MudItem xs="12" sm="2"><MudTextField @bind-Value="userName" Label="ผู้แก้ (ชื่อ user)" Clearable="true" /></MudItem>
         <MudItem xs="12" sm="2">
             <MudSelect T="string" @bind-Value="table" Label="ตาราง" Clearable="true">

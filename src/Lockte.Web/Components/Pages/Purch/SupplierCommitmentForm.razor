@@ -13,7 +13,7 @@
 
 <MudPaper Class="pa-4" Outlined="true" Style="max-width:40rem">
     <SupplierPicker Value="supplier" ValueChanged="@(async (SupplierDto? s) => { supplier = s; await RememberAsync(); })" Label="ผู้ขาย (รหัสหรือชื่อ)" />
-    <MudDatePicker Editable="true" @bind-Date="date" Label="วันที่ (พิมพ์บนหนังสือ)" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Class="mt-4" Style="max-width:14rem" />
+    <MudDatePicker Editable="true" @bind-Date="date" Label="วันที่ (พิมพ์บนหนังสือ)" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Class="mt-4" Style="max-width:14rem" />
     <MudStack Row="true" Class="mt-4">
         <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="@($"/reports/purch/commitment?supplier={supplier?.Id}&date={Lockte.Web.Reports.Purch.UrlDate.Of(date)}")" Target="_blank" Disabled="@(supplier is null || date is null)" StartIcon="@Icons.Material.Filled.Print">พิมพ์</MudButton>
     </MudStack>

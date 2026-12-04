@@ -23,7 +23,7 @@
                 <MudTextField @bind-Value="searchOrder" Label="เลขที่ใบ ORDER" Style="max-width:18rem" Clearable="true" />
                 break;
             case "date":
-                <MudDatePicker Editable="true" @bind-Date="searchDate" Label="วันที่ส่ง" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Style="max-width:14rem" />
+                <MudDatePicker Editable="true" @bind-Date="searchDate" Label="วันที่ส่ง" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:14rem" />
                 break;
             default:
                 <MudTextField @bind-Value="searchInvoice" Label="เลขที่บิล" Style="max-width:14rem" Clearable="true" />
@@ -61,12 +61,12 @@
     <MudPaper Class="@("pa-4 mt-4" + (locked ? " lk-readonly" : ""))" Outlined="true">
         <MudText Typo="Typo.h6" Class="mb-2">แก้รายการส่ง เลขที่ ORDER @editing.OrderNo ลำดับ @editing.LineNo</MudText>
         <MudGrid Spacing="2">
-            <MudItem xs="6" sm="3"><MudDatePicker Editable="true" @bind-Date="form.DeliveryDate" Label="วันที่ส่ง" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Clearable="true" /></MudItem>
+            <MudItem xs="6" sm="3"><MudDatePicker Editable="true" @bind-Date="form.DeliveryDate" Label="วันที่ส่ง" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Clearable="true" /></MudItem>
             <MudItem xs="6" sm="3"><MudTextField @bind-Value="form.InvoiceNo" Label="เลขที่บิล" MaxLength="SalesDeliveryRegistry.InvoiceNoLength" /></MudItem>
             <MudItem xs="6" sm="2"><MudNumericField T="int?" @bind-Value="form.InvoiceLine" Label="ลำดับในบิล" HideSpinButtons="true" /></MudItem>
             <MudItem xs="6" sm="4"><MudTextField @bind-Value="form.Lot" Label="Lot" MaxLength="SalesDeliveryRegistry.LotLength" /></MudItem>
             <MudItem xs="6" sm="3"><MudTextField @bind-Value="form.OrderNo" Label="เลขที่ ORDER" MaxLength="SalesOrderRegistry.OrderNoLength" /></MudItem>
-            <MudItem xs="6" sm="3"><MudDatePicker Editable="true" @bind-Date="form.OrderDate" Label="วันที่ ORDER" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Clearable="true" /></MudItem>
+            <MudItem xs="6" sm="3"><MudDatePicker Editable="true" @bind-Date="form.OrderDate" Label="วันที่ ORDER" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Clearable="true" /></MudItem>
             <MudItem xs="12" sm="6">
                 <CustomerPicker @bind-Value="form.Customer" Label="ลูกค้า" />
             </MudItem>
@@ -81,7 +81,7 @@
             <MudItem xs="6" sm="3"><MudNumericField T="decimal?" @bind-Value="form.UnitPrice" Label="ราคา" HideSpinButtons="true" Min="0m" /></MudItem>
             <MudItem xs="6" sm="3"><MudText Class="mt-4">มูลค่า <b>@(SalesOrderRules.Amount(form.Quantity, form.UnitPrice)?.ToString("N2"))</b></MudText></MudItem>
             <MudItem xs="6" sm="3"><MudNumericField T="decimal?" @bind-Value="form.Boxes" Label="จำนวนกล่อง" HideSpinButtons="true" Min="0m" /></MudItem>
-            <MudItem xs="6" sm="3"><MudDatePicker Editable="true" @bind-Date="form.DueDate" Label="กำหนดส่ง" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Clearable="true" /></MudItem>
+            <MudItem xs="6" sm="3"><MudDatePicker Editable="true" @bind-Date="form.DueDate" Label="กำหนดส่ง" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Clearable="true" /></MudItem>
         </MudGrid>
         <MudStack Row="true" Spacing="2" Class="mt-3" Wrap="Wrap.Wrap">
             <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="busy || locked">บันทึก</MudButton>

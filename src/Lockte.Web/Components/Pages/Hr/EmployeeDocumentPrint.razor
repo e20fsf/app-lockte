@@ -26,8 +26,8 @@ else
             @if (Kind == "hiring")
             {
                 <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
-                    <MudDatePicker Editable="true" @bind-Date="appliedOn" Label="วันที่สมัคร" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Style="max-width:12rem" />
-                    <MudDatePicker Editable="true" @bind-Date="interviewedOn" Label="วันที่สัมภาษณ์" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Style="max-width:12rem" />
+                    <MudDatePicker Editable="true" @bind-Date="appliedOn" Label="วันที่สมัคร" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:12rem" />
+                    <MudDatePicker Editable="true" @bind-Date="interviewedOn" Label="วันที่สัมภาษณ์" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:12rem" />
                 </MudStack>
             }
             <MudButton Href="@PrintHref" Target="@(Kind == "kor2" ? null : "_blank")" Disabled="employee is null" Variant="Variant.Filled" Color="Color.Primary"

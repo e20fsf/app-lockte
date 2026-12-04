@@ -14,7 +14,7 @@
 <h1 class="mb-4">แก้ไข ลบบันทึกค่าใช้จ่ายเงินสดย่อยและพิมพ์ใบสำคัญจ่ายเงิน</h1>
 
 <MudPaper Class="pa-4 mb-4" Outlined="true">
-    <MudDatePicker Editable="true" Date="date" DateChanged="OnDateAsync" Label="ระบุวันที่ที่ต้องการแก้ไข" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Style="max-width:20rem" />
+    <MudDatePicker Editable="true" Date="date" DateChanged="OnDateAsync" Label="ระบุวันที่ที่ต้องการแก้ไข" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:20rem" />
 </MudPaper>
 
 @if (date is not null)

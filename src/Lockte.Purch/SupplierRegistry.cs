@@ -166,12 +166,16 @@ public sealed class SupplierDirectory(PurchDbContext db)
         => (await db.Suppliers.AsNoTracking().Where(s => !usedInProductionOnly || s.UsedInProduction).OrderBy(s => s.Code).ToListAsync())
             .Select(ToDto).ToList();
 
-    /// <summary>ผู้ขายที่รหัสหรือชื่อมี <paramref name="text"/> (ไม่สนตัวพิมพ์), by ชื่อ, at most <paramref name="max"/> — what the supplier pickers search.</summary>
-    public async Task<IReadOnlyList<SupplierDto>> SearchAsync(string? text, int max = 50, bool productionOnly = false)
+    /// <summary>
+    /// ผู้ขายที่รหัสหรือชื่อมี <paramref name="text"/> (ไม่สนตัวพิมพ์), at most <paramref name="max"/> (null = all) — what the supplier pickers search: the exact code first, then the
+    /// codes that start with the text, then by ชื่อ. The pickers ask for all, as the Access combo listed every supplier: with only 50 a supplier just added (S0426 บูนมาสเตอร์)
+    /// was not in the list opened by the arrow (แก้ไขวัตถุดิบครั้งที่ 3).
+    /// </summary>
+    public async Task<IReadOnlyList<SupplierDto>> SearchAsync(string? text, int? max = 50, bool productionOnly = false)
     {
         var term = text?.Trim();
         var found = await db.Suppliers.AsNoTracking().Where(s => !productionOnly || s.UsedInProduction).Where(s => string.IsNullOrEmpty(term) || s.Code.Contains(term) || s.Name.Contains(term)).ToListAsync();
-        return NameOrder.ByName(found, s => s.Name, s => s.Code).Take(max).Select(ToDto).ToList();
+        return NameOrder.ByCodeThenName(found, term, s => s.Name, s => s.Code).Take(max ?? int.MaxValue).Select(ToDto).ToList();
     }
 
     /// <summary>

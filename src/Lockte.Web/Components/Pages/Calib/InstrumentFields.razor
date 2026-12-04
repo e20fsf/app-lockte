@@ -11,7 +11,7 @@
         <MudAutocomplete T="string" @bind-Value="Form.Name" Label="@Info.NameLabel" SearchFunc="@((t, _) => Filter(Choices.Names, t))" CoerceValue="true" CoerceText="true"
                          Clearable="true" MaxLength="InstrumentRegistry.TextLength" />
     </MudItem>
-    <MudItem xs="12" sm="3"><MudDatePicker Editable="true" @bind-Date="Form.RegisteredOn" Label="วันที่ขึ้นบัญชี" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Clearable="true" /></MudItem>
+    <MudItem xs="12" sm="3"><MudDatePicker Editable="true" @bind-Date="Form.RegisteredOn" Label="วันที่ขึ้นบัญชี" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Clearable="true" /></MudItem>
     @if (Info.ShowMaker)
     {
         <MudItem xs="12" sm="4">

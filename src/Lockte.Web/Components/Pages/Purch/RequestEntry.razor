@@ -26,8 +26,8 @@ else
         <fieldset disabled="@(savedId is not null)" style="border:0;padding:0;margin:0">
         <MudGrid Spacing="2" data-enter-next="true">
             <MudItem xs="12" sm="3"><MudTextField @bind-Value="head.No" Label="เลขที่ใบขออนุมัติสั่งซื้อ" MaxLength="PurchaseRequestRegistry.NumberLength" Required="true" RequiredError="กรุณากรอกเลขที่" /></MudItem>
-            <MudItem xs="12" sm="3"><MudDatePicker Editable="true" @bind-Date="head.Date" Label="วันที่ขอซื้อ" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" /></MudItem>
-            <MudItem xs="12" sm="3"><MudDatePicker Editable="true" @bind-Date="head.Desired" Label="วันที่ต้องการ" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" /></MudItem>
+            <MudItem xs="12" sm="3"><MudDatePicker Editable="true" @bind-Date="head.Date" Label="วันที่ขอซื้อ" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" /></MudItem>
+            <MudItem xs="12" sm="3"><MudDatePicker Editable="true" @bind-Date="head.Desired" Label="วันที่ต้องการ" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" /></MudItem>
             <MudItem xs="12" sm="3">
                 <MudSelect T="string" @bind-Value="head.Location" Label="ผู้จัดซื้อ">
                     @foreach (var l in locations)
@@ -46,7 +46,7 @@ else
         {
             <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Class="mb-2">
                 <MudNumericField T="int?" @bind-Value="line.LineNo" Label="ลำดับ" Margin="Margin.Dense" Style="width:5rem" />
-                <div style="width:22rem"><MaterialPicker Value="line.Material" ValueChanged="@(m => PickAsync(line, m))" Dense="true" Label="รหัสวัตถุดิบ" /></div>
+                <div style="width:22rem"><MaterialPicker Value="line.Material" ValueChanged="@(m => PickAsync(line, m))" Dense="true" Brief="true" Label="รหัสวัตถุดิบ" /></div>
                 <MudTextField @bind-Value="line.Name" Label="ชื่อวัตถุดิบ" Margin="Margin.Dense" MaxLength="MaterialRegistry.NameLength" Style="width:20rem" />
                 <MudNumericField T="decimal?" @bind-Value="line.Quantity" Label="จำนวน" Min="0" Margin="Margin.Dense" Style="width:8rem" />
                 <MudTextField @bind-Value="line.Unit" Label="หน่วย" Margin="Margin.Dense" MaxLength="MaterialRegistry.UnitLength" Style="width:6rem" />

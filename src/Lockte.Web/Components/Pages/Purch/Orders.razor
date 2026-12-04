@@ -40,7 +40,7 @@
         <MudText Typo="Typo.h6" Class="mb-2">ใบสั่งซื้อ @form.OriginalNo</MudText>
         <MudGrid Spacing="2">
             <MudItem xs="12" sm="3"><MudTextField @bind-Value="form.No" Label="เลขที่ใบสั่งซื้อ" MaxLength="PurchaseOrderRegistry.NumberLength" /></MudItem>
-            <MudItem xs="12" sm="3"><MudDatePicker Editable="true" @bind-Date="form.Date" Label="วันที่สั่งซื้อ" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" /></MudItem>
+            <MudItem xs="12" sm="3"><MudDatePicker Editable="true" @bind-Date="form.Date" Label="วันที่สั่งซื้อ" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" /></MudItem>
             <MudItem xs="12" sm="3">
                 <MudSelect T="string" @bind-Value="form.Location" Label="ผู้จัดซื้อ">
                     @foreach (var l in locations)
