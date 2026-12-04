@@ -33,7 +33,7 @@
     <MudPaper Class="pa-4 mt-4" Outlined="true">
         <MudText Typo="Typo.h6" Class="mb-2">@(form.Id is null ? "เพิ่มรายการ" : "แก้รายการ")</MudText>
         <MudGrid Spacing="2">
-            <MudItem xs="12" sm="3"><MudDatePicker Editable="true" @bind-Date="form.Date" Label="วันที่" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" /></MudItem>
+            <MudItem xs="12" sm="3"><MudDatePicker Editable="true" @bind-Date="form.Date" Label="วันที่" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" /></MudItem>
             <MudItem xs="12" sm="3"><MudTextField @bind-Value="form.DocumentNo" Label="เลขที่" MaxLength="StockLedger.TextLength" /></MudItem>
             <MudItem xs="12" sm="2"><MudTextField @bind-Value="form.LineNo" Label="ลำดับ" MaxLength="StockLedger.TextLength" /></MudItem>
             <MudItem xs="12" sm="4"><MudNumericField T="decimal?" @bind-Value="form.Quantity" Label="จำนวน (บวก = เข้า, ลบ = ออก)" /></MudItem>

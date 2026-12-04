@@ -20,7 +20,7 @@
         <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">ตัดซ้ำใช้เมื่อแก้ผลผลิตของงวดที่ตัดไปแล้ว: โอนผลผลิตเข้าสต็อกของช่วงนั้นก่อน แล้วตัดซ้ำ — รายการเบิกและรายการที่แก้มือของงวดนั้นที่ปิดไปแล้วจะไม่ถูกนำกลับ ยอดจึงยังไม่หักการเบิกเหล่านั้น</MudAlert>
     }
     <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
-        <MudDatePicker Editable="true" @bind-Date="cut" @bind-Date:after="RememberAsync" Label="วันตัดงวดนี้" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Style="max-width:16rem" />
+        <MudDatePicker Editable="true" @bind-Date="cut" @bind-Date:after="RememberAsync" Label="วันตัดงวดนี้" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:16rem" />
         @if (Again)
         {
             <MudSelect T="DateOnly?" @bind-Value="previous" Label="วันตัดงวดก่อน" Style="max-width:18rem">

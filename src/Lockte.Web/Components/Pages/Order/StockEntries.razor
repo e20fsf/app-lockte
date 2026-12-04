@@ -57,7 +57,7 @@
     <MudPaper Class="pa-4 mt-4" Outlined="true">
         <MudText Typo="Typo.h6" Class="mb-2">@(form.Id is null ? "เพิ่มรายการสต็อก" : "แก้รายการสต็อก")</MudText>
         <MudGrid Spacing="2">
-            <MudItem xs="6" sm="3"><MudDatePicker Editable="true" @bind-Date="form.Date" Label="วันที่" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Clearable="true" /></MudItem>
+            <MudItem xs="6" sm="3"><MudDatePicker Editable="true" @bind-Date="form.Date" Label="วันที่" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Clearable="true" /></MudItem>
             <MudItem xs="6" sm="3"><MudTextField @bind-Value="form.DocumentNo" Label="เลขที่" MaxLength="StockRegistry.DocumentNoLength" /></MudItem>
             <MudItem xs="6" sm="2"><MudNumericField T="int?" @bind-Value="form.LineNo" Label="ลำดับ" HideSpinButtons="true" /></MudItem>
             <MudItem xs="12" sm="4">

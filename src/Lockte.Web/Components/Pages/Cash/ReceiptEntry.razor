@@ -17,7 +17,7 @@
 <MudPaper Class="pa-4" Outlined="true">
     <MudGrid Spacing="2">
         <MudItem xs="12" sm="3"><MudTextField @bind-Value="no" Label="เลขที่" MaxLength="ScrapReceiptMath.MaxNumberLength" HelperText="แก้ได้ (ตัวเลข 5 หลักขึ้นไป ไม่ซ้ำ)" /></MudItem>
-        <MudItem xs="12" sm="3"><MudDatePicker Editable="true" @bind-Date="date" Label="วันที่" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" /></MudItem>
+        <MudItem xs="12" sm="3"><MudDatePicker Editable="true" @bind-Date="date" Label="วันที่" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" /></MudItem>
         <MudItem xs="12" sm="6">
             <MudAutocomplete T="string" Value="buyerName" ValueChanged="OnBuyer" Label="ชื่อผู้ซื้อ" SearchFunc="@((t, _) => Task.FromResult(FindBuyers(t)))" CoerceValue="true" CoerceText="false"
                              Clearable="true" ResetValueOnEmptyText="true" MaxLength="ScrapReceiptRegistry.BuyerNameLength" />

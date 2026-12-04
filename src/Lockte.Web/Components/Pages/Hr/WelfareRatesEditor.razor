@@ -35,10 +35,10 @@
         <MudButton OnClick="New" StartIcon="@Icons.Material.Filled.Add">ช่วงใหม่</MudButton>
     </MudStack>
     <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-        <MudDatePicker Editable="true" @bind-Date="form.StartDate" Label="วันเริ่มมีผล" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern"
+        <MudDatePicker Editable="true" @bind-Date="form.StartDate" Label="วันเริ่มมีผล" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance"
                        Style="max-width:12rem" />
         <MudDatePicker Editable="true" @bind-Date="form.EndDate" Label="วันสิ้นสุด (ว่าง = เป็นต้นไป)" Culture="ThaiDate.Culture"
-                       DateFormat="@ThaiDate.Pattern" Clearable="true" Style="max-width:14rem" />
+                       DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Clearable="true" Style="max-width:14rem" />
         <MudNumericField T="decimal?" @bind-Value="form.Percent" Label="อัตรา %" Min="0m" Max="WelfareRateRegistry.MaxPercent" Format="0.####"
                          HideSpinButtons="true" Style="max-width:8rem" />
     </MudStack>

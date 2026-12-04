@@ -14,7 +14,7 @@
 <h1 class="mb-4">QA รับวัตถุดิบ</h1>
 
 <MudPaper Class="pa-4" Outlined="true">
-    <MudDatePicker Editable="true" @bind-Date="date" @bind-Date:after="LoadAsync" Label="ระบุวันที่" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Style="max-width:14rem" />
+    <MudDatePicker Editable="true" @bind-Date="date" @bind-Date:after="LoadAsync" Label="ระบุวันที่" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:14rem" />
 </MudPaper>
 
 @if (date is not null && rows.Count == 0)

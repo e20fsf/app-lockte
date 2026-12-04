@@ -20,7 +20,7 @@
         </MudStack>
         <SupplierPicker Value="supplier" ValueChanged="@(async (SupplierDto? s) => { supplier = s; await RememberAsync(); })" ProductionOnly="true" Label="ผู้ขาย (ที่ใช้ในการผลิต)" />
         <MudStack Row="true" Spacing="2">
-            <MudDatePicker Editable="true" @bind-Date="evaluationDate" @bind-Date:after="RememberAsync" Label="วันที่ประเมิน" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Style="max-width:16rem" />
+            <MudDatePicker Editable="true" @bind-Date="evaluationDate" @bind-Date:after="RememberAsync" Label="วันที่ประเมิน" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:16rem" />
             <MudSelect T="int" @bind-Value="quarter" @bind-Value:after="RememberAsync" Label="ไตรมาสที่" Style="max-width:10rem">
                 @for (var q = 1; q <= 4; q++)
                 {

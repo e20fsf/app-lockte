@@ -72,5 +72,11 @@ public sealed class PurchUat4Tests
         Assert.Null(MaterialPicker.Term("CA130  กล่อง NO.5  26X63X27", material));
         Assert.Equal("กล่อง", MaterialPicker.Term("กล่อง", material)); // what the user types is still searched
         Assert.Equal("CA130  x", MaterialPicker.Term("CA130  x", null));
+
+        // แก้ไขวัตถุดิบครั้งที่ 3: on the ใบขออนุมัติสั่งซื้อ the box holds only the รหัส, and the arrow still lists every item
+        Assert.Equal("CA130", MaterialPicker.Text(material, brief: true));
+        Assert.Equal("CA130  กล่อง NO.5  26X63X27", MaterialPicker.Text(material));
+        Assert.Null(MaterialPicker.Term("CA130", material, brief: true));
+        Assert.Equal("CA13", MaterialPicker.Term("CA13", material, brief: true));
     }
 }

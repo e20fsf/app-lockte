@@ -17,7 +17,7 @@
 
 <MudPaper Class="pa-4" Outlined="true">
     <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-        <MudDatePicker Editable="true" @bind-Date="date" Label="วันที่ตัด" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Style="max-width:14rem" />
+        <MudDatePicker Editable="true" @bind-Date="date" Label="วันที่ตัด" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:14rem" />
         <MudText>วันตัดครั้งก่อน: @(last is { } l ? ThaiDate.Format(l) : "ยังไม่เคยตัด")</MudText>
     </MudStack>
     @if (BeforeLast)

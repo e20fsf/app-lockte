@@ -83,4 +83,43 @@ public sealed class PurchUat3DbTests(LocalDbFixture db)
         Assert.Equal(expected, (await read.Get<SupplierDirectory>().SearchAsync(tag)).Select(s => s.Name));
         Assert.Equal(expected, (await read.Get<MaterialDirectory>().SearchAsync(tag)).Select(m => m.Name));
     }
+    [Theory]
+    [InlineData("1/10/69", 2026, 10, 1)]
+    [InlineData("1/10/2569", 2026, 10, 1)]
+    [InlineData(" 31/12/70 ", 2027, 12, 31)]
+    [InlineData("29-2-67", 2024, 2, 29)]
+    [InlineData("5.1.2570", 2027, 1, 5)]
+    public void A_date_is_typed_with_a_two_or_four_digit_buddhist_year(string typed, int year, int month, int day)
+        => Assert.Equal(new DateOnly(year, month, day), ThaiDate.Parse(typed));   // แก้ไขวัตถุดิบครั้งที่ 3: 1/10/69 was "Not a valid date time"
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("1/10")]
+    [InlineData("31/9/69")]
+    [InlineData("29/2/68")]
+    [InlineData("1/13/2569")]
+    [InlineData("1/10/2026")]
+    [InlineData("1/10/569")]
+    [InlineData("a/10/69")]
+    public void A_date_that_is_not_a_day_is_not_read(string typed) => Assert.Null(ThaiDate.Parse(typed));
+
+    [Fact]
+    public void The_date_box_shows_and_reads_buddhist_dates_and_refuses_a_wrong_one()
+    {
+        var converter = Lockte.Web.Components.ThaiDateConverter.Instance;
+        Assert.Equal("1/10/2569", converter.Convert(new DateTime(2026, 10, 1)));
+        Assert.Equal(new DateTime(2026, 10, 1), converter.ConvertBack("1/10/69"));
+        Assert.Null(converter.ConvertBack(" "));
+        Assert.ThrowsAny<Exception>(() => converter.ConvertBack("32/1/69"));
+    }
+
+    [Fact]
+    public void A_typed_code_puts_that_item_first_then_the_codes_that_start_with_it()
+    {
+        // แก้ไขวัตถุดิบครั้งที่ 3: type the code and press Enter, without opening the list
+        (string Code, string Name)[] items = [("CA1300", "กล่องใหญ่"), ("XCA130", "กล่องรหัสอื่น"), ("ca130", "ฮ กล่องเล็ก"), ("CA131", "ก กล่อง")];
+        var order = NameOrder.ByCodeThenName(items, "CA130", i => i.Name, i => i.Code).Select(i => i.Code).ToList();
+        Assert.Equal(["ca130", "CA1300", "XCA130"], order.Where(c => c != "CA131"));
+        Assert.Equal(NameOrder.ByName(items, i => i.Name, i => i.Code), NameOrder.ByCodeThenName(items, " ", i => i.Name, i => i.Code));
+    }
 }

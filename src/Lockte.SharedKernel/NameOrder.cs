@@ -31,4 +31,16 @@ public static class NameOrder
     /// <summary>Order by name, then by code (ordinal) for equal names.</summary>
     public static IEnumerable<T> ByName<T>(IEnumerable<T> items, Func<T, string?> name, Func<T, string?> code)
         => items.OrderBy(i => name(i) ?? "", Comparer).ThenBy(i => code(i) ?? "", StringComparer.Ordinal);
+
+    /// <summary>
+    /// What a picker lists for a typed <paramref name="term"/>: the item whose code is the term first, then the codes that start with it, then the rest — each part
+    /// <see cref="ByName{T}"/>. So typing a whole code and pressing Enter picks that item (แก้ไขวัตถุดิบครั้งที่ 3). No term: just by name.
+    /// </summary>
+    public static IEnumerable<T> ByCodeThenName<T>(IEnumerable<T> items, string? term, Func<T, string?> name, Func<T, string?> code)
+    {
+        var t = term?.Trim() ?? "";
+        if (t.Length == 0) return ByName(items, name, code);
+        int Rank(T i) => (code(i) ?? "") is var c && c.Equals(t, StringComparison.OrdinalIgnoreCase) ? 0 : c.StartsWith(t, StringComparison.OrdinalIgnoreCase) ? 1 : 2;
+        return items.OrderBy(Rank).ThenBy(i => name(i) ?? "", Comparer).ThenBy(i => code(i) ?? "", StringComparer.Ordinal);
+    }
 }

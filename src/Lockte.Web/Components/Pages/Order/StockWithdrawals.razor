@@ -26,7 +26,7 @@
 
 <MudPaper Class="pa-4 mt-4" Outlined="true">
     <MudGrid Spacing="2">
-        <MudItem xs="12" sm="3"><MudDatePicker Editable="true" @bind-Date="date" Label="วันที่" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" /></MudItem>
+        <MudItem xs="12" sm="3"><MudDatePicker Editable="true" @bind-Date="date" Label="วันที่" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" /></MudItem>
         <MudItem xs="12" sm="3"><MudTextField @bind-Value="number" Label="เลขที่ใบเบิก" MaxLength="StockRegistry.DocumentNoLength" Disabled="@(editing is not null)" /></MudItem>
         <MudItem xs="12" sm="6">
             <MudAutocomplete T="ProductionEmployeeRef" @bind-Value="employee" Label="พนักงาน" SearchFunc="SearchEmployeeAsync" ToStringFunc="@(e => e is null ? "" : $"{e.Code}  {e.Name}")"

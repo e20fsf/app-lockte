@@ -21,7 +21,7 @@
         @switch (Mode)
         {
             case "date":
-                <MudDatePicker Editable="true" @bind-Date="searchDate" Label="วันที่ ORDER" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Style="max-width:14rem" />
+                <MudDatePicker Editable="true" @bind-Date="searchDate" Label="วันที่ ORDER" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:14rem" />
                 break;
             case "customer":
                 <CustomerPicker @bind-Value="searchCustomer" Clearable="true" Style="min-width:22rem" />
@@ -55,12 +55,12 @@
     <MudPaper Class="@("pa-4 mt-4" + (locked ? " lk-readonly" : ""))" Outlined="true">
         <MudText Typo="Typo.h6" Class="mb-2">เลขที่ @order.OrderNo @(side == OrderSide.History ? "(ประวัติการรับ ORDER)" : "(ยอดค้างส่ง)")</MudText>
         <MudGrid Spacing="2">
-            <MudItem xs="6" sm="3"><MudDatePicker Editable="true" @bind-Date="orderDate" Label="วันที่ในใบ ORDER" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" /></MudItem>
+            <MudItem xs="6" sm="3"><MudDatePicker Editable="true" @bind-Date="orderDate" Label="วันที่ในใบ ORDER" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" /></MudItem>
             <MudItem xs="12" sm="5">
                 <CustomerPicker Value="customer" ValueChanged="CustomerChangedAsync" Label="รหัสลูกค้า" />
             </MudItem>
             <MudItem xs="12" sm="4"><MudTextField @bind-Value="customerName" Label="ชื่อลูกค้า" MaxLength="CustomerRegistry.NameLength" /></MudItem>
-            <MudItem xs="6" sm="3"><MudDatePicker Editable="true" @bind-Date="deliveryDate" Label="กำหนดวันที่ส่ง" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Clearable="true" /></MudItem>
+            <MudItem xs="6" sm="3"><MudDatePicker Editable="true" @bind-Date="deliveryDate" Label="กำหนดวันที่ส่ง" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Clearable="true" /></MudItem>
             <MudItem xs="6" sm="3">
                 <MudSelect T="int?" @bind-Value="territoryId" Label="เขตการขาย" Clearable="true">
                     @foreach (var t in territories)

@@ -44,9 +44,9 @@ else
     }
 
     private RenderFragment FromPicker => @<MudDatePicker Editable="true" Date="From" DateChanged="ChangeFromAsync" Label="@FromLabel" Culture="ThaiDate.Culture"
-                                                          DateFormat="@ThaiDate.Pattern" Style="@Style" ReadOnly="ReadOnly" Error="Invalid"
+                                                          DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="@Style" ReadOnly="ReadOnly" Error="Invalid"
                                                           ErrorText="@DateRangeRule.Message" />;
 
     private RenderFragment ToPicker => @<MudDatePicker Editable="true" Date="To" DateChanged="ChangeToAsync" Label="@ToLabel" Culture="ThaiDate.Culture"
-                                                        DateFormat="@ThaiDate.Pattern" Style="@Style" ReadOnly="ReadOnly" Error="Invalid" />;
+                                                        DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="@Style" ReadOnly="ReadOnly" Error="Invalid" />;
 }

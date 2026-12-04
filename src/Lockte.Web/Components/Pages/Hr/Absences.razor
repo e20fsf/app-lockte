@@ -18,7 +18,7 @@
 <MudPaper Class="pa-4" Outlined="true">
     <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
         <MudDatePicker Editable="true" Date="day" DateChanged="DayChangedAsync" Label="วันที่" Culture="ThaiDate.Culture"
-                       DateFormat="@ThaiDate.Pattern" Style="max-width:12rem" />
+                       DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:12rem" />
         <MudSelect T="TimeOnly" @bind-Value="form.WorkIn" Label="เวลาเข้า" Style="max-width:10rem"
                    HelperText="หลัง 17:00 = กะดึก (รายงานวันถัดไป)">
             @foreach (var time in workInChoices)
@@ -59,7 +59,7 @@
     <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
         <MudText Typo="Typo.h6">รายงานพนักงานที่ไม่มาทำงาน</MudText>
         <MudDatePicker Editable="true" @bind-Date="reportDay" Label="วันที่" Culture="ThaiDate.Culture"
-                       DateFormat="@ThaiDate.Pattern" Style="max-width:12rem" />
+                       DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:12rem" />
         <MudButton Variant="Variant.Outlined" OnClick="ReportAsync" StartIcon="@Icons.Material.Filled.Assessment">พิมพ์รายงาน</MudButton>
         <MudButton Variant="Variant.Outlined" Href="@($"reports/hr/time/absences?date={DateOnly.FromDateTime(reportDay ?? DateTime.Today).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}")"
                    Target="_blank" StartIcon="@Icons.Material.Filled.Print">PDF</MudButton>

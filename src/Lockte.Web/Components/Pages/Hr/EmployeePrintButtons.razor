@@ -8,8 +8,8 @@
     <PayView>
         <ChildContent>
             @* ฟอร์มการรับพนักงาน: วันที่สมัคร / วันที่สัมภาษณ์ as typed, not stored (as OnboardingDocuments) *@
-            <MudDatePicker Editable="true" @bind-Date="appliedOn" Label="วันที่สมัคร" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Style="max-width:11rem" />
-            <MudDatePicker Editable="true" @bind-Date="interviewedOn" Label="วันที่สัมภาษณ์" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Style="max-width:11rem" />
+            <MudDatePicker Editable="true" @bind-Date="appliedOn" Label="วันที่สมัคร" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:11rem" />
+            <MudDatePicker Editable="true" @bind-Date="interviewedOn" Label="วันที่สัมภาษณ์" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:11rem" />
             <MudButton Href="@OnboardingReports.HiringFormHref(Employee.Id, Day(appliedOn), Day(interviewedOn))" Target="_blank" Variant="Variant.Outlined"
                        StartIcon="@Icons.Material.Filled.Print">พิมพ์ฟอร์มการรับพนักงาน</MudButton>
             <MudButton Href="@($"hr/employees/{Employee.Id}/kor2")" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Print">พิมพ์แบบ คร.2</MudButton>

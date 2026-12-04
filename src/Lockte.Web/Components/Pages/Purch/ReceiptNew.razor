@@ -33,7 +33,7 @@
                 <MudText Style="width:22rem">@row.Line.MaterialCode  @row.Line.MaterialName@(row.Line.MaterialIsMain ? "" : " (ไม่เข้าสต็อก)")</MudText>
                 <MudText Style="width:13rem">สั่ง @row.Line.Ordered.ToString("#,0.####") รับแล้ว @row.Line.Received.ToString("#,0.####") ค้างรับ @row.Line.Outstanding.ToString("#,0.####")</MudText>
                 <MudText Style="width:10rem">ต้องการ @(row.Line.DesiredDate is { } d ? ThaiDate.Format(d) : "-")</MudText>
-                <MudDatePicker Editable="true" @bind-Date="row.Date" Label="วันที่รับ" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Margin="Margin.Dense" Style="width:11rem" />
+                <MudDatePicker Editable="true" @bind-Date="row.Date" Label="วันที่รับ" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Margin="Margin.Dense" Style="width:11rem" />
                 <MudNumericField T="decimal?" @bind-Value="row.Quantity" Label="จำนวนรับ" Min="0" Margin="Margin.Dense" Style="width:9rem" />
                 <MudTextField @bind-Value="row.InvoiceNo" Label="เลขที่ใบส่งสินค้า" Margin="Margin.Dense" Style="width:10rem" MaxLength="StockLedger.TextLength" />
                 <MudTextField @bind-Value="row.InvoiceLineNo" Label="ลำดับ" Margin="Margin.Dense" Style="width:5rem" MaxLength="StockLedger.TextLength" />

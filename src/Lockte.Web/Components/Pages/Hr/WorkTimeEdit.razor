@@ -118,7 +118,7 @@
                         <MudPaper Outlined="true" Class="pa-4 mt-4">
                             <MudText Typo="Typo.h6" Class="mb-2">ลบข้อมูลเฉพาะคน (@employee.Code)</MudText>
                             <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                                <MudDatePicker Editable="true" @bind-Date="personDay" Label="วันที่" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern"
+                                <MudDatePicker Editable="true" @bind-Date="personDay" Label="วันที่" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance"
                                                Style="max-width:11rem" />
                                 <MudButton Variant="Variant.Outlined" Color="Color.Error" Disabled="busy || personDay is null"
                                            OnClick="() => DeleteOfEmployeeAsync(WorkTypes.Normal)">ลบเวลาปกติทันที</MudButton>
@@ -251,7 +251,7 @@
     </div>;
 
     private RenderFragment EditRow(RowForm f) => @<tr>
-        <td><MudDatePicker Editable="true" @bind-Date="f.Date" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Style="min-width:8rem" /></td>
+        <td><MudDatePicker Editable="true" @bind-Date="f.Date" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="min-width:8rem" /></td>
         <td>
             <MudSelect T="string" @bind-Value="f.Type" Style="min-width:4.5rem">
                 @foreach (var t in WorkTypes.Codes)

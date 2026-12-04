@@ -19,7 +19,7 @@
 <MudPaper Class="pa-4" Outlined="true">
     <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
         <MudDatePicker Editable="true" Date="day" DateChanged="DayChangedAsync" Label="วันที่" Culture="ThaiDate.Culture"
-                       DateFormat="@ThaiDate.Pattern" Style="max-width:12rem" />
+                       DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:12rem" />
         <MudText>@Day.ToString("dddd", ThaiDate.Culture)</MudText>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="GenerateAsync" Disabled="busy"
                    StartIcon="@Icons.Material.Filled.PlaylistAdd">สร้างเวลาปกติทันที</MudButton>    </MudStack>

@@ -11,7 +11,7 @@
 
 @* แก้ไข ลบ และพิมพ์ซ้ำใบขออนุมัติสั่งซื้อ (SCR-06, SCR-08, BR-012, BR-013): search by number (there is no number register to maintain by hand), edit every
    field of the head and the items, delete an item with a confirmation (the number stays in use until the last item is removed — AC-35), and tick the
-   items to print again (AC-36). Requests already ordered in full are found here too. The form itself (RPT-01) is #220. *@
+   items to print again (AC-36). The list shows the requests still waiting to be ordered; one ordered in full is found by typing its number (แก้ไขวัตถุดิบครั้งที่ 3). The form itself (RPT-01) is #220. *@
 <PageTitle>แก้ไขใบขออนุมัติสั่งซื้อ — LOCKTE</PageTitle>
 <h1 class="mb-4">แก้ไข ลบ และพิมพ์ซ้ำใบขออนุมัติสั่งซื้อ</h1>
 
@@ -40,8 +40,8 @@
         <MudText Typo="Typo.h6" Class="mb-2">ใบขอซื้อ @form.OriginalNo</MudText>
         <MudGrid Spacing="2">
             <MudItem xs="12" sm="3"><MudTextField @bind-Value="form.No" Label="เลขที่ใบขออนุมัติสั่งซื้อ" MaxLength="PurchaseRequestRegistry.NumberLength" /></MudItem>
-            <MudItem xs="12" sm="3"><MudDatePicker Editable="true" @bind-Date="form.Date" Label="วันที่ขอซื้อ" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" /></MudItem>
-            <MudItem xs="12" sm="3"><MudDatePicker Editable="true" @bind-Date="form.Desired" Label="วันที่ต้องการ" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" /></MudItem>
+            <MudItem xs="12" sm="3"><MudDatePicker Editable="true" @bind-Date="form.Date" Label="วันที่ขอซื้อ" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" /></MudItem>
+            <MudItem xs="12" sm="3"><MudDatePicker Editable="true" @bind-Date="form.Desired" Label="วันที่ต้องการ" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" /></MudItem>
             <MudItem xs="12" sm="3">
                 <MudSelect T="int" @bind-Value="form.DepartmentId" Label="แผนกที่ขอซื้อ">
                     @foreach (var d in departments.Where(x => x.IsActive))
@@ -68,7 +68,7 @@
             <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Class="mb-2">
                 <MudCheckBox T="bool" @bind-Value="line.Selected" aria-label="เลือกพิมพ์" Style="margin-right:-0.5rem" />
                 <MudNumericField T="int?" @bind-Value="line.LineNo" Label="ลำดับ" Margin="Margin.Dense" Style="width:5rem" />
-                <div style="width:22rem"><MaterialPicker Value="line.Material" ValueChanged="@(m => Pick(line, m))" Dense="true" Label="รหัสวัตถุดิบ" /></div>
+                <div style="width:22rem"><MaterialPicker Value="line.Material" ValueChanged="@(m => Pick(line, m))" Dense="true" Brief="true" Label="รหัสวัตถุดิบ" /></div>
                 <MudTextField @bind-Value="line.Name" Label="ชื่อวัตถุดิบ" Margin="Margin.Dense" MaxLength="MaterialRegistry.NameLength" Style="width:20rem" />
                 <MudNumericField T="decimal?" @bind-Value="line.Quantity" Label="จำนวน" Min="0" Margin="Margin.Dense" Style="width:8rem" />
                 <MudTextField @bind-Value="line.Unit" Label="หน่วย" Margin="Margin.Dense" MaxLength="MaterialRegistry.UnitLength" Style="width:6rem" />
@@ -111,7 +111,7 @@
     private string DepartmentName(int id) => departments.FirstOrDefault(d => d.Id == id)?.Name ?? "";
 
     private async Task SearchAsync()
-        => found = await Services.RunAsync<PurchaseRequestDirectory, IReadOnlyList<PurchaseRequestSummary>>(d => d.SearchAsync(search));
+        => found = await Services.RunAsync<PurchaseRequestDirectory, IReadOnlyList<PurchaseRequestSummary>>(d => d.SearchAsync(search, waitingOnly: string.IsNullOrWhiteSpace(search)));
 
     private static Func<string?, CancellationToken, Task<IEnumerable<string>>> Suggest(IReadOnlyList<string> source)
         => (text, _) => Task.FromResult<IEnumerable<string>>(source.Where(s => string.IsNullOrWhiteSpace(text) || s.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase)).Take(30).ToList());

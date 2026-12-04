@@ -38,7 +38,7 @@
     <MudGrid Spacing="2" Class="align-end">
         <MudItem xs="12" sm="4" md="2">
             <MudDatePicker Editable="true" Date="day" DateChanged="SetDayAsync" Label="วันที่ทำ"
-                           Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" />
+                           Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" />
         </MudItem>
         <MudItem xs="12" sm="8" md="3">
             <MudSelect T="int?" Value="departmentId" ValueChanged="SetDepartmentAsync" Label="แผนก" ToStringFunc="DepartmentText">
