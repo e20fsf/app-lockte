@@ -8,7 +8,7 @@
 @inject TimeProvider Clock
 
 @* QA รับวัตถุดิบ (SCR-13, BR-035): pick a date to see everything received that day — every material, main or not — and write the LOT, the result (ผ่าน/ไม่ผ่าน), the
-   certificate (มี/ไม่มี) and the note of each. The name of the material and the supplier on the document can be corrected. These feed บันทึก INCOMING (RPT-06) and the supplier
+   certificate (มี/ไม่มี) and the note of each. The supplier and the material are shown as text only (#508: correct them on รับวัตถุดิบ, not here). These feed บันทึก INCOMING (RPT-06) and the supplier
    evaluation (BR-050 counts the receipts that have a LOT). Marking one ไม่ผ่าน after it went into the stock does not change the stock — correct it on แก้ไขหรือเพิ่ม STOCK (AC-39). *@
 <PageTitle>QA รับวัตถุดิบ — LOCKTE</PageTitle>
 <h1 class="mb-4">QA รับวัตถุดิบ</h1>
@@ -37,8 +37,8 @@ else if (rows.Count > 0)
                 {
                     <tr style="border-bottom:1px solid var(--mud-palette-lines-default)">
                         <td class="pa-1" style="white-space:nowrap">@ThaiDate.Format(row.Source.ReceiveDate)</td>
-                        <td class="pa-1" style="min-width:16rem"><SupplierPicker Value="row.Supplier" ValueChanged="@(s => row.Supplier = s)" Dense="true" Label="" /></td>
-                        <td class="pa-1" style="min-width:18rem"><MaterialPicker Value="row.Material" ValueChanged="@(m => PickMaterial(row, m))" Dense="true" Label="" /></td>
+                        <td class="pa-1" style="min-width:14rem;max-width:22rem">@Shown(row.Supplier?.Code, row.Supplier?.Name)</td>
+                        <td class="pa-1" style="min-width:16rem;max-width:26rem">@Shown(row.Material?.Code, row.MaterialName ?? row.Material?.Name)</td>
                         <td class="pa-1" style="text-align:right;white-space:nowrap">@row.Source.Quantity.ToString("#,0.####")</td>
                         <td class="pa-1">@row.Unit</td>
                         <td class="pa-1" style="min-width:9rem"><MudTextField @bind-Value="row.Lot" Margin="Margin.Dense" MaxLength="StockLedger.TextLength" /></td>
@@ -88,12 +88,9 @@ else if (rows.Count > 0)
         }
     }
 
-    private static void PickMaterial(Row row, MaterialDto? material)
-    {
-        row.Material = material;
-        row.MaterialName = material?.Name;
-        row.Unit = material?.Unit;
-    }
+    /// <summary>#508: "รหัส  ชื่อ" as plain text, the whole name (it wraps); "-" when there is neither.</summary>
+    public static string Shown(string? code, string? name)
+        => string.Join("  ", new[] { code, name }.Where(t => !string.IsNullOrWhiteSpace(t))) is { Length: > 0 } text ? text : "-";
 
     private async Task SaveAsync(Row row)
     {

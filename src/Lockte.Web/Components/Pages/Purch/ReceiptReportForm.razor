@@ -42,6 +42,10 @@
         else if (Kind == "material")
         {
             <MaterialPicker Value="material" ValueChanged="@(async (MaterialDto? m) => { material = m; await RememberAsync(); })" Label="วัตถุดิบ (รหัสหรือชื่อ)" />
+            @* #508: tell the user the box takes a code typed straight in *@
+            <MudText Typo="Typo.caption" Class="mud-text-secondary d-flex align-center gap-1">
+                <MudIcon Icon="@Icons.Material.Outlined.Info" Size="Size.Small" />สามารถพิมพ์รหัสวัตถุดิบเพื่อค้นหาอย่างรวดเร็วได้
+            </MudText>
         }
         else if (Kind == "small-orders")
         {
