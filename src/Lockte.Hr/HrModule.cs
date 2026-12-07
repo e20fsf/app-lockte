@@ -30,6 +30,8 @@ public static class HrModule
         services.AddScoped<CalendarRegistry>();
         services.AddScoped<AbsenceDirectory>();
         services.AddScoped<AbsenceRegistry>();
+        services.AddScoped<MissedScanDirectory>();
+        services.AddScoped<MissedScanRegistry>();
         services.AddScoped<WorkTimeDirectory>();
         services.AddScoped<WorkTimeRegistry>();
         services.AddScoped<OvertimeSheetRegistry>();
@@ -91,6 +93,7 @@ public sealed class HrDataReset(HrDbContext db)
         await db.Leaves.ExecuteDeleteAsync();
         await db.WorkTimes.ExecuteDeleteAsync();
         await db.Absences.ExecuteDeleteAsync();
+        await db.MissedScans.ExecuteDeleteAsync();
         await db.PayResults.ExecuteDeleteAsync();
         await db.PayPeriodTimeTotals.ExecuteDeleteAsync();
         await db.PayPeriods.ExecuteDeleteAsync();

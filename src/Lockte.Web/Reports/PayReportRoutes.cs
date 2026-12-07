@@ -62,6 +62,7 @@ public static class PayReportRoutes
         "/reports/hr/time/overtime",
         "/reports/hr/time/attendance",
         "/reports/hr/time/absences",
+        "/reports/hr/time/missed-scans",
         "/reports/hr/pay-periods/{id:int}/time",
         "/reports/hr/overtime-sheets/{key:guid}",
         "/reports/hr/evaluations",

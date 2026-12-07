@@ -102,6 +102,16 @@ public static class HrAttendanceReports
                 "มาสาย " + Iso(report.From), cancellationToken);
         });
 
+        // แก้ครั้งที่ 18 สรุปไม่สแกนนิ้ว (เมนู 3): ?employee= one employee (none = ทุกคน); the title names the month for a whole month
+        reports.MapGet("/hr/time/missed-scans", async (DateOnly? from, DateOnly? to, int? employee, HttpContext http, MissedScanDirectory missed,
+            ReportPrinter printer, CancellationToken cancellationToken) =>
+        {
+            if (Range(from, to) is { } bad) return bad;
+            var report = await missed.GetReportAsync(from!.Value, to!.Value, employee);
+            return await PrintAsync<MissedScanReportView>(http, printer, report.Title, Paper.A4Portrait, report,
+                "ไม่สแกนนิ้ว " + Iso(report.From), cancellationToken);
+        });
+
         // RPT-13 สรุปชั่วโมงการทำงาน (เมนู 3): ?department= (required), ?employees= จำนวนพนักงาน, ?workDays= จำนวนวันทำงานทั้งหมด
         reports.MapGet("/hr/time/hours", async (DateOnly? from, DateOnly? to, int? department, int? employees, int? workDays, HttpContext http,
             AttendanceReportDirectory attendance, ReportPrinter printer, CancellationToken cancellationToken) =>

@@ -1,0 +1,42 @@
+@using Lockte.Hr
+@* แก้ครั้งที่ 18 สรุปไม่สแกนนิ้ว (the user's Excel sheet "สรุปไม่สแกนนิ้วประจำเดือน ธันวาคม 2569"): ลำดับ รหัส ชื่อ - นามสกุล
+   รายละเอียด, one line per employee with every date of the range joined as "4/12/2569 ( 12.00 )". The title names the month
+   when the range is a whole month (MissedScanReport.Title); the range line stays under it either way. *@
+<p class="sub">ตั้งแต่วันที่ @ReportText.Date(Report.From) ถึงวันที่ @ReportText.Date(Report.To)@(Report.EmployeeCode is { } code ? $"  รหัส {code}" : "")</p>
+@if (Report.Lines.Count == 0)
+{
+    <NoData />
+}
+else
+{
+    <table>
+        <colgroup><col style="width:7%" /><col style="width:10%" /><col style="width:28%" /><col style="width:55%" /></colgroup>
+        <thead>
+            <tr><th class="num">ลำดับ</th><th>รหัส</th><th>ชื่อ - นามสกุล</th><th>รายละเอียด</th></tr>
+        </thead>
+        <tbody>
+            @for (var i = 0; i < Report.Lines.Count; i++)
+            {
+                var line = Report.Lines[i];
+                <tr>
+                    <td class="num">@(i + 1)</td>
+                    <td>@line.EmployeeCode</td>
+                    <td>@line.EmployeeName</td>
+                    @* A month of misses must wrap (report cells are nowrap by default); one "date ( time )" stays whole. *@
+                    <td style="white-space:normal">
+                        @for (var j = 0; j < line.Entries.Count; j++)
+                        {
+                            <span class="nw">@(line.Entries[j].Text)@(j < line.Entries.Count - 1 ? " ," : "")</span>@(" ")
+                        }
+                    </td>
+                </tr>
+            }
+            <tr class="total"><td colspan="4">รวม @Report.Lines.Count คน @Report.Count ครั้ง</td></tr>
+            <tr><td colspan="4" class="end"></td></tr>
+        </tbody>
+    </table>
+}
+
+@code {
+    [Parameter, EditorRequired] public MissedScanReport Report { get; set; } = default!;
+}
