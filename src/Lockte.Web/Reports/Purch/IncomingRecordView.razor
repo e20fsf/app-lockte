@@ -1,6 +1,6 @@
 @using Lockte.Purch
 @* RPT-05 บันทึกการรับของ (PC-PU002-3/2547 ฉบับที่ 2), ระดับ B on A4 ตั้ง: the receipts of the period that have a LOT, by วันที่รับ — ที่, ชื่อวัตถุดิบ, จำนวน, วันที่ต้องการของ, วันที่รับของ,
-   ใบ Certificate, ผลการตรวจสอบ, ผลการส่ง — and under them the totals and the sign boxes. No sample of this form exists, so the layout follows reports.md (the user looks at it). *@
+   ใบ Certificate, ผลการตรวจสอบ, ผลการส่ง (#508: with ชื่อผู้ขาย after ชื่อวัตถุดิบ when no supplier is chosen — one chosen is in the head already) — and under them the totals and the sign boxes. No sample of this form exists, so the layout follows reports.md (the user looks at it). *@
 @if (Report.Rows.Count == 0)
 {
     <NoData />
@@ -11,9 +11,16 @@ else
     <div class="sheet" style="min-height:250mm">
     <p class="sub">ตั้งแต่วันที่ @ReportText.Date(Report.From)&emsp;ถึงวันที่ @ReportText.Date(Report.To)&emsp;ชื่อผู้ขาย: @(Report.SupplierName ?? "ทั้งหมด")</p>
     <table class="grid">
-        <colgroup><col style="width:5%" /><col style="width:33%" /><col style="width:12%" /><col style="width:12%" /><col style="width:12%" /><col style="width:9%" /><col style="width:8%" /><col style="width:9%" /></colgroup>
+        @if (AllSuppliers)
+        {
+            <colgroup><col style="width:5%" /><col style="width:24%" /><col style="width:19%" /><col style="width:11%" /><col style="width:10%" /><col style="width:10%" /><col style="width:7%" /><col style="width:7%" /><col style="width:7%" /></colgroup>
+        }
+        else
+        {
+            <colgroup><col style="width:5%" /><col style="width:33%" /><col style="width:12%" /><col style="width:12%" /><col style="width:12%" /><col style="width:9%" /><col style="width:8%" /><col style="width:9%" /></colgroup>
+        }
         <thead>
-            <tr><th class="num">ที่</th><th>ชื่อวัตถุดิบ</th><th class="num">จำนวน</th><th>วันที่ต้องการของ</th><th>วันที่รับของ</th><th>ใบ Certificate</th><th>ผลการตรวจสอบ</th><th>ผลการส่ง</th></tr>
+            <tr><th class="num">ที่</th><th>ชื่อวัตถุดิบ</th>@if (AllSuppliers) { <th>ชื่อผู้ขาย</th> }<th class="num">จำนวน</th><th>วันที่ต้องการของ</th><th>วันที่รับของ</th><th>ใบ Certificate</th><th>ผลการตรวจสอบ</th><th>ผลการส่ง</th></tr>
         </thead>
         <tbody>
             @for (var i = 0; i < Report.Rows.Count; i++)
@@ -22,6 +29,10 @@ else
                 <tr>
                     <td class="num">@(i + 1)</td>
                     <td>@r.MaterialName</td>
+                    @if (AllSuppliers)
+                    {
+                        <td>@r.SupplierName</td>
+                    }
                     <td class="num">@ReportText.Decimal2(r.Quantity) @r.Unit</td>
                     <td>@(r.DesiredDate is { } d ? ReportText.Date(d) : null)</td>
                     <td>@ReportText.Date(r.ReceiveDate)</td>
@@ -40,4 +51,7 @@ else
 
 @code {
     [Parameter, EditorRequired] public IncomingReport Report { get; set; } = null!;
+
+    /// <summary>#508: no supplier chosen (ทั้งหมด) — each row says whose it is.</summary>
+    private bool AllSuppliers => Report.SupplierName is null;
 }

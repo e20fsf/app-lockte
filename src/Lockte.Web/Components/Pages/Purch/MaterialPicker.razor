@@ -1,15 +1,28 @@
 @using Lockte.Purch
 @inject ScopedServices Services
 
-@* ช่องเลือกวัตถุดิบ (#212): searches the register by code or name and lists รหัส ชื่อ หน่วย ราคา ผู้ขายล่าสุด; used by the request and order screens. *@
+@* ช่องเลือกวัตถุดิบ (#212): searches the register by code or name. แก้ไขวัตถุดิบครั้งที่ 4 (#508): the list is a table with column headings, as the Access combo
+   (รหัส | ชื่อ | หน่วย, plus ราคา and ผู้ขายล่าสุด when not Brief); a long name wraps inside its own column. *@
 <MudAutocomplete T="MaterialDto" Value="Value" ValueChanged="ValueChanged" SearchFunc="SearchAsync" Label="@Label" Dense="Dense" Margin="Margin.Dense"
-                 ToStringFunc="@(m => Text(m, Brief))" Clearable="true" ResetValueOnEmptyText="true" MaxItems="50" CoerceText="false" SelectValueOnTab="true">
+                 ToStringFunc="@(m => Text(m, Brief))" Clearable="true" ResetValueOnEmptyText="true" MaxItems="50" CoerceText="false" SelectValueOnTab="true"
+                 RelativeWidth="DropdownWidth.Ignore" PopoverClass="material-picker-list">
+    <BeforeItemsTemplate>
+        <div class="material-picker-row material-picker-head @(Brief ? "brief" : "")">
+            <span>รหัส</span><span>ชื่อวัตถุดิบ</span><span>หน่วย</span>
+            @if (!Brief)
+            {
+                <span class="num">ราคา</span><span>ผู้ขายล่าสุด</span>
+            }
+        </div>
+    </BeforeItemsTemplate>
     <ItemTemplate Context="m">
-        <span>@m.Code  @m.Name</span>
-        @if (!Brief)
-        {
-            <span class="mud-text-secondary"> · @m.Unit · @m.Cost.ToString("N2")@(m.LatestSupplierName is null ? "" : " · " + m.LatestSupplierName)</span>
-        }
+        <div class="material-picker-row @(Brief ? "brief" : "")">
+            <span>@m.Code</span><span>@m.Name</span><span>@m.Unit</span>
+            @if (!Brief)
+            {
+                <span class="num">@m.Cost.ToString("N2")</span><span>@m.LatestSupplierName</span>
+            }
+        </div>
     </ItemTemplate>
 </MudAutocomplete>
 

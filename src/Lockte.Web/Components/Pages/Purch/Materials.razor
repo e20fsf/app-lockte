@@ -51,15 +51,6 @@
     @* แก้ไขวัตถุดิบครั้งที่ 3: the other buttons sit right under บันทึก, not under the list *@
     <MudStack Row="true" Spacing="2" Class="mt-3" Wrap="Wrap.Wrap">
         <MudButton Variant="Variant.Outlined" Href="purch/materials/groups" StartIcon="@Icons.Material.Filled.Tune">แก้กลุ่มรหัสวัตถุดิบ</MudButton>
-        @* แก้ไขวัตถุดิบครั้งที่ 3: like the Access form (เลือกรหัสที่ต้องการ), the button first asks which กลุ่มรหัส to print *@
-        <MudMenu Label="พิมพ์รายชื่อตามรหัส" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Print" EndIcon="@Icons.Material.Filled.ArrowDropDown"
-                 MaxHeight="400" AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft">
-            <MudMenuItem Href="reports/purch/lists/materials" Target="_blank">ทุกกลุ่ม</MudMenuItem>
-            @foreach (var g in groups)
-            {
-                <MudMenuItem Href="@($"reports/purch/lists/materials?group={Uri.EscapeDataString(g)}")" Target="_blank">@g*</MudMenuItem>
-            }
-        </MudMenu>
         <MudButton Variant="Variant.Outlined" Href="reports/purch/lists/materials?byName=true" Target="_blank" StartIcon="@Icons.Material.Filled.Print">พิมพ์รายชื่อตามชื่อ (ทั้งหมด)</MudButton>
     </MudStack>
 </MudPaper>
@@ -73,6 +64,8 @@
                 <MudSelectItem T="string" Value="g">@g*</MudSelectItem>
             }
         </MudSelect>
+        @* #508: the code-order print sits beside กลุ่มรหัส and prints the group chosen there at once (blank = every group) *@
+        <MudButton Variant="Variant.Outlined" Href="@PrintByCodeHref(group)" Target="_blank" StartIcon="@Icons.Material.Filled.Print">@PrintByCodeLabel(group)</MudButton>
         <MudTextField @bind-Value="search" Immediate="true" Label="ค้นหา (รหัสหรือชื่อ)" Clearable="true" Margin="Margin.Dense" Style="max-width:18rem" />
     </MudStack>
     <MudTable Items="Shown" Dense="true" Hover="true" Loading="materials is null" T="MaterialDto" Breakpoint="Breakpoint.None"
@@ -93,6 +86,13 @@
 <MudButton Href="@PurchMenu.HrefOf(10)" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mt-4">กลับเมนูเดิม</MudButton>
 
 @code {
+    /// <summary>#508: the list print in code order of the กลุ่มรหัส chosen beside it; none chosen = every group.</summary>
+    public static string PrintByCodeHref(string? group)
+        => string.IsNullOrEmpty(group) ? "reports/purch/lists/materials" : $"reports/purch/lists/materials?group={Uri.EscapeDataString(group)}";
+
+    public static string PrintByCodeLabel(string? group)
+        => "พิมพ์รายชื่อตามรหัส " + (string.IsNullOrEmpty(group) ? "(ทุกกลุ่ม)" : group + "*");
+
     private IReadOnlyList<MaterialDto>? materials;
     private IReadOnlyList<string> groups = [];
     private MaterialForm form = new();

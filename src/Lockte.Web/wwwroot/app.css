@@ -144,3 +144,11 @@ a.program-card:hover { border-color: #E3A9A9; box-shadow: var(--lk-shadow-lg); t
 
 /* แก้ครั้งที่ 12: ใบขอ OT — แถวที่พิมพ์ไปแล้วของวัน/แผนกนี้ แสดงจางกว่าแถวใหม่ */
 .ot-printed td { color: var(--mud-palette-text-secondary); }
+
+/* #508 ช่องเลือกวัตถุดิบ: รายการเป็นตารางมีหัวคอลัมน์แบบ Access (รหัส | ชื่อ | หน่วย [| ราคา | ผู้ขายล่าสุด]); ชื่อยาวตัดบรรทัดในคอลัมน์ตัวเอง */
+.material-picker-list { min-width: min(36rem, 95vw); max-width: min(64rem, 95vw); }
+.material-picker-row { display: grid; grid-template-columns: 6.5rem minmax(14rem, 1fr) 5rem 6.5rem minmax(10rem, 16rem); column-gap: .75rem; align-items: start; width: 100%; }
+.material-picker-row.brief { grid-template-columns: 6.5rem minmax(20rem, 1fr) 5rem; }
+.material-picker-row > span { overflow-wrap: anywhere; white-space: normal; }
+.material-picker-row > .num { text-align: right; }
+.material-picker-head { font-weight: 600; padding: .35rem 1rem .35rem 1rem; border-bottom: 1px solid var(--mud-palette-lines-default); position: sticky; top: 0; background: var(--mud-palette-surface); z-index: 1; box-sizing: border-box; }
