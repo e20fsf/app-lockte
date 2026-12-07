@@ -16,6 +16,13 @@
 <h1 class="mb-4">แก้ไข ลบ และพิมพ์ซ้ำใบขออนุมัติสั่งซื้อ</h1>
 
 <MudPaper Class="pa-4" Outlined="true">
+    @* #509: how much still waits for approval, and the two views of the list. Searching by number looks at every request. *@
+    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Class="mb-2">
+        <MudText Typo="Typo.subtitle1">ยังไม่อนุมัติ <b>@pending.Requests</b> ใบ (<b>@pending.Lines</b> รายการ)</MudText>
+        <MudSpacer />
+        <MudButton Size="Size.Small" Color="Color.Primary" Variant="@(onlyUnapproved ? Variant.Outlined : Variant.Filled)" OnClick="@(() => ShowAsync(false))">ค้างสั่งซื้อ</MudButton>
+        <MudButton Size="Size.Small" Color="Color.Primary" Variant="@(onlyUnapproved ? Variant.Filled : Variant.Outlined)" OnClick="@(() => ShowAsync(true))">ยังไม่อนุมัติ</MudButton>
+    </MudStack>
     <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
         <MudTextField @bind-Value="search" @bind-Value:after="SearchAsync" Immediate="false" Label="ค้นตามเลขที่ใบขอซื้อ" Clearable="true" Style="max-width:20rem" />
         <MudButton OnClick="SearchAsync" StartIcon="@Icons.Material.Filled.Search">ค้นหา</MudButton>
@@ -23,12 +30,27 @@
     </MudStack>
     <MudTable Items="found" Dense="true" Hover="true" T="PurchaseRequestSummary" Breakpoint="Breakpoint.None" Class="mt-2" Style="max-height:14rem;overflow:auto"
               OnRowClick="@((TableRowClickEventArgs<PurchaseRequestSummary> e) => OpenAsync(e.Item!.Id))">
-        <HeaderContent><MudTh>เลขที่</MudTh><MudTh>วันที่ขอซื้อ</MudTh><MudTh>แผนก</MudTh><MudTh>รายการ</MudTh></HeaderContent>
+        <HeaderContent><MudTh>เลขที่</MudTh><MudTh>วันที่ขอซื้อ</MudTh><MudTh>แผนก</MudTh><MudTh>รายการ</MudTh><MudTh>อนุมัติ</MudTh><MudTh>ใบสั่งซื้อ</MudTh></HeaderContent>
         <RowTemplate>
             <MudTd>@context.RequestNo</MudTd>
             <MudTd>@ThaiDate.Format(context.RequestDate)</MudTd>
             <MudTd>@DepartmentName(context.DepartmentId)</MudTd>
             <MudTd>@context.LineCount</MudTd>
+            <MudTd>
+                @if (context.PendingApproval > 0)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Warning">รอ @context.PendingApproval จาก @context.LineCount</MudChip>
+                }
+                else if (context.ApprovedCount == context.LineCount)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Success">อนุมัติครบ</MudChip>
+                }
+                else
+                {
+                    <MudText Typo="Typo.body2">-</MudText>
+                }
+            </MudTd>
+            <MudTd>ออกครบ @context.OrderedCount/@context.LineCount</MudTd>
         </RowTemplate>
         <NoRecordsContent><MudText>ไม่พบใบขอซื้อ</MudText></NoRecordsContent>
     </MudTable>
@@ -62,7 +84,14 @@
             <MudItem xs="12" sm="5"><MudAutocomplete T="string" @bind-Value="form.Note" SearchFunc="@(Suggest(notes))" Label="หมายเหตุ" CoerceText="true" CoerceValue="true" Clearable="true" MaxLength="RequestSetupRegistry.TextLength" /></MudItem>
         </MudGrid>
 
-        <MudText Typo="Typo.subtitle1" Class="mt-4 mb-1">รายการ</MudText>
+        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Class="mt-4 mb-1">
+            <MudText Typo="Typo.subtitle1">รายการ</MudText>
+            @if (Unapproved.Count > 0)
+            {
+                <MudText Typo="Typo.body2">ยังไม่อนุมัติ @Unapproved.Count รายการ</MudText>
+                <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Success" OnClick="@(() => ApproveAsync(Unapproved))" Disabled="busy">อนุมัติที่เหลือทั้งหมด</MudButton>
+            }
+        </MudStack>
         @foreach (var line in form.Lines)
         {
             <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Class="mb-2">
@@ -75,6 +104,23 @@
                 <MudNumericField T="decimal?" @bind-Value="line.TankWeight" Label="นน.ถัง" Min="0" Margin="Margin.Dense" Style="width:7rem" />
                 <MudText Style="min-width:9rem">ราคา @line.Price.ToString("N2") = @line.Net.ToString("N2")</MudText>
                 <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="@(() => DeleteLineAsync(line))" aria-label="ลบรายการนี้" />
+                @if (line.Saved is { ApprovedAt: { } approvedAt } approved)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Success" Icon="@Icons.Material.Filled.Check">อนุมัติแล้ว @approved.ApprovedBy @ThaiDate.Format(DateOnly.FromDateTime(approvedAt.DateTime))</MudChip>
+                    @if (approved.OrderedQuantity == 0)
+                    {
+                        <MudButton Size="Size.Small" OnClick="@(() => CancelApprovalAsync(line))" Disabled="busy">ยกเลิกอนุมัติ</MudButton>
+                    }
+                }
+                else if (line.Saved is { NeedsApproval: true })
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Success" OnClick="@(() => ApproveAsync([line]))" Disabled="busy">อนุมัติรายการนี้</MudButton>
+                }
+                @* Why there is no ยกเลิกอนุมัติ (and no อนุมัติ once it is ordered in full). *@
+                @if (line.Saved is { OrderedQuantity: > 0 } ordered)
+                {
+                    <MudText Typo="Typo.body2">ออกใบสั่งซื้อแล้ว @ordered.OrderedQuantity.ToString("0.####")</MudText>
+                }
             </MudStack>
         }
         <MudButton StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => form.Lines.Add(new LineForm()))">เพิ่มรายการ</MudButton>
@@ -98,6 +144,10 @@
     private IReadOnlyList<string> notes = [];
     private RequestForm? form;
     private bool busy;
+    private bool onlyUnapproved;
+    private PendingApprovalCount pending = new(0, 0);
+
+    private List<LineForm> Unapproved => form?.Lines.Where(l => l.Saved is { NeedsApproval: true }).ToList() ?? [];
 
     protected override async Task OnInitializedAsync()
     {
@@ -111,7 +161,60 @@
     private string DepartmentName(int id) => departments.FirstOrDefault(d => d.Id == id)?.Name ?? "";
 
     private async Task SearchAsync()
-        => found = await Services.RunAsync<PurchaseRequestDirectory, IReadOnlyList<PurchaseRequestSummary>>(d => d.SearchAsync(search, waitingOnly: string.IsNullOrWhiteSpace(search)));
+    {
+        var browsing = string.IsNullOrWhiteSpace(search);
+        found = await Services.RunAsync<PurchaseRequestDirectory, IReadOnlyList<PurchaseRequestSummary>>(
+            d => d.SearchAsync(search, waitingOnly: browsing && !onlyUnapproved, needsApprovalOnly: browsing && onlyUnapproved));
+        pending = await Services.RunAsync<PurchaseRequestDirectory, PendingApprovalCount>(d => d.CountPendingApprovalAsync());
+    }
+
+    private async Task ShowAsync(bool unapproved)
+    {
+        onlyUnapproved = unapproved;
+        search = null;
+        await SearchAsync();
+    }
+
+    private Task ApproveAsync(IReadOnlyList<LineForm> lines)
+    {
+        var versions = lines.ToDictionary(l => l.Id!.Value, l => l.RowVersion!);
+        return ApprovalAsync(r => r.ApproveAsync(versions), "อนุมัติแล้ว");
+    }
+
+    private Task CancelApprovalAsync(LineForm line)
+        => ApprovalAsync(r => r.CancelApprovalAsync(line.Id!.Value, line.RowVersion!), "ยกเลิกการอนุมัติแล้ว");
+
+    // Only the approval state and rowversion of each line are read back, so edits not yet saved stay on the screen.
+    private async Task ApprovalAsync(Func<PurchaseRequestRegistry, Task<ServiceResult>> action, string done)
+    {
+        if (form is null) return;
+        busy = true;
+        try
+        {
+            var result = await Services.RunAsync(action);
+            foreach (var e in result.Errors) Snackbar.Add(e, Severity.Error);
+            if (!result.Succeeded) return;
+            Snackbar.Add(done, Severity.Success);
+            var id = form.Id;
+            var saved = await Services.RunAsync<PurchaseRequestDirectory, PurchaseRequestDto?>(d => d.GetAsync(id));
+            foreach (var line in form.Lines)
+            {
+                if (saved?.Lines.FirstOrDefault(l => l.Id == line.Id) is not { } now) continue;
+                line.Saved = now;
+                line.RowVersion = now.RowVersion;
+            }
+            await SearchAsync();
+        }
+        catch (ConcurrencyConflictException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+            await OpenAsync(form.Id);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
 
     private static Func<string?, CancellationToken, Task<IEnumerable<string>>> Suggest(IReadOnlyList<string> source)
         => (text, _) => Task.FromResult<IEnumerable<string>>(source.Where(s => string.IsNullOrWhiteSpace(text) || s.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase)).Take(30).ToList());
@@ -127,7 +230,7 @@
             lines.Add(new LineForm
             {
                 Id = l.Id, LineNo = l.LineNo, Material = material, Name = l.MaterialName, Quantity = l.Quantity, Unit = l.Unit, TankWeight = l.TankWeight,
-                SavedPrice = l.UnitPrice, SavedMaterialId = l.MaterialId, RowVersion = l.RowVersion,
+                SavedPrice = l.UnitPrice, SavedMaterialId = l.MaterialId, RowVersion = l.RowVersion, Saved = l,
             });
         }
         form = new RequestForm
@@ -237,6 +340,7 @@
         public decimal? Quantity { get; set; }
         public string? Unit { get; set; }
         public decimal? TankWeight { get; set; }
+        public PurchaseRequestLineDto? Saved { get; set; }
         public decimal SavedPrice { get; set; }
         public int SavedMaterialId { get; set; }
         public decimal Price => Id is not null && SavedMaterialId == Material?.Id ? SavedPrice : Material?.Cost ?? 0;

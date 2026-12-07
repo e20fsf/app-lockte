@@ -744,6 +744,15 @@ namespace Lockte.Purch.Data.Migrations
                         .HasColumnType("decimal(18,4)")
                         .HasAnnotation("Lockte:AuditName", "จำนวนที่สั่งแล้วลบใบ");
 
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasAnnotation("Lockte:AuditName", "วันที่อนุมัติ");
+
+                    b.Property<string>("ApprovedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)")
+                        .HasAnnotation("Lockte:AuditName", "ผู้อนุมัติ");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
