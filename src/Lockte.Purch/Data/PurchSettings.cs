@@ -300,6 +300,9 @@ internal sealed class PurchaseRequestLine : IAudited
     /// จำนวนที่เคยสั่งซื้อแต่ใบสั่งซื้อถูกลบ: still counts as ordered, so a deleted order does not hand the line back to be ordered (BR-025 ⚠ — a new request is needed).
     /// </summary>
     public decimal AbandonedQuantity { get; set; }
+    /// <summary>ผู้อนุมัติ (user name) and when; both null = รออนุมัติ. New in the web system (#509) — the legacy approved on paper.</summary>
+    public string? ApprovedBy { get; set; }
+    public DateTimeOffset? ApprovedAt { get; set; }
 
     public string CreatedBy { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }

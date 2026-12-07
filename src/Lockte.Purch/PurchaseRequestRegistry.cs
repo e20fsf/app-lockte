@@ -53,7 +53,17 @@ public sealed record PurchaseRequestLineDto(
     decimal UnitPrice,
     decimal NetAmount,
     decimal? TankWeight,
-    byte[] RowVersion);
+    byte[] RowVersion,
+    string? ApprovedBy = null,
+    DateTimeOffset? ApprovedAt = null,
+    decimal OrderedQuantity = 0)
+{
+    /// <summary>Still something to order (ยอดค้างสั่ง &gt; 0).</summary>
+    public bool WaitingToOrder => Quantity - OrderedQuantity > 0;
+
+    /// <summary>Counted in "ยังไม่อนุมัติ": not approved and not yet ordered in full.</summary>
+    public bool NeedsApproval => ApprovedAt is null && WaitingToOrder;
+}
 
 /// <summary>
 /// A line to save. <see cref="MaterialName"/>, <see cref="Unit"/> and <see cref="UnitPrice"/> left null are filled from the register
@@ -111,10 +121,19 @@ public sealed record PurchaseRequestUpdate(
     IReadOnlyList<PurchaseRequestLineUpdate> Lines);
 
 /// <summary>A request in a search list (SCR-06/08): the number, the date and how many items it has.</summary>
-public sealed record PurchaseRequestSummary(int Id, string RequestNo, DateOnly RequestDate, int DepartmentId, int LineCount);
+/// <remarks>
+/// <see cref="PendingApproval"/> = lines not approved that still wait to be ordered; <see cref="ApprovedCount"/> = lines approved;
+/// <see cref="OrderedCount"/> = lines ordered in full.
+/// </remarks>
+public sealed record PurchaseRequestSummary(
+    int Id, string RequestNo, DateOnly RequestDate, int DepartmentId, int LineCount, int PendingApproval = 0, int ApprovedCount = 0, int OrderedCount = 0);
+
+/// <summary>ยังไม่อนุมัติ across every request: how many requests and how many of their lines.</summary>
+public sealed record PendingApprovalCount(int Requests, int Lines);
 
 /// <summary>ออกเลขและบันทึกใบขอซื้อ (SCR-03, SCR-04, BR-010, BR-011, BR-014).</summary>
-public sealed class PurchaseRequestRegistry(PurchDbContext db, OrgDirectory org, DocumentNumbers numbers, RequestSetupDirectory setup)
+public sealed class PurchaseRequestRegistry(
+    PurchDbContext db, OrgDirectory org, DocumentNumbers numbers, RequestSetupDirectory setup, ICurrentUser currentUser, TimeProvider clock)
 {
     public const int NumberLength = 30;
 
@@ -252,6 +271,12 @@ public sealed class PurchaseRequestRegistry(PurchDbContext db, OrgDirectory org,
                 request.Lines.Add(line);
             }
             var materialChanged = line.MaterialId != material.Id;
+            // What was approved is the material and the quantity: changing either sends the line back to รออนุมัติ (#509).
+            if (edit.Id is not null && (materialChanged || line.Quantity != edit.Quantity))
+            {
+                line.ApprovedBy = null;
+                line.ApprovedAt = null;
+            }
             if (edit.LineNo is > 0) line.LineNo = edit.LineNo.Value;
             line.MaterialId = material.Id;
             line.MaterialName = Clean(edit.MaterialName) ?? (materialChanged || edit.Id is null ? material.Name : line.MaterialName);
@@ -263,6 +288,41 @@ public sealed class PurchaseRequestRegistry(PurchDbContext db, OrgDirectory org,
         }
         await db.SaveChangesAsync();
         return ServiceResult.Ok(request.Id);
+    }
+
+    /// <summary>
+    /// อนุมัติรายการ (#509): anyone who may use the program. <paramref name="lines"/> = line id → the rowversion the screen loaded; a stale one
+    /// throws <see cref="ConcurrencyConflictException"/>. A line already approved keeps its first approver. One transaction for all of them.
+    /// </summary>
+    public async Task<ServiceResult> ApproveAsync(IReadOnlyDictionary<int, byte[]> lines)
+    {
+        var ids = lines.Keys.ToList();
+        var rows = await db.PurchaseRequestLines.Include(l => l.PurchaseRequest).Where(l => ids.Contains(l.Id)).ToListAsync();
+        if (rows.Count != ids.Count) return ServiceResult.Fail("ไม่พบรายการที่จะอนุมัติ (อาจถูกลบไปแล้ว)");
+        var now = clock.GetLocalNow();
+        foreach (var line in rows)
+        {
+            line.ExpectRowVersion(lines[line.Id]);
+            if (line.ApprovedAt is not null) continue;
+            line.ApprovedBy = currentUser.UserName;
+            line.ApprovedAt = now;
+        }
+        await db.SaveChangesAsync();
+        return ServiceResult.Ok();
+    }
+
+    /// <summary>ยกเลิกการอนุมัติ: only while nothing of the line has been ordered (a deleted order still counts, BR-025).</summary>
+    public async Task<ServiceResult> CancelApprovalAsync(int lineId, byte[] loadedRowVersion)
+    {
+        var line = await db.PurchaseRequestLines.Include(l => l.PurchaseRequest).FirstOrDefaultAsync(l => l.Id == lineId);
+        if (line is null) return ServiceResult.Fail("ไม่พบรายการนี้ (อาจถูกลบไปแล้ว)");
+        line.ExpectRowVersion(loadedRowVersion);
+        if (line.AbandonedQuantity > 0 || await db.PurchaseOrderLines.AnyAsync(o => o.PurchaseRequestLineId == lineId))
+            return ServiceResult.Fail("รายการนี้ออกใบสั่งซื้อแล้ว ยกเลิกการอนุมัติไม่ได้");
+        line.ApprovedBy = null;
+        line.ApprovedAt = null;
+        await db.SaveChangesAsync();
+        return ServiceResult.Ok();
     }
 
     /// <summary>
@@ -290,30 +350,67 @@ public sealed class PurchaseRequestRegistry(PurchDbContext db, OrgDirectory org,
 /// <summary>The public, read-only face of ใบขอซื้อ (ADR 0002). Writes go through <see cref="PurchaseRequestRegistry"/>.</summary>
 public sealed class PurchaseRequestDirectory(PurchDbContext db)
 {
-    public async Task<PurchaseRequestDto?> GetAsync(int id) => await Query().FirstOrDefaultAsync(r => r.Id == id) is { } r ? ToDto(r) : null;
+    public async Task<PurchaseRequestDto?> GetAsync(int id)
+        => await Query().FirstOrDefaultAsync(r => r.Id == id) is { } r ? ToDto(r, await OrderedAsync(r)) : null;
 
     public async Task<PurchaseRequestDto?> FindByNoAsync(string requestNo)
     {
         var no = requestNo.Trim();
-        return await Query().FirstOrDefaultAsync(r => r.RequestNo == no) is { } r ? ToDto(r) : null;
+        return await Query().FirstOrDefaultAsync(r => r.RequestNo == no) is { } r ? ToDto(r, await OrderedAsync(r)) : null;
     }
 
     /// <summary>
     /// ใบขอซื้อที่เลขที่มี <paramref name="text"/> (ว่าง = ทั้งหมด), newest number first, at most <paramref name="max"/>: SCR-08 as a search
     /// (there is no number register). With <paramref name="waitingOnly"/> only the requests that still have a line waiting to be ordered (ยอดค้างสั่ง &gt; 0) — the Access
     /// list (T-PO_RECEI) lost a request once it was ordered in full (BR-021 ขั้น 7), and แก้ไขวัตถุดิบครั้งที่ 3 asks for that back; a request ordered in full is still found
-    /// by typing its number, to print it again.
+    /// by typing its number, to print it again. <paramref name="needsApprovalOnly"/>: only requests with a line in <see cref="PendingLines"/> (#509).
     /// </summary>
-    public async Task<IReadOnlyList<PurchaseRequestSummary>> SearchAsync(string? text = null, int max = 100, bool waitingOnly = false)
+    public async Task<IReadOnlyList<PurchaseRequestSummary>> SearchAsync(
+        string? text = null, int max = 100, bool waitingOnly = false, bool needsApprovalOnly = false)
     {
         var term = text?.Trim();
         var query = db.PurchaseRequests.AsNoTracking().Where(r => string.IsNullOrEmpty(term) || r.RequestNo.Contains(term));
         if (waitingOnly)
             query = query.Where(r => r.Lines.Any(l => l.Quantity - l.AbandonedQuantity
                 - (db.PurchaseOrderLines.Where(o => o.PurchaseRequestLineId == l.Id).Sum(o => (decimal?)o.Quantity) ?? 0) > 0));
-        return await query
+        if (needsApprovalOnly) query = query.Where(r => PendingLines().Any(l => l.PurchaseRequestId == r.Id));
+        var found = await query
             .OrderByDescending(r => r.RequestDate).ThenByDescending(r => r.RequestNo).Take(max)
             .Select(r => new PurchaseRequestSummary(r.Id, r.RequestNo, r.RequestDate, r.DepartmentId, r.Lines.Count)).ToListAsync();
+
+        var ids = found.Select(r => r.Id).ToList();
+        var lines = await db.PurchaseRequestLines.AsNoTracking().Where(l => ids.Contains(l.PurchaseRequestId))
+            .Select(l => new
+            {
+                l.PurchaseRequestId,
+                Approved = l.ApprovedAt != null,
+                Waiting = l.Quantity - l.AbandonedQuantity
+                    - (db.PurchaseOrderLines.Where(o => o.PurchaseRequestLineId == l.Id).Sum(o => (decimal?)o.Quantity) ?? 0) > 0,
+            }).ToListAsync();
+        var byRequest = lines.ToLookup(l => l.PurchaseRequestId);
+        return found.Select(r => r with
+        {
+            PendingApproval = byRequest[r.Id].Count(l => !l.Approved && l.Waiting),
+            ApprovedCount = byRequest[r.Id].Count(l => l.Approved),
+            OrderedCount = byRequest[r.Id].Count(l => !l.Waiting),
+        }).ToList();
+    }
+
+    public async Task<PendingApprovalCount> CountPendingApprovalAsync()
+        => new(await PendingLines().Select(l => l.PurchaseRequestId).Distinct().CountAsync(), await PendingLines().CountAsync());
+
+    /// <summary>Lines not approved that still wait to be ordered.</summary>
+    private IQueryable<PurchaseRequestLine> PendingLines()
+        => db.PurchaseRequestLines.AsNoTracking().Where(l => l.ApprovedAt == null && l.Quantity - l.AbandonedQuantity
+            - (db.PurchaseOrderLines.Where(o => o.PurchaseRequestLineId == l.Id).Sum(o => (decimal?)o.Quantity) ?? 0) > 0);
+
+    /// <summary>Line id → quantity already ordered, a deleted order included (BR-025).</summary>
+    private async Task<Dictionary<int, decimal>> OrderedAsync(PurchaseRequest request)
+    {
+        var ids = request.Lines.Select(l => l.Id).ToList();
+        var ordered = await db.PurchaseOrderLines.AsNoTracking().Where(o => ids.Contains(o.PurchaseRequestLineId))
+            .GroupBy(o => o.PurchaseRequestLineId).Select(g => new { g.Key, Total = g.Sum(o => o.Quantity) }).ToDictionaryAsync(g => g.Key, g => g.Total);
+        return request.Lines.ToDictionary(l => l.Id, l => ordered.GetValueOrDefault(l.Id) + l.AbandonedQuantity);
     }
 
     /// <summary>The แผนก and date of every request dated in the range (both ends included): what the monthly count of ใบขออนุมัติ per แผนก is made from (#420).</summary>
@@ -327,9 +424,10 @@ public sealed class PurchaseRequestDirectory(PurchDbContext db)
     private IQueryable<PurchaseRequest> Query()
         => db.PurchaseRequests.AsNoTracking().Include(r => r.Lines).ThenInclude(l => l.Material);
 
-    private static PurchaseRequestDto ToDto(PurchaseRequest r) => new(
+    private static PurchaseRequestDto ToDto(PurchaseRequest r, IReadOnlyDictionary<int, decimal> ordered) => new(
         r.Id, r.RequestNo, r.RequestDate, r.DepartmentId, r.DesiredDate, r.PurchasingLocation, r.Reason, r.Note,
         r.Lines.OrderBy(l => l.LineNo).ThenBy(l => l.Id).Select(l => new PurchaseRequestLineDto(
-            l.Id, l.LineNo, l.MaterialId, l.Material!.Code, l.MaterialName, l.Unit, l.Quantity, l.UnitPrice, l.NetAmount, l.TankWeight, l.RowVersion)).ToList(),
+            l.Id, l.LineNo, l.MaterialId, l.Material!.Code, l.MaterialName, l.Unit, l.Quantity, l.UnitPrice, l.NetAmount, l.TankWeight, l.RowVersion,
+            l.ApprovedBy, l.ApprovedAt, ordered.GetValueOrDefault(l.Id))).ToList(),
         r.RowVersion);
 }
