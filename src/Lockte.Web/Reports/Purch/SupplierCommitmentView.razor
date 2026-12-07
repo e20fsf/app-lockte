@@ -1,6 +1,15 @@
 @* RPT-33 หนังสือแสดงความมุ่งมั่นของผู้ส่งมอบหรือผู้รับเหมาช่วง, ระดับ B on A4 ตั้ง แบบจดหมาย, 1 หน้า: the supplier's name, the date (long form), the blanks for the signer's name and position, the three
    promises as the legacy form worded them (the old form's spelling "กฏหมาย" is written กฎหมาย), the line saying who the letter is given to, and the place to sign. The title is printed once, in the page head under the company name
-   (แก้ไขวัตถุดิบครั้งที่ 3 took out the second, underlined copy that stood above the supplier's name). *@
+   (แก้ไขวัตถุดิบครั้งที่ 3 took out the second, underlined copy that stood above the supplier's name).
+   It goes out to the supplier, so with a letterhead set the page head is the company line alone and the body opens with the address and phone lines, then the title. *@
+@if (Report.HasLetterhead)
+{
+    <div style="text-align:center;white-space:nowrap;line-height:1.35">
+        <div style="font-size:@(Pt(Report.Letterhead1))pt">@Report.Letterhead1</div>
+        <div style="font-size:@(Pt(Report.Letterhead2))pt">@Report.Letterhead2</div>
+    </div>
+    <p style="text-align:center;font-size:@(ReportHtml.TitleSizePt)pt;margin:4mm 0 2mm"><b>@SupplierDocumentReports.CommitmentTitle</b></p>
+}
 <p style="text-align:center"><b>@Report.SupplierName</b></p>
 <p style="text-align:right">วันที่ @Report.LongDate</p>
 <p>ข้าพเจ้า ............................................................................... ตำแหน่ง ...........................................</p>
@@ -19,4 +28,8 @@
 
 @code {
     [Parameter, EditorRequired] public Lockte.Web.Reports.Purch.SupplierCommitmentLetter Report { get; set; } = null!;
+
+    /// <summary>A4 portrait less the side margins: one line per language, smaller when long.</summary>
+    private static string Pt(string? line)
+        => LetterheadFit.FontPt(line, 210 - 2 * ReportHtml.MarginSide).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
 }
