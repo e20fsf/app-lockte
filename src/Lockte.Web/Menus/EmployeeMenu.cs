@@ -60,6 +60,7 @@ public static class EmployeeMenu
             new("แก้ไขและลบเวลาทำงาน", Code: "SCR-13", Page: "hr/time/edit"),
             new("รายงานพนักงานที่มาทำงานสาย", Code: "RPT-12", Page: "hr/reports/late"),
             new("รายงานสรุปชั่วโมงทำงาน", Code: "RPT-13", Page: "hr/reports/work-hours"),
+            new("บันทึกและพิมพ์รายงานพนักงานสแกนนิ้วไม่ติดหรือไม่ได้สแกนนิ้ว", Code: "SCR-10-SCAN", Page: "hr/time/missed-scans"), // แก้ครั้งที่ 18, not in the legacy
         ]),
         new(4, "การลางานและใบเตือน", 1,
         [

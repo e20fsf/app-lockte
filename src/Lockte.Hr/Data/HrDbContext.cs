@@ -16,6 +16,7 @@ public sealed class HrDbContext(DbContextOptions<HrDbContext> options) : ModuleD
     internal DbSet<WeeklyHoliday> WeeklyHolidays => Set<WeeklyHoliday>();
     internal DbSet<PublicHoliday> PublicHolidays => Set<PublicHoliday>();
     internal DbSet<Absence> Absences => Set<Absence>();
+    internal DbSet<MissedScan> MissedScans => Set<MissedScan>();
     internal DbSet<WorkTime> WorkTimes => Set<WorkTime>();
     internal DbSet<OvertimeSheetEntry> OvertimeSheetEntries => Set<OvertimeSheetEntry>();
     internal DbSet<Leave> Leaves => Set<Leave>();
@@ -111,6 +112,18 @@ public sealed class HrDbContext(DbContextOptions<HrDbContext> options) : ModuleD
             a.Property(x => x.Remark).HasMaxLength(AbsenceRegistry.RemarkLength).HasAuditName("หมายเหตุ");
             a.HasOne(x => x.Employee).WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
             a.HasIndex(x => new { x.Date, x.EmployeeId });
+        });
+
+        // แก้ครั้งที่ 18: several per employee and day (เข้า and ออก), so nothing is unique
+        modelBuilder.Entity<MissedScan>(m =>
+        {
+            m.HasAuditName("สแกนนิ้วไม่ติด");
+            m.Property(x => x.Date).HasAuditName("วันที่");
+            m.Property(x => x.EmployeeId).HasAuditName("พนักงาน");
+            m.Property(x => x.Time).HasMaxLength(MissedScanRegistry.TimeLength).HasAuditName("เวลา");
+            m.Property(x => x.Remark).HasMaxLength(MissedScanRegistry.RemarkLength).HasAuditName("หมายเหตุ");
+            m.HasOne(x => x.Employee).WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            m.HasIndex(x => new { x.Date, x.EmployeeId });
         });
 
         // One table for every year (#41); rows may repeat until BR-007 removes them.
