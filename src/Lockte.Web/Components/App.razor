@@ -18,7 +18,21 @@
 
 <body>
     <Routes @rendermode="PageRenderMode" />
+    @* Replaces Blazor's own English "Rejoining the server..." box; js/reconnect.js drives it. *@
+    <dialog id="components-reconnect-modal" class="reconnect-box" data-nosnippet>
+        <p class="components-reconnect-first-attempt-visible components-reconnect-repeated-attempt-visible">
+            <b>การเชื่อมต่อกับ server ขาดหาย</b><br />กำลังเชื่อมต่อใหม่ กรุณารอสักครู่…
+        </p>
+        <p class="components-reconnect-failed-visible components-pause-visible components-resume-failed-visible">
+            <b>เชื่อมต่อ server ไม่ได้</b><br />ตรวจสอบเครือข่าย แล้วกด "ลองใหม่" หรือ "โหลดหน้าใหม่"<br />ข้อมูลที่ยังไม่ได้กดบันทึกอาจหายไป
+        </p>
+        <div class="reconnect-actions components-reconnect-failed-visible components-pause-visible components-resume-failed-visible">
+            <button type="button" id="components-reconnect-button">ลองใหม่</button>
+            <button type="button" id="components-reload-button">โหลดหน้าใหม่</button>
+        </div>
+    </dialog>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
+    <script src="@Assets["js/reconnect.js"]"></script>
     <script src="@Assets["_content/MudBlazor/MudBlazor.min.js"]"></script>
     <script src="@Assets["js/enter-next.js"]"></script>
     @if (HttpContext.User.Identity?.IsAuthenticated == true)

@@ -157,3 +157,19 @@ a.program-card:hover { border-color: #E3A9A9; box-shadow: var(--lk-shadow-lg); t
 .material-picker-row > span { overflow-wrap: anywhere; white-space: normal; }
 .material-picker-row > .num { text-align: right; }
 .material-picker-head { font-weight: 600; padding: .35rem 1rem .35rem 1rem; border-bottom: 1px solid var(--mud-palette-lines-default); position: sticky; top: 0; background: var(--mud-palette-surface); z-index: 1; box-sizing: border-box; }
+
+/* กล่อง "การเชื่อมต่อกับ server ขาดหาย" (App.razor, js/reconnect.js): only the lines of the current state show */
+.reconnect-box { margin: auto; border: 0; border-radius: var(--lk-radius); box-shadow: var(--lk-shadow-lg); padding: 1.5rem 2rem; max-width: 26rem; text-align: center; color: var(--lk-ink); line-height: 1.8; }
+.reconnect-box::backdrop { background: rgba(16,24,40,.4); }
+/* MudBlazor paints this id with its theme background !important, which a page without the theme provider leaves see-through */
+#components-reconnect-modal.reconnect-box { background-color: #fff !important; }
+.reconnect-box p { margin: 0; }
+.reconnect-box > * { display: none; }
+.reconnect-box.components-reconnect-show .components-reconnect-first-attempt-visible,
+.reconnect-box.components-reconnect-retrying .components-reconnect-repeated-attempt-visible,
+.reconnect-box.components-reconnect-failed .components-reconnect-failed-visible,
+.reconnect-box.components-reconnect-paused .components-pause-visible,
+.reconnect-box.components-reconnect-resume-failed .components-resume-failed-visible { display: block; }
+.reconnect-box .reconnect-actions { margin-top: 1rem; }
+.reconnect-box button { font: inherit; cursor: pointer; margin: 0 .35rem; padding: .35rem 1.1rem; border-radius: 8px; border: 1px solid var(--lk-red); background: #fff; color: var(--lk-red-dark); }
+.reconnect-box #components-reconnect-button { background: var(--lk-red); color: #fff; }
