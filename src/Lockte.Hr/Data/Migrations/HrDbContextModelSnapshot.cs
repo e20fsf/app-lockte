@@ -695,7 +695,11 @@ namespace Lockte.Hr.Data.Migrations
 
                     b.Property<double>("Maternity")
                         .HasColumnType("float")
-                        .HasAnnotation("Lockte:AuditName", "ลาคลอด");
+                        .HasAnnotation("Lockte:AuditName", "ลาคลอด (ได้ค่าแรง)");
+
+                    b.Property<double>("MaternityTotal")
+                        .HasColumnType("float")
+                        .HasAnnotation("Lockte:AuditName", "ลาคลอด (ลาได้ทั้งหมด)");
 
                     b.Property<double>("Military")
                         .HasColumnType("float")

@@ -14,7 +14,8 @@
    UAT 10 (SCR-31, LeaveDelete). Rows moved by ย้ายข้อมูลการลางาน (SCR-60) are not listed but still count in the quota.
    จำนวนวัน is not typed: it is always worked out from the dates and times (LeaveDayCounter);
    ลาคลอด counts holidays too.
-   A new row takes ได้ค่าแรง = Y by itself while it is within the right; it is then saved with ✓.
+   A new row takes ได้ค่าแรง = Y by itself while it is within the right; it is then saved with ✓. ลาคลอด has two figures per birth:
+   the days in all (paid or not) and the ได้ค่าแรง part of them; a new row after the paid part is used up takes N.
    แก้ครั้งที่ 17: ตั้งแต่เวลา / ถึงเวลา offer 06:00–17:00 every hour (any time can still be typed). *@
 <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Class="mb-2">
     <MudSelect T="int" Value="year" ValueChanged="ChangeYearAsync" Label="ปี" Dense="true" Style="max-width:8rem">
@@ -37,7 +38,7 @@
             @foreach (var q in summary.Quotas)
             {
                 <tr>
-                    <td>@q.Name</td>
+                    <td style="@(q.PartOfAbove ? "padding-left:2.5rem" : null)">@q.Name</td>
                     <td style="text-align:right">@Days(q.Used)</td>
                     <td style="text-align:right">@Days(q.Limit)</td>
                     <td style="text-align:right">
@@ -121,7 +122,7 @@
 <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mt-2">
     <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="AddRow"
                Disabled="busy || editing is not null">เพิ่มการลา</MudButton>
-    <MudText Typo="Typo.caption">คลิกแถวเพื่อแก้ · การลาใหม่ที่ยังอยู่ในสิทธิ์ "ได้ค่าแรง" เป็น Y ให้เอง กด ✓ เพื่อบันทึก (หรือเลือก "ได้ค่าแรง" เองจะบันทึกทันที) · จำนวนวันคำนวณจากวันที่และเวลา ไม่นับวันหยุด ยกเว้นลาคลอดนับทุกวัน (0.125 = 1 ชม.)</MudText>
+    <MudText Typo="Typo.caption">คลิกแถวเพื่อแก้ · การลาใหม่ที่ยังอยู่ในสิทธิ์ "ได้ค่าแรง" เป็น Y ให้เอง ลาคลอดที่ได้ค่าแรงครบแล้วเป็น N ให้เอง กด ✓ เพื่อบันทึก (หรือเลือก "ได้ค่าแรง" เองจะบันทึกทันที) · จำนวนวันคำนวณจากวันที่และเวลา ไม่นับวันหยุด ยกเว้นลาคลอดนับทุกวัน ถ้าครั้งเดียวคร่อมสิทธิ์ได้ค่าแรง ให้แยกเป็นแถว Y และแถว N (0.125 = 1 ชม.)</MudText>
 </MudStack>
 @if (moved > 0)
 {
@@ -266,12 +267,12 @@
         await WarnOverAsync(f);
     }
 
-    /// <summary>A new row: Y while it is within the right, blank when it is not; never over what the user chose.</summary>
+    /// <summary>A new row: Y while it is within the right; ลาคลอด past its paid days N; else blank. Never over what the user chose.</summary>
     private async Task DefaultPaidAsync(RowForm f)
     {
         if (f.Id is not null || f.PaidChosen) return;
         var (id, from, days, type, to) = (Employee.Id, ToDateOnly(f.FromDate), f.Days, f.Type, ToDateOnly(f.ToDate));
-        f.Paid = await Services.RunAsync<LeaveRegistry, bool>(r => r.CanBePaidAsync(id, from, days, type, to)) ? true : null;
+        f.Paid = await Services.RunAsync<LeaveRegistry, bool?>(r => r.DefaultPaidAsync(id, from, days, type, to));
     }
 
     /// <summary>

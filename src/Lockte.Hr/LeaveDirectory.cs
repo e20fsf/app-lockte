@@ -81,9 +81,10 @@ public sealed class LeaveDirectory(HrDbContext db, TimeProvider clock, IPayAcces
         // ลาคลอด is per birth: the latest one that reaches into the year shown, or that a leave of that year could still continue —
         // one keyed today in this year, one on 1 ม.ค. in another year
         var continuesFrom = year == today.Year ? today : new DateOnly(year, 1, 1);
-        var births = LeaveQuota.MaternitySpells(await MaternityRows(db.Leaves.AsNoTracking(), employeeId));
-        used[LeaveTypes.Maternity] = births.LastOrDefault(b => b.Start.Year <= year
-            && (b.End.Year >= year || continuesFrom.DayNumber - b.End.DayNumber <= LeaveQuota.SameBirthGapDays))?.Days ?? 0;
+        // rows of later years are not counted back into the year shown
+        var births = LeaveQuota.MaternitySpells((await MaternityRows(db.Leaves.AsNoTracking(), employeeId)).Where(r => r.Start.Year <= year));
+        var birth = births.LastOrDefault(b => b.End.Year >= year || continuesFrom.DayNumber - b.End.DayNumber <= LeaveQuota.SameBirthGapDays);
+        used[LeaveTypes.Maternity] = birth?.Days ?? 0;
         // UAT 10: the สิทธิ์วันลา of the year shown — of today in this year, of its last day in a year gone, its first day in one to come
         var entitlement = await new LeaveEntitlementRegistry(db).OnAsync(year == today.Year ? today
             : year < today.Year ? new DateOnly(year, 12, 31) : new DateOnly(year, 1, 1));
@@ -98,13 +99,19 @@ public sealed class LeaveDirectory(HrDbContext db, TimeProvider clock, IPayAcces
             "4" when employee.Sex != "F" => "เพศชายลาคลอดไม่ได้",
             _ => null,
         })).ToList();
+        // ลาคลอด has two figures: every day of the birth against the days allowed, and the ได้ค่าแรง part of them
+        var at = quotas.FindIndex(l => l.Name == "ลาคลอด");
+        var maternity = quotas[at];
+        quotas[at] = maternity with { Name = "ลาคลอด (ลาได้ทั้งหมด)", Limit = entitlement.MaternityTotal };
+        if (maternity.Note is null)
+            quotas.Insert(at + 1, new("ในจำนวนนี้ได้ค่าแรง", birth?.PaidDays ?? 0, entitlement.Maternity, null, PartOfAbove: true));
         return new LeaveSummary(year, days, byType.Sum(t => t.Days), pay.CanViewPay ? byType.Sum(t => t.Pay) : 0, quotas);
     }
 
     internal static async Task<List<MaternitySpell>> MaternityRows(IQueryable<Leave> leaves, int employeeId, int? exceptId = null)
         => (await leaves.Where(l => l.EmployeeId == employeeId && l.Type == LeaveTypes.Maternity && (exceptId == null || l.Id != exceptId))
-                .Select(l => new { l.FromDate, l.ToDate, l.Days }).ToListAsync())
-            .Select(l => new MaternitySpell(l.FromDate, l.ToDate, l.Days)).ToList();
+                .Select(l => new { l.FromDate, l.ToDate, l.Days, l.Paid }).ToListAsync())
+            .Select(l => new MaternitySpell(l.FromDate, l.ToDate, l.Days, l.Paid == true ? l.Days : 0)).ToList();
 
     internal static IQueryable<Leave> OfYear(IQueryable<Leave> leaves, int employeeId, int year)
         => leaves.Where(l => l.EmployeeId == employeeId && l.FromDate >= new DateOnly(year, 1, 1) && l.FromDate <= new DateOnly(year, 12, 31));

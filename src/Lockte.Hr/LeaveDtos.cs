@@ -34,9 +34,10 @@ public sealed record LeaveSummary(int Year, IReadOnlyDictionary<string, double> 
 
 /// <summary>
 /// One BR-020 limit for the year: <see cref="Used"/> of <see cref="Limit"/> days. <see cref="Note"/> says why the
-/// employee has no right at all (ยังไม่มีพักร้อน, เพศชายลาคลอดไม่ได้).
+/// employee has no right at all (ยังไม่มีพักร้อน, เพศชายลาคลอดไม่ได้). <see cref="PartOfAbove"/>: a part of the line before, not a
+/// limit of its own (ลาคลอดที่ได้ค่าแรง).
 /// </summary>
-public sealed record LeaveQuotaLine(string Name, double Used, double Limit, string? Note)
+public sealed record LeaveQuotaLine(string Name, double Used, double Limit, string? Note, bool PartOfAbove = false)
 {
     public double? Left => Note is null ? Limit - Used : null;
 }

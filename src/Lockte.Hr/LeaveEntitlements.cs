@@ -32,7 +32,8 @@ public sealed class LeaveEntitlementRegistry(HrDbContext db)
         ("ลากิจ (ทำงานครบ 1 ปี)", d => d.Personal),
         ("ลาป่วย", d => d.Sick),
         ("ลาพักร้อน (ต่อปี)", d => d.Vacation),
-        ("ลาคลอด", d => d.Maternity),
+        ("ลาคลอด (ลาได้ทั้งหมด)", d => d.MaternityTotal),
+        ("ลาคลอด (ได้ค่าแรง)", d => d.Maternity),
         ("ลาเพื่อระดมพล", d => d.Military),
         ("ลาคลอดบุตรกรณีพิเศษ", d => d.SpecialMaternity),
         ("ลาช่วยเหลือคู่สมรสคลอดบุตร", d => d.SpouseMaternity),
@@ -43,7 +44,8 @@ public sealed class LeaveEntitlementRegistry(HrDbContext db)
         => (await db.LeaveEntitlements.AsNoTracking().ToListAsync())
             .OrderBy(r => r.StartDate)
             .Select(r => new LeaveEntitlementDto(r.Id, r.StartDate, r.EndDate,
-                new(r.PersonalFirstYear, r.Personal, r.Sick, r.Vacation, r.Maternity, r.Military, r.SpecialMaternity, r.SpouseMaternity),
+                new(r.PersonalFirstYear, r.Personal, r.Sick, r.Vacation, r.Maternity, r.Military, r.SpecialMaternity, r.SpouseMaternity,
+                    r.MaternityTotal),
                 r.RowVersion))
             .ToList();
 
@@ -65,6 +67,8 @@ public sealed class LeaveEntitlementRegistry(HrDbContext db)
             if (Math.Round(value * 8) != value * 8) return ServiceResult.Fail($"{name}: จำนวนวันใส่ได้ทีละ 1/8 วัน (0.125 = 1 ชม.)");
         }
 
+        if (days.Maternity > days.MaternityTotal) return ServiceResult.Fail("ลาคลอดที่ได้ค่าแรงต้องไม่เกินจำนวนวันที่ลาได้ทั้งหมด");
+
         var others = (await ListAsync()).Where(r => r.Id != input.Id).OrderBy(r => r.StartDate);
         if (others.FirstOrDefault(r => (input.EndDate is not { } e || r.StartDate <= e) && (r.EndDate is not { } re || start <= re)) is { } clash)
             return ServiceResult.Fail($"ช่วงวันที่ทับกับช่วง {RangeText(clash.StartDate, clash.EndDate)} — แก้ช่วงเดิมก่อน");
@@ -84,6 +88,7 @@ public sealed class LeaveEntitlementRegistry(HrDbContext db)
         row.Sick = days.Sick;
         row.Vacation = days.Vacation;
         row.Maternity = days.Maternity;
+        row.MaternityTotal = days.MaternityTotal;
         row.Military = days.Military;
         row.SpecialMaternity = days.SpecialMaternity;
         row.SpouseMaternity = days.SpouseMaternity;
