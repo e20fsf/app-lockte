@@ -129,7 +129,7 @@ public sealed class LeaveTests(LocalDbFixture db)
     public async Task The_quota_counts_the_calendar_year_of_the_leave()
     {
         var employee = await NewEmployeeAsync();
-        await AddAsync(Leave(employee, Day(12, 31, Year - 1), 6, "1", true, Day(1, 7)));   // starts last year
+        await AddAsync(Leave(employee, Day(12, 31, Year - 1), 6, "1", true, Day(1, 5)));   // starts last year
         await AddAsync(Leave(employee, Day(1, 1, Year + 1), 6, "1", true));                 // next year
 
         Assert.Equal(new LeaveQuotaCheck(true, Saved), (await SaveAsync(Leave(employee, Day(1, 1), 6, "1", true))).Quota);
@@ -147,21 +147,23 @@ public sealed class LeaveTests(LocalDbFixture db)
         Assert.True((await SaveAsync(Leave(employee, Day(3, 2), 30, "3", true))).Save.Succeeded);
     }
 
-    [Fact] // แก้ครั้งที่ 19: ลาคลอด 60 วัน — วันที่ 61 is refused, also by editing a saved row; N takes it
+    [Fact] // แก้ครั้งที่ 19: ลาคลอด 60 วัน — วันที่ 61 is refused, also by editing a saved row, as Y and as N
     public async Task A_paid_row_cannot_be_edited_past_the_limit()
     {
         var employee = await NewEmployeeAsync();
-        var id = await AddAsync(Leave(employee, Day(1, 5), 59, "4", true, Day(3, 20)));
+        var id = await AddAsync(Leave(employee, Day(1, 5), 59, "4", true, Day(3, 4)));
         var row = Assert.Single(await ListAsync(employee));
-        var edit = Leave(employee, Day(1, 5), 61, "4", true, Day(3, 24)) with { Id = id, RowVersion = row.RowVersion };
+        var edit = Leave(employee, Day(1, 5), 61, "4", true, Day(3, 6)) with { Id = id, RowVersion = row.RowVersion };
 
         var over = await SaveAsync(edit);
 
         Assert.Equal(new LeaveQuotaCheck(false, LeaveQuotaTests.Over("ลาคลอด", 60, 0, 61)), over.Quota);
         Assert.Equal(59, Assert.Single(await ListAsync(employee)).Days);
-        Assert.True((await SaveAsync(edit with { Days = 60 })).Save.Succeeded); // exactly 60
+        Assert.True((await SaveAsync(edit with { Days = 60, ToDate = Day(3, 5) })).Save.Succeeded); // exactly 60
         Assert.False((await SaveAsync(Leave(employee, Day(4, 1), 1, "4", true))).Save.Succeeded); // the 61st day
-        Assert.True((await SaveAsync(Leave(employee, Day(4, 1), 1, "4", false))).Save.Succeeded);
+        Assert.False((await SaveAsync(Leave(employee, Day(4, 1), 1, "4", false))).Save.Succeeded);
+        Assert.False((await SaveAsync(Leave(employee, Day(4, 1), 1, "4", null))).Save.Succeeded);
+        Assert.True((await SaveAsync(Leave(employee, Day(4, 1), 1, "8", false))).Save.Succeeded); // a type without a limit still takes the day
     }
 
     [Fact] // แก้ครั้งที่ 19: changing the type or the start date of a paid row is checked too
@@ -218,6 +220,42 @@ public sealed class LeaveTests(LocalDbFixture db)
         Assert.Single(await ListAsync(employee));
     }
 
+    [Theory] // แก้ครั้งที่ 19: every limited type is warned and refused past its limit
+    [InlineData("1", "ลากิจ", 6)]
+    [InlineData("2", "ลาป่วย", 30)]
+    [InlineData("3", "ลาป่วย", 30)]
+    [InlineData("4", "ลาคลอด", 60)]
+    [InlineData("6", "ลาพักร้อน", 6)]
+    [InlineData("10", "ลาเพื่อระดมพล", 60)]
+    [InlineData("17", "ลาคลอดบุตรกรณีพิเศษ", 15)]
+    [InlineData("18", "ลาช่วยเหลือคู่สมรสคลอดบุตร", 15)]
+    public async Task Every_limited_type_is_refused_past_its_limit(string type, string name, double limit)
+    {
+        var employee = await NewEmployeeAsync();
+
+        var warning = await AsHrAsync(s => s.Get<LeaveRegistry>().WarnOverAsync(employee.Id, Day(6, 1), limit + 0.125, type, null));
+
+        Assert.Equal(new LeaveQuotaCheck(false, LeaveQuotaTests.Over(name, limit, 0, limit + 0.125)), warning);
+        Assert.False((await SaveAsync(Leave(employee, Day(6, 1), limit + 0.125, type, true))).Save.Succeeded);
+        Assert.False((await SaveAsync(Leave(employee, Day(6, 1), limit + 0.125, type, false))).Save.Succeeded);
+        Assert.Empty(await ListAsync(employee));
+    }
+
+    [Fact] // แก้ครั้งที่ 19: the จำนวนวัน fits but the hours of the times do not
+    public async Task The_time_keyed_cannot_pass_what_is_left()
+    {
+        var employee = await NewEmployeeAsync();
+        await AddAsync(Leave(employee, Day(3, 2), 29.5, "2", true) with { ToTime = new TimeOnly(12, 0) });
+        var wholeDay = Leave(employee, Day(6, 1), 0.5, "3", true); // 08:00–17:00 typed as half a day
+        var note = LeaveQuota.ByTimeNote(new TimeOnly(8, 0), new TimeOnly(17, 0), 1, 0.5);
+
+        var refused = await SaveAsync(wholeDay);
+
+        Assert.Equal(new LeaveQuotaCheck(false, $"{LeaveQuotaTests.Over("ลาป่วย", 30, 29.5, 1)}\n{note}"), refused.Quota);
+        Assert.Equal("เวลาที่คีย์ 08:00–17:00 เท่ากับ 1 วัน (8 ชม.) แต่ช่องจำนวนวันใส่ 0.5", note);
+        Assert.True((await SaveAsync(wholeDay with { ToTime = new TimeOnly(12, 0) })).Save.Succeeded); // 4 hours: what is left
+    }
+
     [Fact] // choosing ได้ค่าแรง on a saved row checks it without counting the row itself
     public async Task Changing_a_saved_row_to_paid_checks_the_quota_without_the_row_itself()
     {
@@ -230,13 +268,18 @@ public sealed class LeaveTests(LocalDbFixture db)
 
         Assert.Equal(new LeaveQuotaCheck(true, Saved), paid.Quota);
         row = (await ListAsync(employee)).Single(r => r.Id == id);
-        var over = await SaveAsync(Leave(employee, Day(5, 1), 4.5, "1", false) with { Id = id, RowVersion = row.RowVersion });
-        Assert.Equal(new LeaveQuotaCheck(true, Saved), over.Quota); // SAL = N: never checked
+        var unpaid = await SaveAsync(Leave(employee, Day(5, 1), 4, "1", false) with { Id = id, RowVersion = row.RowVersion });
+        Assert.Equal(new LeaveQuotaCheck(true, Saved), unpaid.Quota); // changing to N alone is never refused
         row = (await ListAsync(employee)).Single(r => r.Id == id);
-        var again = await SaveAsync(Leave(employee, Day(5, 1), 4.5, "1", true) with { Id = id, RowVersion = row.RowVersion });
+        var longer = await SaveAsync(Leave(employee, Day(5, 1), 4.5, "1", false) with { Id = id, RowVersion = row.RowVersion });
+        Assert.False(longer.Quota!.CanSave); // แก้ครั้งที่ 19: more than what is left, also as N
+        await AddAsync(Leave(employee, Day(6, 1), 1, "1", true));
+        row = (await ListAsync(employee)).Single(r => r.Id == id);
+        row = (await ListAsync(employee)).Single(r => r.Id == id);
+        var again = await SaveAsync(Leave(employee, Day(5, 1), 4, "1", true) with { Id = id, RowVersion = row.RowVersion });
         Assert.False(again.Quota!.CanSave);
         row = (await ListAsync(employee)).Single(r => r.Id == id);
-        Assert.Equal(((bool?)false, 4.5), (row.Paid, row.Days));
+        Assert.Equal(((bool?)false, 4.0), (row.Paid, row.Days));
     }
 
     [Fact] // BR-021: PAY = SUM_D × SALA_DAY (ไม่ปัด) for ได้ค่าแรง; SALA_DAY is the employee's ค่าแรง/วัน when recorded

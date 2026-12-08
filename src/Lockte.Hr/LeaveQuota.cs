@@ -57,6 +57,10 @@ public static class LeaveQuota
     /// <summary>แก้ครั้งที่ 19: the head of the message when ได้ค่าแรง would go over the limit.</summary>
     public const string OverTitle = "ลาเกินสิทธิ์ ไม่ได้ค่าแรง";
 
+    /// <summary>The line added when it is the time keyed, not the จำนวนวัน, that passes the limit.</summary>
+    public static string ByTimeNote(TimeOnly from, TimeOnly to, double timedDays, double keyedDays) => FormattableString.Invariant(
+        $"เวลาที่คีย์ {from:HH\\:mm}–{to:HH\\:mm} เท่ากับ {timedDays:0.###} วัน ({timedDays * 8:0.##} ชม.) แต่ช่องจำนวนวันใส่ {keyedDays:0.###}");
+
     /// <summary>The types with a limit, in the order of the quota table on SCR-30. Types of one group count together.</summary>
     public static IReadOnlyList<LeaveQuotaRule> Limits { get; } =
     [
@@ -143,11 +147,11 @@ public static class LeaveQuota
 public sealed record LeaveQuotaRule(string Name, IReadOnlyList<string> Types, double Days)
 {
     /// <summary>
-    /// แก้ครั้งที่ 19 (replaces the legacy MsgBox): over the limit, not paid — with the ceiling of this employee, what is used and left,
-    /// and that the days over are keyed as N. Three lines.
+    /// แก้ครั้งที่ 19 (replaces the legacy MsgBox): over the limit — with the ceiling of this employee, what is used and left,
+    /// and that no more of this type can be keyed. Three lines.
     /// </summary>
     public string OverMessage(double ceiling, double used, double days)
-        => $"{LeaveQuota.OverTitle}\n{Name}ได้ค่าแรง {ceiling:0.###} วัน ใช้ไปแล้ว {used:0.###} วัน เหลือ {Math.Max(0, ceiling - used):0.###} วัน (ครั้งนี้ {days:0.###} วัน)\nส่วนที่เกินให้บันทึกเป็น \"N ไม่ได้\"";
+        => $"{LeaveQuota.OverTitle}\n{Name}ได้ค่าแรง {ceiling:0.###} วัน ใช้ไปแล้ว {used:0.###} วัน เหลือ {Math.Max(0, ceiling - used):0.###} วัน (ครั้งนี้ {days:0.###} วัน)\nบันทึกไม่ได้ ทั้งแบบได้และไม่ได้ค่าแรง";
 
     public double Used(IReadOnlyDictionary<string, double> usedPaidDays) => Types.Sum(t => usedPaidDays.GetValueOrDefault(t));
 }

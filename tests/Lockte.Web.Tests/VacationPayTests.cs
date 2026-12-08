@@ -82,7 +82,7 @@ public sealed class VacationPayTests(LocalDbFixture db)
         var department = await NewDepartmentAsync();
         var none = await NewEmployeeAsync(department);
         var some = await NewEmployeeAsync(department);
-        var six = await NewEmployeeAsync(department);
+        var six = await NewEmployeeAsync(department, start: D(1200, 3, 1)); // has พักร้อน in the test years: leave without the right cannot be keyed
         await LeaveAsync(some, D(year, 3, 2), 1.5);
         await LeaveAsync(some, D(year, 7, 1), 1, "1");
         await LeaveAsync(six, D(year, 4, 1), 4, "8");
