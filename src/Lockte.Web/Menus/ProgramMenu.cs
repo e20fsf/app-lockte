@@ -18,8 +18,26 @@ public sealed record MenuPage(int Number, string Title, int? Back, IReadOnlyList
 /// </summary>
 public sealed class ProgramMenu(string key, string title, string icon, string root, string menuRoot, string placeholderRoot, IReadOnlyList<MenuPage> pages)
 {
-    /// <summary>One step of the "you are here" trail; <see cref="Href"/> is null on the current page.</summary>
-    public sealed record Crumb(string Text, string? Href);
+    /// <summary>
+    /// One step of the "you are here" trail; <see cref="Href"/> is null on the current page. <see cref="Number"/> is the number on the
+    /// button that opens the step (<see cref="Number"/> for the program, then the menu buttons); null for เมนูหลัก.
+    /// </summary>
+    public sealed record Crumb(string Text, string? Href, int? Number = null);
+
+    /// <summary>
+    /// The number on this program's card of หน้าเลือกโปรแกรม: its place among all programs, so it is the same for every user
+    /// (a user without a program sees a gap, not other numbers).
+    /// </summary>
+    public int Number => ProgramMenus.All.ToList().IndexOf(this) + 1;
+
+    /// <summary>The number shown in front of an item's button: its place on the menu page, from 1.</summary>
+    private static int? NumberOf(MenuPage page, MenuItem item) => page.Items.ToList().IndexOf(item) is var i and >= 0 ? i + 1 : null;
+
+    /// <summary>The number of the button that opens this menu page, on the page its "กลับเมนูเดิม" goes to.</summary>
+    private int? NumberOf(MenuPage page)
+        => page.Back is { } b && Find(b) is { } parent && parent.Items.FirstOrDefault(i => i.SubMenu == page.Number) is { } opener
+            ? NumberOf(parent, opener)
+            : null;
 
     public const int Main = 1;
 
@@ -76,9 +94,10 @@ public sealed class ProgramMenu(string key, string title, string icon, string ro
         if (menu is null) return [];
 
         var trail = new List<Crumb>();
-        if (item is not null) trail.Add(new Crumb(item.Text, null));
+        if (item is not null) trail.Add(new Crumb(item.Text, null, NumberOf(menu, item)));
         for (var m = menu; m is not null; m = m.Back is { } b ? Find(b) : null)
-            trail.Insert(0, new Crumb(m.Number == Main ? Title : m.Title, item is null && m == menu ? null : HrefOf(m.Number)));
+            trail.Insert(0, new Crumb(m.Number == Main ? Title : m.Title, item is null && m == menu ? null : HrefOf(m.Number),
+                m.Number == Main ? Number : NumberOf(m)));
         // UAT-5 (#281): เมนูหลัก is the program chooser; the program's own main menu is named after the program
         trail.Insert(0, new Crumb("เมนูหลัก", ProgramMenus.ChooserHref));
         return trail;

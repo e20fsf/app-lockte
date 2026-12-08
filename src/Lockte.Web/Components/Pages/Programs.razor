@@ -18,6 +18,7 @@
         @foreach (var (program, detail) in cards)
         {
             <a href="@program.Root" class="program-card">
+                <span class="program-card-no">@program.Number</span>
                 <MudIcon Icon="@program.Icon" Class="program-card-icon" />
                 <span class="program-card-title">@program.Title</span>
                 <span class="program-card-detail">@detail</span>

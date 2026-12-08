@@ -10,7 +10,7 @@ public sealed class MenuTrailTests
     public void Main_menu_is_the_only_step_and_is_the_current_page()
     {
         var trail = EmployeeMenu.Menu.Trail("hr");
-        Assert.Equal([new ProgramMenu.Crumb("เมนูหลัก", "programs"), new ProgramMenu.Crumb("พนักงานและค่าแรง", null)], trail);
+        Assert.Equal([new ProgramMenu.Crumb("เมนูหลัก", "programs"), new ProgramMenu.Crumb("พนักงานและค่าแรง", null, 1)], trail);
     }
 
     [Fact]
@@ -65,5 +65,13 @@ public sealed class MenuTrailTests
         Assert.Same(OrderMenu.Menu, ProgramMenus.Of("order/menu/3"));
         Assert.Same(OrderMenu.Menu, ProgramMenus.Of("order/RPT-02"));
         Assert.Empty(EmployeeMenu.Menu.Trail("order/menu/3"));
+    }
+
+    [Fact] // each step carries the number on its menu button: โปรแกรม 1 → ข้อ 2 → ข้อ 1 → ข้อ 1
+    public void Steps_carry_the_numbers_of_their_menu_buttons()
+    {
+        var trail = EmployeeMenu.Menu.Trail("hr/time/absences");
+
+        Assert.Equal(new int?[] { null, 1, 2, 1, 1 }, trail.Select(c => c.Number));
     }
 }
