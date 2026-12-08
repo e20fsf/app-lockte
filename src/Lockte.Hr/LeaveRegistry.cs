@@ -46,11 +46,7 @@ public sealed class LeaveRegistry(HrDbContext db, TimeProvider clock, IPayAccess
         LeaveQuotaCheck? quota = null;
         if (input.Paid is { } paid && (paidChanged || (paid && (amountChanged || row!.FromDate != from))))
         {
-            var used = paid ? await UsedPaidDaysAsync(employeeId, from.Year, row?.Id) : new Dictionary<string, double>();
-            var entitlement = await new LeaveEntitlementRegistry(db).OnAsync(from); // UAT 10: the สิทธิ์วันลา of the leave's date
-            quota = LeaveQuota.Check(type, paid, days, used, employee.Sex, LeaveQuota.HasVacation(employee.StartDate, Today),
-                LeaveQuota.PersonalLimit(employee.StartDate, from, entitlement), LeaveQuota.VacationEntitlement(employee.StartDate, from, entitlement),
-                entitlement);
+            quota = await CheckAsync(employee, from, days, type, paid, row?.Id);
             if (!quota.CanSave) return new(ServiceResult.Fail(quota.Message!), quota);
         }
 
@@ -78,6 +74,31 @@ public sealed class LeaveRegistry(HrDbContext db, TimeProvider clock, IPayAccess
         else if (row.Paid == true && (row.Pay == 0 || amountChanged)) row.Pay = row.Days * row.DailyWage * LeaveTypes.PayRate(row.Type);
         await db.SaveChangesAsync();
         return new(ServiceResult.Ok(row.Id), quota);
+    }
+
+    /// <summary>
+    /// แก้ครั้งที่ 19: the warning shown while the row is keyed, before ได้ค่าแรง is chosen — what saving it as ได้ค่าแรง would refuse
+    /// because the days pass what is left of a limited type. Null when it fits, the type has no limit, or something is not keyed yet.
+    /// Writes nothing; the row can still be saved as N.
+    /// </summary>
+    /// <param name="exceptId">The saved row being edited, whose own days do not count.</param>
+    public async Task<LeaveQuotaCheck?> WarnOverAsync(int employeeId, DateOnly? from, double? days, string? type, int? exceptId)
+    {
+        if (from is not { } start || days is not > 0 || string.IsNullOrWhiteSpace(type)) return null;
+        var code = type.Trim();
+        if (!LeaveQuota.Limits.Any(l => l.Types.Contains(code))) return null;
+        if (await db.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.Id == employeeId) is not { } employee) return null;
+        var check = await CheckAsync(employee, start, days.Value, code, true, exceptId);
+        return check.CanSave ? null : check;
+    }
+
+    private async Task<LeaveQuotaCheck> CheckAsync(Employee employee, DateOnly from, double days, string type, bool paid, int? exceptId)
+    {
+        var used = paid ? await UsedPaidDaysAsync(employee.Id, from.Year, exceptId) : new Dictionary<string, double>();
+        var entitlement = await new LeaveEntitlementRegistry(db).OnAsync(from); // UAT 10: the สิทธิ์วันลา of the leave's date
+        return LeaveQuota.Check(type, paid, days, used, employee.Sex, LeaveQuota.HasVacation(employee.StartDate, Today),
+            LeaveQuota.PersonalLimit(employee.StartDate, from, entitlement), LeaveQuota.VacationEntitlement(employee.StartDate, from, entitlement),
+            entitlement);
     }
 
     /// <summary>ลบทีละแถว. Deleting a row that is already gone succeeds.</summary>

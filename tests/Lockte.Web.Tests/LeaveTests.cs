@@ -200,6 +200,24 @@ public sealed class LeaveTests(LocalDbFixture db)
         Assert.Null(result.Quota);
     }
 
+    [Fact] // แก้ครั้งที่ 19: warned while keying, before ได้ค่าแรง is chosen; nothing is written
+    public async Task Keying_more_than_what_is_left_warns_at_once()
+    {
+        var employee = await NewEmployeeAsync();
+        var id = await AddAsync(Leave(employee, Day(3, 2), 29, "2", true));
+        Task<LeaveQuotaCheck?> WarnAsync(double? days, string? type, int? exceptId = null)
+            => AsHrAsync(s => s.Get<LeaveRegistry>().WarnOverAsync(employee.Id, Day(6, 1), days, type, exceptId));
+
+        Assert.Equal(new LeaveQuotaCheck(false, LeaveQuotaTests.Over("ลาป่วย", 30, 29, 2)), await WarnAsync(2, "3"));
+        Assert.Null(await WarnAsync(1, "3"));          // exactly what is left
+        Assert.Null(await WarnAsync(30, "2", id));     // the row being edited does not count itself
+        Assert.Null(await WarnAsync(500, "5"));        // no limit
+        Assert.Null(await WarnAsync(500, "8"));        // never paid: no quota to pass
+        Assert.Null(await WarnAsync(null, "2"));
+        Assert.Null(await WarnAsync(2, null));
+        Assert.Single(await ListAsync(employee));
+    }
+
     [Fact] // choosing ได้ค่าแรง on a saved row checks it without counting the row itself
     public async Task Changing_a_saved_row_to_paid_checks_the_quota_without_the_row_itself()
     {
