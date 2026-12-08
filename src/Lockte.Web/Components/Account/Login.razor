@@ -8,6 +8,7 @@
 @inject NavigationManager Navigation
 @inject IOptions<AuthOptions> AuthOptions
 @inject ILogger<Login> Logger
+@inject UserThemeService Themes
 
 <PageTitle>เข้าสู่ระบบ — LOCKTE</PageTitle>
 
@@ -32,6 +33,16 @@
     <InputText id="password" type="password" @bind-Value="Input.Password" autocomplete="current-password" />
     <ValidationMessage For="() => Input.Password" class="account-error" />
 
+    <label for="theme-pick">ธีมสี</label>
+    <select id="theme-pick" class="account-theme">
+        @foreach (var choice in LockteTheme.Choices)
+        {
+            <option value="@choice.Key" data-css="@choice.Css" selected="@(choice.Key == shownTheme)">@choice.Name</option>
+        }
+    </select>
+    @* filled by js/theme-pick.js only when a theme is chosen here: otherwise the account keeps its own *@
+    <InputText type="hidden" id="theme-picked" @bind-Value="Input.Theme" />
+
     <button type="submit">เข้าสู่ระบบ</button>
 </EditForm>
 <p class="account-hint">ลืมรหัสผ่าน — ติดต่อผู้ดูแลระบบเพื่อขอรหัสชั่วคราว</p>
@@ -39,6 +50,7 @@
 @code {
     private string? error;
     private string? notice;
+    private string shownTheme = "";
 
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
@@ -56,6 +68,7 @@
     protected override async Task OnInitializedAsync()
     {
         Input ??= new();
+        shownTheme = LockteTheme.Of(string.IsNullOrEmpty(Input.Theme) ? HttpContext.Request.Cookies[LockteTheme.Cookie] : Input.Theme).Key;
         if (HttpMethods.IsGet(HttpContext.Request.Method))
         {
             await HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
@@ -84,11 +97,20 @@
         var user = (await Accounts.FindAsync(result.UserId!))!;
         await SignInManager.SignInAsync(user, isPersistent: false);
         Logger.LogInformation("Login: {UserName}", user.UserName);
+        await KeepThemeAsync(user.Id);
 
         // The cookie is only in the response, so HttpContext.User is not this user yet: decide from the account.
         Navigation.NavigateTo(result.Status == LoginStatus.MustChangePassword || user.IsAdmin
             ? AccountsRegistration.HomeEndpoint
             : SafeReturnUrl());
+    }
+
+    /// <summary>A theme chosen on this page becomes the account's; the PC then remembers the account's theme for this page.</summary>
+    private async Task KeepThemeAsync(string userId)
+    {
+        if (LockteTheme.Choices.Any(c => c.Key == Input.Theme)) await Themes.SetAsync(userId, Input.Theme!);
+        HttpContext.Response.Cookies.Append(LockteTheme.Cookie, LockteTheme.Of(await Themes.GetAsync(userId)).Key,
+            new CookieOptions { MaxAge = TimeSpan.FromDays(365), SameSite = SameSiteMode.Lax, IsEssential = true });
     }
 
     /// <summary>Only a path inside this site ("menu/2" or "/menu/2"), never "//other-host" or an absolute URL.</summary>
@@ -106,5 +128,7 @@
 
         [Required(ErrorMessage = "กรุณากรอกรหัสผ่าน")]
         public string Password { get; set; } = "";
+
+        public string? Theme { get; set; }
     }
 }

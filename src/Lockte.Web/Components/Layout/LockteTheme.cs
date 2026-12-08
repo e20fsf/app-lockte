@@ -2,20 +2,72 @@ using MudBlazor;
 
 namespace Lockte.Web.Components.Layout;
 
+/// <summary>The colours that differ between themes. Everything else (fonts, sizes, status colours) is the same in all of them.</summary>
+public sealed record ThemeColors(
+    string Primary, string PrimaryDark, string PrimaryTint, string Ink, string Background, string Line, string HeadLine,
+    string Head, string HeadText, string Bar, string BarText, string BarLine, string BarHover, string BarHoverText, string LogoBackground,
+    string HoverLine, string OutlineLine);
+
 /// <summary>
-/// The one look of the whole app (light mode). Red from the company logo is only used where white text sits on it
-/// (#C62828: 5.6:1 on white — the logo's own #FF0000 is 4:1 and fails WCAG AA for text); everything else is slate grey.
-/// Text colours are all at least 4.5:1 on their background, input borders at least 3:1.
+/// One theme on offer: MudBlazor takes <see cref="Theme"/>, wwwroot/app.css takes the <c>--lk-*</c> variables of
+/// <see cref="Css"/>, which override the classic values written there.
+/// </summary>
+public sealed class ThemeChoice(string key, string name, ThemeColors colors)
+{
+    public string Key { get; } = key;
+    public string Name { get; } = name;
+    public ThemeColors Colors { get; } = colors;
+    public MudTheme Theme { get; } = LockteTheme.Build(colors);
+
+    public string Css { get; } =
+        $":root{{--lk-primary:{colors.Primary};--lk-primary-dark:{colors.PrimaryDark};--lk-primary-tint:{colors.PrimaryTint};" +
+        $"--lk-ink:{colors.Ink};--lk-bg:{colors.Background};--lk-line:{colors.Line};--lk-head-line:{colors.HeadLine};" +
+        $"--lk-head:{colors.Head};--lk-head-text:{colors.HeadText};--lk-bar-text:{colors.BarText};--lk-bar-line:{colors.BarLine};" +
+        $"--lk-bar-hover:{colors.BarHover};--lk-bar-hover-text:{colors.BarHoverText};--lk-logo-bg:{colors.LogoBackground};" +
+        $"--lk-hover-line:{colors.HoverLine};--lk-outline-line:{colors.OutlineLine}}}";
+}
+
+/// <summary>
+/// The looks of the app (all light), one chosen per user. The classic one is the default: red from the company logo only where
+/// white text sits on it (#C62828: 5.6:1 on white — the logo's own #FF0000 is 4:1 and fails WCAG AA for text), the rest slate grey.
+/// In every theme text colours are at least 4.5:1 on their background and input borders at least 3:1.
 /// </summary>
 public static class LockteTheme
 {
     public static readonly string[] FontFamily = ["Sarabun", "Leelawadee UI", "Tahoma", "sans-serif"];
 
-    public static readonly MudTheme Theme = new()
+    /// <summary>The theme last used on this PC, for the pages before sign-in (also written by wwwroot/js/theme-pick.js).</summary>
+    public const string Cookie = "lk-theme";
+
+    /// <summary>The choices in the order of the select box; the first is the default.</summary>
+    public static readonly IReadOnlyList<ThemeChoice> Choices =
+    [
+        new("classic", "ขาว เส้นแดง", new(
+            "#C62828", "#9F1D1D", "#FDF2F2", "#1F2933", "#F6F7F9", "#E4E7EB", "#D5DAE0",
+            "#F1F3F6", "#1F2933", "#FFFFFF", "#1F2933", "#C62828", "#FDF2F2", "#9F1D1D", "transparent",
+            "#E3A9A9", "#D9A0A0")),
+        new("navy", "กรมท่า เน้นแดง", new(
+            "#1E3556", "#142540", "#E8EEF7", "#1B2638", "#F3F5F9", "#DCE2EC", "#C9D2E0",
+            "#2C4770", "#FFFFFF", "#1E3556", "#FFFFFF", "#D32F2F", "#35507A", "#FFFFFF", "#FFFFFF",
+            "#9FB3D1", "#9FB3D1")),
+        new("red", "แดงโลโก้", new(
+            "#B71C1C", "#8E1414", "#FBE9E7", "#2B2323", "#FAF8F7", "#EBDFDD", "#DFCBC8",
+            "#F7E4E1", "#6D1010", "#B71C1C", "#FFFFFF", "#7F1010", "#8E1414", "#FFFFFF", "#FFFFFF",
+            "#E3A9A9", "#D9A0A0")),
+        new("teal", "เขียวน้ำทะเล", new(
+            "#0F6E6A", "#0B4F4C", "#E0F2F0", "#14302F", "#F2F7F6", "#D5E5E3", "#BFD8D5",
+            "#D5ECE9", "#0B4340", "#0F5E5C", "#FFFFFF", "#2BA39B", "#0B4F4C", "#FFFFFF", "#FFFFFF",
+            "#8CC7C2", "#8CC7C2")),
+    ];
+
+    /// <summary>The choice with <paramref name="key"/>; the default for none or one no longer offered.</summary>
+    public static ThemeChoice Of(string? key) => Choices.FirstOrDefault(c => c.Key == key) ?? Choices[0];
+
+    public static MudTheme Build(ThemeColors c) => new()
     {
         PaletteLight = new PaletteLight
         {
-            Primary = "#C62828",
+            Primary = c.Primary,
             PrimaryContrastText = "#FFFFFF",
             Secondary = "#455A64",
             SecondaryContrastText = "#FFFFFF",
@@ -23,23 +75,23 @@ public static class LockteTheme
             Success = "#2E7D32",
             Warning = "#8A5100",
             Error = "#B71C1C",
-            Background = "#F6F7F9",
+            Background = c.Background,
             Surface = "#FFFFFF",
-            AppbarBackground = "#FFFFFF",
-            AppbarText = "#1F2933",
+            AppbarBackground = c.Bar,
+            AppbarText = c.BarText,
             DrawerBackground = "#FFFFFF",
-            TextPrimary = "#1F2933",
+            TextPrimary = c.Ink,
             TextSecondary = "#52606D",
             TextDisabled = "#8B95A1",
             ActionDefault = "#52606D",
             ActionDisabled = "#B0B8C1",
             ActionDisabledBackground = "#E4E7EB",
-            Divider = "#E4E7EB",
+            Divider = c.Line,
             DividerLight = "#EEF0F3",
-            TableLines = "#E4E7EB",
+            TableLines = c.Line,
             TableStriped = "#F8F9FA",
-            TableHover = "#FDF2F2",
-            LinesDefault = "#E4E7EB",
+            TableHover = c.PrimaryTint,
+            LinesDefault = c.Line,
             LinesInputs = "#7B8794",
             OverlayDark = "rgba(31,41,51,0.5)",
         },
