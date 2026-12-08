@@ -140,7 +140,7 @@ public sealed class HrDocumentTests(LocalDbFixture db)
         await LeaveAsync(thisYear, 2.5, "1");
         await LeaveAsync(thisYear.AddDays(1), 2, "1");
         await LeaveAsync(thisYear.AddDays(2), 0.125, "3");
-        await LeaveAsync(thisYear.AddYears(-1), 7, "1");
+        await LeaveAsync(thisYear.AddYears(-1), 6, "1");
 
         var form = (await AsHrAsync(s => s.Get<HrDocumentDirectory>().GetLeaveFormAsync(employee.Id)))!;
 

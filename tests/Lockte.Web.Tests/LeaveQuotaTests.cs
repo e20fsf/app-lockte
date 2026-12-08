@@ -13,7 +13,7 @@ public sealed class LeaveQuotaTests
 
     /// <summary>แก้ครั้งที่ 19: the message when ได้ค่าแรง would go over a limit.</summary>
     internal static string Over(string name, double limit, double used, double days) => FormattableString.Invariant(
-        $"ลาเกินสิทธิ์ ไม่ได้ค่าแรง\n{name}ได้ค่าแรง {limit} วัน ใช้ไปแล้ว {used} วัน เหลือ {Math.Max(0, limit - used)} วัน (ครั้งนี้ {days} วัน)\nส่วนที่เกินให้บันทึกเป็น \"N ไม่ได้\"");
+        $"ลาเกินสิทธิ์ ไม่ได้ค่าแรง\n{name}ได้ค่าแรง {limit} วัน ใช้ไปแล้ว {used} วัน เหลือ {Math.Max(0, limit - used)} วัน (ครั้งนี้ {days} วัน)\nบันทึกไม่ได้ ทั้งแบบได้และไม่ได้ค่าแรง");
 
     private static LeaveQuotaCheck Check(string type, bool paid, double days, Dictionary<string, double>? used = null,
         string? sex = "F", bool hasVacation = true)

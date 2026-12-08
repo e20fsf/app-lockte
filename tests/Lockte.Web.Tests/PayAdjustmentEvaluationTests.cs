@@ -91,7 +91,7 @@ public sealed class PayAdjustmentEvaluationTests(LocalDbFixture db)
         var department = await NewDepartmentAsync();
         var three = await NewEmployeeAsync(department, EmployeeTypes.Monthly, 15000, 500, start: D(year - 3, 12, 31).AddDays(-30));
         var capped = await NewEmployeeAsync(department, EmployeeTypes.Monthly, 15000, 500, start: D(year - 3, 6, 1));
-        await LeaveAsync(three, D(year, 3, 2), 10);
+        await LeaveAsync(three, D(year, 3, 2), 10, "8"); // more than the 6 ลากิจ can be keyed
         await LeaveAsync(capped, D(year, 3, 2), 20, "2");
         await LeaveAsync(capped, D(year, 5, 2), 5, "8");
 

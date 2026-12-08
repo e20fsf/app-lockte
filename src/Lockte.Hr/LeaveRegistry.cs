@@ -20,9 +20,10 @@ public sealed class LeaveRegistry(HrDbContext db, TimeProvider clock, IPayAccess
 
     /// <summary>
     /// บันทึก/แก้ทีละแถว. BR-020 runs when ได้ค่าแรง is chosen — a new row with Y/N or a saved row whose Y/N changed (#41) —
-    /// and, since แก้ครั้งที่ 19 (the legacy did not), when a saved ได้ค่าแรง row changes its จำนวนวัน, ประเภท or วันเริ่มลา, so the
-    /// paid days never pass the limit. A failed check saves nothing. A saved row already over its limit can still have the
-    /// rest (เหตุผล, วันที่บันทึก, times) edited. "ใช้ไปแล้ว" = the employee's other ได้ค่าแรง rows whose FROM_D is in
+    /// and, since แก้ครั้งที่ 19 (the legacy did not), when a saved row changes its จำนวนวัน, ประเภท or วันเริ่มลา. A failed check
+    /// saves nothing. แก้ครั้งที่ 19 also: a row keyed or changed past what is left of a limited type is refused whatever ได้ค่าแรง
+    /// says (the legacy let N through). A saved row already over its limit can still have the rest (เหตุผล, วันที่บันทึก, times)
+    /// edited, or be changed to N. "ใช้ไปแล้ว" = the employee's other ได้ค่าแรง rows whose FROM_D is in
     /// the calendar year of this row's FROM_D (Q-27, instead of the legacy LEAVE table emptied once a year).
     /// BR-021: a ได้ค่าแรง row whose PAY is still 0 gets PAY = SUM_D × SALA_DAY (ไม่ปัด) × <see cref="LeaveTypes.PayRate"/> (50% for SR 17, #346).
     /// แก้ครั้งที่ 19: PAY is worked out again when จำนวนวัน or ประเภท changes, and cleared when the row stops being ได้ค่าแรง; otherwise it stays.
@@ -44,7 +45,11 @@ public sealed class LeaveRegistry(HrDbContext db, TimeProvider clock, IPayAccess
         var paidChanged = row is null || row.Paid != input.Paid;
         var amountChanged = row is not null && (row.Days != days || row.Type != type);
         LeaveQuotaCheck? quota = null;
-        if (input.Paid is { } paid && (paidChanged || (paid && (amountChanged || row!.FromDate != from))))
+        var (to, fromTime, toTime) = (input.ToDate!.Value, input.FromTime ?? DefaultFromTime, input.ToTime ?? DefaultToTime);
+        var keyedChanged = row is null || amountChanged || row.FromDate != from || row.ToDate != to || row.FromTime != fromTime || row.ToTime != toTime;
+        if (keyedChanged && await OverAsync(employee, from, to, fromTime, toTime, days, type, row?.Id) is { } over)
+            return new(ServiceResult.Fail(over.Message!), over);
+        if (input.Paid is { } paid && (paidChanged || (paid && keyedChanged)))
         {
             quota = await CheckAsync(employee, from, days, type, paid, row?.Id);
             if (!quota.CanSave) return new(ServiceResult.Fail(quota.Message!), quota);
@@ -77,19 +82,36 @@ public sealed class LeaveRegistry(HrDbContext db, TimeProvider clock, IPayAccess
     }
 
     /// <summary>
-    /// แก้ครั้งที่ 19: the warning shown while the row is keyed, before ได้ค่าแรง is chosen — what saving it as ได้ค่าแรง would refuse
-    /// because the days pass what is left of a limited type. Null when it fits, the type has no limit, or something is not keyed yet.
-    /// Writes nothing; the row can still be saved as N.
+    /// แก้ครั้งที่ 19: the warning shown while the row is keyed, before ได้ค่าแรง is chosen — why saving it would be refused: the days
+    /// or the hours of the times pass what is left of a limited type. Null when it fits, the type has no limit, or something is not
+    /// keyed yet. Writes nothing.
     /// </summary>
     /// <param name="exceptId">The saved row being edited, whose own days do not count.</param>
-    public async Task<LeaveQuotaCheck?> WarnOverAsync(int employeeId, DateOnly? from, double? days, string? type, int? exceptId)
+    public async Task<LeaveQuotaCheck?> WarnOverAsync(int employeeId, DateOnly? from, double? days, string? type, int? exceptId,
+        DateOnly? to = null, TimeOnly? fromTime = null, TimeOnly? toTime = null)
     {
         if (from is not { } start || days is not > 0 || string.IsNullOrWhiteSpace(type)) return null;
         var code = type.Trim();
-        if (!LeaveQuota.Limits.Any(l => l.Types.Contains(code))) return null;
         if (await db.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.Id == employeeId) is not { } employee) return null;
-        var check = await CheckAsync(employee, start, days.Value, code, true, exceptId);
-        return check.CanSave ? null : check;
+        var end = to is { } t && t >= start ? t : start;
+        return await OverAsync(employee, start, end, fromTime ?? DefaultFromTime, toTime ?? DefaultToTime, days.Value, code, exceptId);
+    }
+
+    /// <summary>
+    /// The refusal of a limited type whose จำนวนวัน would pass what is left, or whose time would: the days worked out from the
+    /// dates and times (<see cref="LeaveDayCounter"/>, 1 ชม. = 0.125 วัน), so a smaller จำนวนวัน typed over them does not get
+    /// more hours through. Null when it fits or the type has no limit.
+    /// </summary>
+    private async Task<LeaveQuotaCheck?> OverAsync(Employee employee, DateOnly from, DateOnly to, TimeOnly fromTime, TimeOnly toTime,
+        double days, string type, int? exceptId)
+    {
+        if (!LeaveQuota.Limits.Any(l => l.Types.Contains(type))) return null;
+        var check = await CheckAsync(employee, from, days, type, true, exceptId);
+        if (!check.CanSave) return check;
+        var timed = await new LeaveDirectory(db, clock, pay).CalculateDaysAsync(from, to, fromTime, toTime);
+        if (timed is not { } hours || hours <= days) return null;
+        var byTime = await CheckAsync(employee, from, hours, type, true, exceptId);
+        return byTime.CanSave ? null : byTime with { Message = $"{byTime.Message}\n{LeaveQuota.ByTimeNote(fromTime, toTime, hours, days)}" };
     }
 
     private async Task<LeaveQuotaCheck> CheckAsync(Employee employee, DateOnly from, double days, string type, bool paid, int? exceptId)

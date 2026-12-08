@@ -9,8 +9,8 @@
    calendar year against each BR-020 limit, then the person's leave of the year, edited in the table one row at a time.
    Choosing ได้ค่าแรง is the legacy check point (BR-020) and saves the row, as SAL_AfterUpdate → Macro1 did: the message
    shows in a box; a failed check saves nothing. แก้ครั้งที่ 19: changing the days, type or start date of a ได้ค่าแรง row is checked
-   too, and what was typed stays so the row can be saved as N. Keying a type and days over what is left warns at once, before
-   ได้ค่าแรง is chosen (not on a row already N). ลบข้อมูลการลา by date range is its own page since
+   too, and what was typed stays to be fixed. Keying a type and days over what is left warns at once, before ได้ค่าแรง is chosen;
+   such a row cannot be saved, as Y or N. ลบข้อมูลการลา by date range is its own page since
    UAT 10 (SCR-31, LeaveDelete). Rows moved by ย้ายข้อมูลการลางาน (SCR-60) are not listed but still count in the quota.
    แก้ครั้งที่ 17: ตั้งแต่เวลา / ถึงเวลา offer 06:00–17:00 every hour (any time can still be typed). *@
 <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Class="mb-2">
@@ -263,12 +263,14 @@
     /// <summary>แก้ครั้งที่ 19: ลาเกินสิทธิ์ is said as soon as it is keyed; once for the same type, days and date.</summary>
     private async Task WarnOverAsync(RowForm f)
     {
-        if (f.Paid == false) return; // N is never limited
         var (id, from, days, type, rowId) = (Employee.Id, ToDateOnly(f.FromDate), f.Days, f.Type, f.Id);
-        var keyed = $"{type}|{days}|{from}";
+        var to = ToDateOnly(f.ToDate);
+        TimeOnly? fromTime = TimeText.TryParse(f.FromTime, out var start) ? start : null;
+        TimeOnly? toTime = TimeText.TryParse(f.ToTime, out var end) ? end : null;
+        var keyed = $"{type}|{days}|{from}|{to}|{fromTime}|{toTime}";
         if (f.Warned == keyed) return;
         f.Warned = keyed;
-        var check = await Services.RunAsync<LeaveRegistry, LeaveQuotaCheck?>(r => r.WarnOverAsync(id, from, days, type, rowId));
+        var check = await Services.RunAsync<LeaveRegistry, LeaveQuotaCheck?>(r => r.WarnOverAsync(id, from, days, type, rowId, to, fromTime, toTime));
         if (check?.Message is { } message) await Dialogs.ShowMessageBoxAsync("ลาเกินสิทธิ์", Lines(message), yesText: "OK");
     }
 
@@ -299,7 +301,7 @@
             var result = await Services.RunAsync<LeaveRegistry, LeaveSaveResult>(r => r.SaveAsync(input));
             if (result.Quota is { Message: { } message } quota)
                 await Dialogs.ShowMessageBoxAsync(quota.Title, Lines(message), yesText: "OK");
-            if (result.Quota is { CanSave: false }) return; // not saved; the typed row stays to be fixed or saved as N
+            if (result.Quota is { CanSave: false }) return; // not saved; the typed row stays to be fixed
             foreach (var e in result.Save.Errors) Snackbar.Add(e, Severity.Error);
             if (!result.Save.Succeeded) return;
             if (result.Quota?.Message is null) Snackbar.Add("บันทึกแล้ว", Severity.Success);
