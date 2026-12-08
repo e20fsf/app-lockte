@@ -7,11 +7,11 @@ namespace Lockte.Prod;
 /// <summary>A line of a migrated ใบรายงานผลผลิต (#122): the legacy values after the checks of the migration tool; <see cref="Total"/> is ดี + เสีย.</summary>
 public sealed record ProductionReportLineImport(
     int LineNo, int? ShiftId, decimal? Hours, string? MaterialLot1, string? MaterialLot2, int? ProductId, string ProductName, string? Unit,
-    decimal Good, decimal? Reject, decimal Total, int? EmployeeId, int? MoldId, string? Lot, bool QaSelected = false);
+    decimal Good, decimal? Reject, decimal Total, int? EmployeeId, int? MoldId, string? Lot, bool QaSelected = false, int? MachineId = null);
 
 /// <summary>A migrated report. <see cref="Stocked"/> = its lines are in the transferred copy (เข้าสต็อกแล้ว).</summary>
 public sealed record ProductionReportImportRow(
-    string DepartmentCode, DateOnly? ReportDate, string ReportNo, int? MachineId, bool Stocked, IReadOnlyList<ProductionReportLineImport> Lines);
+    string DepartmentCode, DateOnly? ReportDate, string ReportNo, bool Stocked, IReadOnlyList<ProductionReportLineImport> Lines);
 
 /// <summary>One month of one department as counted back for รายงานตรวจยอด (AC-20, AC-18).</summary>
 public sealed record ProductionMonthTotal(string DepartmentCode, string Month, int Lines, decimal Good, decimal Reject);
@@ -41,12 +41,12 @@ public sealed class ProductionReportImport(ProdDbContext db, AuditScope audit)
             {
                 db.ProductionReports.AddRange(batch.Select(r =>
                 {
-                    var report = new ProductionReport { DepartmentCode = r.DepartmentCode, ReportDate = r.ReportDate, ReportNo = r.ReportNo, MachineId = r.MachineId, StockedAt = r.Stocked ? stamp : null };
+                    var report = new ProductionReport { DepartmentCode = r.DepartmentCode, ReportDate = r.ReportDate, ReportNo = r.ReportNo, StockedAt = r.Stocked ? stamp : null };
                     report.Lines.AddRange(r.Lines.Select(l => new ProductionReportLine
                     {
                         ProductionReport = report, LineNo = l.LineNo, ShiftId = l.ShiftId, Hours = l.Hours, MaterialLot1 = l.MaterialLot1, MaterialLot2 = l.MaterialLot2,
                         ProductId = l.ProductId, ProductName = l.ProductName, Unit = l.Unit, GoodQuantity = l.Good, RejectQuantity = l.Reject, TotalQuantity = l.Total,
-                        EmployeeId = l.EmployeeId, MoldId = l.MoldId, Lot = l.Lot, QaSelected = l.QaSelected,
+                        EmployeeId = l.EmployeeId, MoldId = l.MoldId, Lot = l.Lot, QaSelected = l.QaSelected, MachineId = l.MachineId,
                     }));
                     return report;
                 }));

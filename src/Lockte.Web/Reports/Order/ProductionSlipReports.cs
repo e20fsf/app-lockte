@@ -6,11 +6,17 @@ namespace Lockte.Web.Reports.Order;
 
 public sealed record ProductionSlipLine(
     int LineNo, string? Shift, decimal? Hours, string? MaterialLot1, string? MaterialLot2, string? ProductCode, string ProductName, string? Unit,
-    decimal Good, decimal? Reject, decimal Total, string? Mold, string? Lot, string? Employee);
+    decimal Good, decimal? Reject, decimal Total, string? Mold, string? Lot, string? Employee, string? Machine = null);
 
-/// <summary>One report as it is printed: the head (number, department, machine, date) and its lines, with the totals and the reject percentage against the department's target.</summary>
-public sealed record ProductionSlip(string ReportNo, ProductionDepartment Department, DateOnly? Date, string? Machine, IReadOnlyList<ProductionSlipLine> Lines)
+/// <summary>One report as it is printed: the head (number, department, machines, date) and its lines, with the totals and the reject percentage against the department's target.</summary>
+public sealed record ProductionSlip(string ReportNo, ProductionDepartment Department, DateOnly? Date, IReadOnlyList<ProductionSlipLine> Lines)
 {
+    /// <summary>The lines of each machine, in the order the machines first appear: one subtotal each.</summary>
+    public IEnumerable<IGrouping<string?, ProductionSlipLine>> ByMachine => Lines.GroupBy(l => l.Machine);
+
+    /// <summary>The machines of the lines, for the head.</summary>
+    public string Machines => string.Join(", ", ByMachine.Select(g => g.Key).OfType<string>());
+
     public decimal Good => Lines.Sum(l => l.Good);
     public decimal Reject => Lines.Sum(l => l.Reject ?? 0);
     public decimal Total => Lines.Sum(l => l.Total);
@@ -45,10 +51,11 @@ public static class ProductionSlipReports
         foreach (var id in found.SelectMany(r => r.Lines).Where(l => l.EmployeeId is not null).Select(l => l.EmployeeId!.Value).Distinct())
             if (await employees.FindAsync(id) is { } employee) employeeCodes[id] = employee.Code;
 
-        var slips = found.Select(r => new ProductionSlip(r.ReportNo, ProductionDepartments.Find(r.DepartmentCode)!, r.ReportDate, r.MachineId is { } m ? machines.GetValueOrDefault(m) : null,
+        var slips = found.Select(r => new ProductionSlip(r.ReportNo, ProductionDepartments.Find(r.DepartmentCode)!, r.ReportDate,
             r.Lines.OrderBy(l => l.LineNo).Select(l => new ProductionSlipLine(l.LineNo, l.ShiftId is { } s ? shifts.GetValueOrDefault(s) : null, l.Hours, l.MaterialLot1, l.MaterialLot2,
                 l.ProductId is { } p ? productCodes.GetValueOrDefault(p) : null, l.ProductName, l.Unit, l.GoodQuantity, l.RejectQuantity, l.TotalQuantity, l.MoldCode, l.Lot,
-                l.EmployeeId is { } e ? employeeCodes.GetValueOrDefault(e) : null)).ToList())).ToList();
+                l.EmployeeId is { } e ? employeeCodes.GetValueOrDefault(e) : null,
+                l.MachineId is { } m ? machines.GetValueOrDefault(m) : null)).ToList())).ToList();
         return new(slips);
     }
 

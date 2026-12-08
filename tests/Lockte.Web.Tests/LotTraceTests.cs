@@ -43,8 +43,8 @@ public sealed class LotTraceTests(LocalDbFixture db)
     private async Task LineAsync(string department, int machine, DateOnly date, int product, string? lot, string? material1, string? material2 = null, decimal good = 100, decimal? reject = 5)
     {
         var no = TestCodes.ProductionNumber(department);
-        var saved = await AsAsync(s => s.Get<ProductionReportRegistry>().SaveAsync(new ProductionReportInput(null, null, department, date, no, machine,
-            [new ProductionReportLineInput(null, null, product, null, null, null, 8m, material1, material2, good, reject, null, null, lot)]), ProductionSaveMode.Save));
+        var saved = await AsAsync(s => s.Get<ProductionReportRegistry>().SaveAsync(new ProductionReportInput(null, null, department, date, no,
+            [new ProductionReportLineInput(null, null, product, null, null, null, 8m, material1, material2, good, reject, null, null, lot, machine)]), ProductionSaveMode.Save));
         Assert.True(saved.Succeeded, string.Join(" ", saved.Errors));
     }
 

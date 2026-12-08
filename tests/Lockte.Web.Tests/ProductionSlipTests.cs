@@ -30,7 +30,7 @@ public sealed class ProductionSlipTests(LocalDbFixture db)
     private async Task SaveAsync(string department, DateOnly date, int product, decimal good, decimal? reject)
     {
         var no = TestCodes.ProductionNumber(department);
-        var saved = await AsAsync(s => s.Get<ProductionReportRegistry>().SaveAsync(new ProductionReportInput(null, null, department, date, no, null,
+        var saved = await AsAsync(s => s.Get<ProductionReportRegistry>().SaveAsync(new ProductionReportInput(null, null, department, date, no,
             [new ProductionReportLineInput(null, null, product, null, null, null, 8m, "LM1", "LM2", good, reject, null, null, "260903B35-A/1")]), ProductionSaveMode.Save));
         Assert.True(saved.Succeeded, string.Join(" ", saved.Errors));
     }
@@ -58,6 +58,22 @@ public sealed class ProductionSlipTests(LocalDbFixture db)
         Assert.Equal(6, System.Text.RegularExpressions.Regex.Matches(html, "page-break-after:always").Count); // one page per report
         Assert.Contains("หัวหน้าแผนกรับโอน", html);
         Assert.Contains("หัวหน้าแผนกประกันคุณภาพ", html);
+    }
+
+    [Fact] // the machine is keyed line by line: the head names them all and each has its own subtotal
+    public async Task Lines_of_one_machine_are_totalled_together()
+    {
+        static ProductionSlipLine Line(int no, decimal good, string machine)
+            => new(no, null, null, null, null, "X1", "สินค้า", "ชิ้น", good, null, good, null, null, null, machine);
+        var slip = new ProductionSlip("D69001", ProductionDepartments.Find("D")!, null, [Line(1, 10, "D01"), Line(2, 20, "D02"), Line(3, 30, "D01")]);
+
+        var html = System.Net.WebUtility.HtmlDecode(await ReportBody.RenderAsync<ProductionSlipsView>(new() { ["Report"] = new ProductionSlipsReport([slip]) }));
+
+        Assert.Equal("D01, D02", slip.Machines);
+        Assert.Equal([40m, 20m], slip.ByMachine.Select(g => g.Sum(l => l.Good)));
+        Assert.Contains("เครื่อง D01, D02", html);
+        Assert.Contains("รวม D01", html);
+        Assert.Contains("รวม D02", html);
     }
 
     [Fact] // pass when not over the target; บรรจุ has no target and no pass text

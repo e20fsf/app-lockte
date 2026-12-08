@@ -49,11 +49,11 @@ public interface IProductionEmployeeLookup
 /// <summary><see cref="Id"/> null = a new line; a line whose <see cref="GoodQuantity"/> is blank is dropped (BR-016).</summary>
 public sealed record ProductionReportLineInput(
     int? Id, byte[]? RowVersion, int? ProductId, string? ProductName, string? Unit, int? ShiftId, decimal? Hours,
-    string? MaterialLot1, string? MaterialLot2, decimal? GoodQuantity, decimal? RejectQuantity, int? EmployeeId, int? MoldId, string? Lot);
+    string? MaterialLot1, string? MaterialLot2, decimal? GoodQuantity, decimal? RejectQuantity, int? EmployeeId, int? MoldId, string? Lot, int? MachineId = null);
 
 /// <summary><see cref="Id"/> null = a new report.</summary>
 public sealed record ProductionReportInput(
-    int? Id, byte[]? RowVersion, string DepartmentCode, DateOnly? ReportDate, string ReportNo, int? MachineId,
+    int? Id, byte[]? RowVersion, string DepartmentCode, DateOnly? ReportDate, string ReportNo,
     IReadOnlyList<ProductionReportLineInput> Lines);
 
 /// <summary>"บันทึก" drops the lines without จำนวนดี; "กลับเมนูเดิม" drops those without จำนวนดี <i>or</i> without a date (BR-016).</summary>
@@ -63,10 +63,10 @@ public sealed record ProductionReportSaveResult(bool Succeeded, IReadOnlyList<st
 
 public sealed record ProductionReportLineDto(
     int Id, int LineNo, int? ProductId, string ProductName, string? Unit, int? ShiftId, decimal? Hours, string? MaterialLot1, string? MaterialLot2,
-    decimal GoodQuantity, decimal? RejectQuantity, decimal TotalQuantity, int? EmployeeId, int? MoldId, string? MoldCode, string? Lot, byte[] RowVersion);
+    decimal GoodQuantity, decimal? RejectQuantity, decimal TotalQuantity, int? EmployeeId, int? MoldId, string? MoldCode, string? Lot, byte[] RowVersion, int? MachineId);
 
 public sealed record ProductionReportDto(
-    int Id, string DepartmentCode, DateOnly? ReportDate, string ReportNo, int? MachineId, IReadOnlyList<ProductionReportLineDto> Lines, byte[] RowVersion,
+    int Id, string DepartmentCode, DateOnly? ReportDate, string ReportNo, IReadOnlyList<ProductionReportLineDto> Lines, byte[] RowVersion,
     DateTimeOffset? StockedAt = null)
 {
     /// <summary>เข้าสต็อกแล้ว: the production was transferred to the stock (BR-005); changing the report does not change the stock until the range is transferred again (⚠ BR-019).</summary>
@@ -120,8 +120,7 @@ public sealed class ProductionReportRegistry(ProdDbContext db, OrgDirectory org,
             return new ProductionReportSaveResult(false, [$"เลขที่ใบรายงาน '{reportNo}' มีอยู่แล้ว" + (proposed is null ? "" : $" — เลขถัดไปที่ว่างคือ {proposed}")], null, proposed);
         }
 
-        if (input.MachineId is { } machineId && (await org.GetMachinesAsync()).All(m => m.Id != machineId)) errors.Add("ไม่พบเครื่องจักรที่เลือก");
-
+        var machines = (await org.GetMachinesAsync()).Select(m => m.Id).ToHashSet();
         var shifts = (await org.GetShiftsAsync()).Select(s => s.Id).ToHashSet();
         var kept = new List<(ProductionReportLine? Existing, ProductionReportLineInput Edit, Product? Product)>();
         foreach (var edit in input.Lines)
@@ -142,6 +141,7 @@ public sealed class ProductionReportRegistry(ProdDbContext db, OrgDirectory org,
                 product = await db.Products.AsNoTracking().FirstOrDefaultAsync(p => p.Id == productId);
                 if (product is null) { errors.Add("ไม่พบสินค้าที่เลือกในทะเบียนสินค้า"); continue; }
             }
+            if (edit.MachineId is { } machineId && !machines.Contains(machineId)) { errors.Add("ไม่พบเครื่องจักรที่เลือก"); continue; }
             if (edit.ShiftId is { } shiftId && !shifts.Contains(shiftId)) { errors.Add("ไม่พบกะที่เลือก"); continue; }
             if (edit.EmployeeId is { } employeeId && (employees is null || await employees.FindAsync(employeeId) is null)) { errors.Add("เลือกพนักงานจากทะเบียนพนักงานเท่านั้น"); continue; }
             if (edit.MoldId is { } moldId && !await db.Molds.AnyAsync(m => m.Id == moldId)) { errors.Add("ไม่พบแม่พิมพ์ที่เลือก"); continue; }
@@ -168,7 +168,6 @@ public sealed class ProductionReportRegistry(ProdDbContext db, OrgDirectory org,
         }
         report.ReportDate = input.ReportDate;
         report.ReportNo = reportNo;
-        report.MachineId = input.MachineId;
 
         var keepIds = kept.Where(k => k.Existing is not null).Select(k => k.Existing!.Id).ToHashSet();
         foreach (var gone in report.Lines.Where(l => !keepIds.Contains(l.Id)).ToList()) db.ProductionReportLines.Remove(gone);
@@ -184,6 +183,7 @@ public sealed class ProductionReportRegistry(ProdDbContext db, OrgDirectory org,
             line.ProductId = product?.Id;
             line.ProductName = Clean(edit.ProductName) ?? product?.Name ?? "";
             line.Unit = Clean(edit.Unit) ?? product?.Unit;
+            line.MachineId = edit.MachineId;
             line.ShiftId = edit.ShiftId;
             line.Hours = edit.Hours;
             line.MaterialLot1 = Clean(edit.MaterialLot1);
@@ -279,13 +279,13 @@ public sealed class ProductionReportDirectory(ProdDbContext db, OrgDirectory org
     public async Task<IReadOnlyList<YieldLine>> GetYieldLinesAsync(DateOnly from, DateOnly to)
         => (await db.ProductionReportLines.AsNoTracking()
             .Where(l => l.ProductionReport.StockedAt != null && l.ProductionReport.ReportDate >= from && l.ProductionReport.ReportDate <= to && l.Product != null)
-            .Select(l => new YieldLine(l.ProductionReport.ReportDate!.Value, l.ProductionReport.DepartmentCode, l.ProductionReport.MachineId, l.Product!.Code, l.Product.Name, l.Product.Unit,
+            .Select(l => new YieldLine(l.ProductionReport.ReportDate!.Value, l.ProductionReport.DepartmentCode, l.MachineId, l.Product!.Code, l.Product.Name, l.Product.Unit,
                 l.Product.ProductType == null ? null : l.Product.ProductType.Name, l.Product.Model == null ? null : l.Product.Model.Name, l.Product.AluminumWeight,
                 l.GoodQuantity, l.RejectQuantity ?? 0, l.TotalQuantity)).ToListAsync());
 
     private IQueryable<LotLine> LotLines(IQueryable<ProductionReportLine> lines)
         => lines.OrderBy(l => l.ProductionReport.ReportDate).ThenBy(l => l.Lot).ThenBy(l => l.Id)
-            .Select(l => new LotLine(l.ProductionReport.ReportDate, l.ProductionReport.DepartmentCode, l.ProductionReport.MachineId, l.Product == null ? null : l.Product.Code, l.ProductName,
+            .Select(l => new LotLine(l.ProductionReport.ReportDate, l.ProductionReport.DepartmentCode, l.MachineId, l.Product == null ? null : l.Product.Code, l.ProductName,
                 l.GoodQuantity, l.TotalQuantity, l.Lot, l.MaterialLot1, l.MaterialLot2));
 
     /// <summary>The production lines of reports dated in the range — the first stage of a Lot trace.</summary>
@@ -314,9 +314,9 @@ public sealed class ProductionReportDirectory(ProdDbContext db, OrgDirectory org
     }
 
     private static ProductionReportDto ToDto(ProductionReport r) => new(
-        r.Id, r.DepartmentCode, r.ReportDate, r.ReportNo, r.MachineId,
+        r.Id, r.DepartmentCode, r.ReportDate, r.ReportNo,
         r.Lines.OrderBy(l => l.LineNo).Select(l => new ProductionReportLineDto(l.Id, l.LineNo, l.ProductId, l.ProductName, l.Unit, l.ShiftId, l.Hours,
-            l.MaterialLot1, l.MaterialLot2, l.GoodQuantity, l.RejectQuantity, l.TotalQuantity, l.EmployeeId, l.MoldId, l.Mold?.Code, l.Lot, l.RowVersion)).ToList(),
+            l.MaterialLot1, l.MaterialLot2, l.GoodQuantity, l.RejectQuantity, l.TotalQuantity, l.EmployeeId, l.MoldId, l.Mold?.Code, l.Lot, l.RowVersion, l.MachineId)).ToList(),
         r.RowVersion, r.StockedAt);
 
     /// <summary>

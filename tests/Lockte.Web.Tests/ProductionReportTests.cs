@@ -60,7 +60,7 @@ public sealed class ProductionReportTests(LocalDbFixture db)
         => new(id, rowVersion, product, null, null, shift, 8m, "LM1", "LM2", good, reject, employee, mold, lot);
 
     private static ProductionReportInput Report(string department, string number, params ProductionReportLineInput[] lines)
-        => new(null, null, department, new DateOnly(2026, 10, 20), number, null, lines);
+        => new(null, null, department, new DateOnly(2026, 10, 20), number, lines);
 
     private async Task<ProductionReportSaveResult> SaveAsync(ProductionReportInput input, ProductionSaveMode mode = ProductionSaveMode.Save)
         => await AsAsync(s => s.Get<ProductionReportRegistry>().SaveAsync(input, mode));
@@ -135,7 +135,7 @@ public sealed class ProductionReportTests(LocalDbFixture db)
 
         Assert.Equal([1000m, 500m], report.Lines.Select(l => l.TotalQuantity));
 
-        var edit = new ProductionReportInput(report.Id, report.RowVersion, "T", report.ReportDate, report.ReportNo, null,
+        var edit = new ProductionReportInput(report.Id, report.RowVersion, "T", report.ReportDate, report.ReportNo,
             [Line(product, 980, 30, id: report.Lines[0].Id, rowVersion: report.Lines[0].RowVersion), Line(product, 600, null, id: report.Lines[1].Id, rowVersion: report.Lines[1].RowVersion)]);
         var saved = await SaveAsync(edit);
         Assert.True(saved.Succeeded, string.Join(" ", saved.Errors));
@@ -158,7 +158,7 @@ public sealed class ProductionReportTests(LocalDbFixture db)
     {
         var product = await NewProductAsync();
         var number = FreeNumber("T");
-        var noDate = new ProductionReportInput(null, null, "T", null, number, null, [Line(product, 100)]);
+        var noDate = new ProductionReportInput(null, null, "T", null, number, [Line(product, 100)]);
 
         var saved = await SaveAsync(noDate, ProductionSaveMode.Leave);
 
@@ -248,9 +248,9 @@ public sealed class ProductionReportTests(LocalDbFixture db)
         Assert.NotNull(trim);
         Assert.Null(diecast);
         var product = await NewProductAsync();
-        var report = await SavedAsync(Report("T", FreeNumber("T"), Line(product, 10)) with { MachineId = trim });
-        Assert.Equal(trim, report.MachineId);
-        var missing = await SaveAsync(Report("T", FreeNumber("T"), Line(product, 10)) with { MachineId = 999_999_999 });
+        var report = await SavedAsync(Report("T", FreeNumber("T"), Line(product, 10) with { MachineId = trim }, Line(product, 20)));
+        Assert.Equal([trim, null], report.Lines.Select(l => l.MachineId)); // each line has its own machine
+        var missing = await SaveAsync(Report("T", FreeNumber("T"), Line(product, 10) with { MachineId = 999_999_999 }));
         Assert.False(missing.Succeeded);
     }
 
@@ -259,7 +259,7 @@ public sealed class ProductionReportTests(LocalDbFixture db)
     {
         var product = await NewProductAsync();
         var report = await SavedAsync(Report("T", FreeNumber("T"), Line(product, 10)));
-        var first = new ProductionReportInput(report.Id, report.RowVersion, "T", report.ReportDate, report.ReportNo, null,
+        var first = new ProductionReportInput(report.Id, report.RowVersion, "T", report.ReportDate, report.ReportNo,
             [Line(product, 11, id: report.Lines[0].Id, rowVersion: report.Lines[0].RowVersion)]);
         Assert.True((await SaveAsync(first)).Succeeded);
 

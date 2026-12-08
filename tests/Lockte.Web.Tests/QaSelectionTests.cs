@@ -24,7 +24,7 @@ public sealed class QaSelectionTests(LocalDbFixture db)
     private async Task SaveReportAsync(string department, DateOnly date, int product, params (decimal Good, decimal? Reject)[] lines)
     {
         var no = TestCodes.ProductionNumber(department);
-        var saved = await AsAsync(s => s.Get<ProductionReportRegistry>().SaveAsync(new ProductionReportInput(null, null, department, date, no, null,
+        var saved = await AsAsync(s => s.Get<ProductionReportRegistry>().SaveAsync(new ProductionReportInput(null, null, department, date, no,
             lines.Select(l => new ProductionReportLineInput(null, null, product, null, null, null, 8m, "LM1", null, l.Good, l.Reject, null, null, "LOT-1")).ToList()), ProductionSaveMode.Save));
         Assert.True(saved.Succeeded, string.Join(" ", saved.Errors));
     }

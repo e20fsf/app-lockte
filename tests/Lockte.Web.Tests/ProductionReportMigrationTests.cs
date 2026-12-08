@@ -117,20 +117,17 @@ public sealed class ProductionReportMigrationTests(MigrationDbFixture db) : IDis
         Assert.Equal(3, again.Lines.Count);
     }
 
-    [Fact] // a report with several machines: the one named most often is the report's, and the report says the line-level machines are not kept (decided by the users)
-    public async Task A_report_with_several_machines_is_listed()
+    [Fact] // the machine is kept line by line: an unknown code is listed and left blank
+    public async Task The_machine_of_each_line_is_checked()
     {
         var file = Standard();
-        var other = Row("D69003", 1, "G1001", 10, 0);
-        other = [.. other.Where(c => c.Item1 != "MC_NO"), ("MC_NO", "D02")];
-        file.Row("P_REPไดคาสท์", Row("D69003", 2, "G1001", 20, 0));
-        file.Row("P_REPไดคาสท์", Row("D69003", 3, "G1001", 30, 0));
-        file.Row("P_REPไดคาสท์", other);
+        var unknown = Row("D69003", 1, "G1001", 10, 0);
+        unknown = [.. unknown.Where(c => c.Item1 != "MC_NO"), ("MC_NO", "ZZ99")];
+        file.Row("P_REPไดคาสท์", unknown);
 
         var report = await RunAsync(Save(file));
 
-        Assert.Contains(report.Exceptions, e => e.Table == "P_REPไดคาสท์" && e.Key == "D69003" && e.Problem.Contains("หลายเครื่องในใบเดียว") && e.Action == "โหลดโดยใช้เครื่องเดียวของใบ");
-        Assert.Contains(report.Notes, n => n.Contains("หลายเครื่องในใบเดียวกัน") && n.Contains("ไม่เก็บเครื่องระดับบรรทัด"));
+        Assert.Contains(report.Exceptions, e => e.Table == "P_REPไดคาสท์" && e.Key == "D69003 #1" && e.Problem.Contains("เครื่องจักร 'ZZ99'"));
         Assert.True(report.Tables.All(t => t.Balanced));
     }
 

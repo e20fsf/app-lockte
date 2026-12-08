@@ -41,7 +41,7 @@ public sealed class MoldUsageTests(LocalDbFixture db)
 
     private async Task<int> ReportAsync(string department, DateOnly date, int product, int mold, decimal good, decimal? reject = null)
     {
-        var saved = await AsAsync(s => s.Get<ProductionReportRegistry>().SaveAsync(new ProductionReportInput(null, null, department, date, TestCodes.ProductionNumber(department), null,
+        var saved = await AsAsync(s => s.Get<ProductionReportRegistry>().SaveAsync(new ProductionReportInput(null, null, department, date, TestCodes.ProductionNumber(department),
             [new ProductionReportLineInput(null, null, product, null, null, null, 8m, null, null, good, reject, null, mold, null)]), ProductionSaveMode.Save));
         Assert.True(saved.Succeeded, string.Join(" ", saved.Errors));
         return saved.Id!.Value;
@@ -170,7 +170,7 @@ public sealed class MoldUsageTests(LocalDbFixture db)
         // the February report is corrected afterwards: 800 → 1,200 (300 shots)
         var report = (await AsAsync(s => s.Get<ProductionReportDirectory>().GetAsync(februaryReport)))!;
         var line = report.Lines.Single();
-        Assert.True((await AsAsync(s => s.Get<ProductionReportRegistry>().SaveAsync(new ProductionReportInput(report.Id, report.RowVersion, "D", report.ReportDate, report.ReportNo, null,
+        Assert.True((await AsAsync(s => s.Get<ProductionReportRegistry>().SaveAsync(new ProductionReportInput(report.Id, report.RowVersion, "D", report.ReportDate, report.ReportNo,
             [new ProductionReportLineInput(line.Id, line.RowVersion, product, null, null, null, null, null, null, 1200m, null, null, mold, null)]), ProductionSaveMode.Save))).Succeeded);
 
         var again = await AsAsync(s => s.Get<MoldUsageRegistry>().RecutAsync(start.AddMonths(1), february28, january31));

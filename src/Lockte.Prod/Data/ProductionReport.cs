@@ -16,8 +16,6 @@ internal sealed class ProductionReport : IAudited
     public DateOnly? ReportDate { get; set; }
     /// <summary>เลขที่ใบรายงาน (REF_NO, business key, unique): <c>LYYNNN</c>.</summary>
     public string ReportNo { get; set; } = "";
-    /// <summary>เครื่องจักร (MC_NO) of module องค์กร, checked on save (no database key across modules, like HR).</summary>
-    public int? MachineId { get; set; }
     /// <summary>เข้าสต็อกแล้ว: when โอนผลผลิตเข้าสต็อก last made this report's lines into stock entries (BR-005); null = not transferred.</summary>
     public DateTimeOffset? StockedAt { get; set; }
 
@@ -39,6 +37,8 @@ internal sealed class ProductionReportLine : IAudited
     public ProductionReport ProductionReport { get; set; } = null!;
     /// <summary>ลำดับ (SUF_NO).</summary>
     public int LineNo { get; set; }
+    /// <summary>เครื่องจักร (MC_NO) of module องค์กร, keyed line by line; checked on save (no database key across modules, like HR).</summary>
+    public int? MachineId { get; set; }
     /// <summary>กะ of module องค์กร (SHIFT).</summary>
     public int? ShiftId { get; set; }
     /// <summary>ชั่วโมงทำงาน (TT_T).</summary>

@@ -55,23 +55,23 @@
         <MudGrid Spacing="2" Class="mb-2">
             <MudItem xs="12" sm="3"><MudDatePicker Editable="true" @bind-Date="reportDate" Label="วันที่" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Clearable="true" /></MudItem>
             <MudItem xs="12" sm="3"><MudTextField @bind-Value="reportNo" Label="เลขที่" MaxLength="ProductionReportRegistry.ReportNoLength" /></MudItem>
-            <MudItem xs="12" sm="4">
-                <MudSelect T="int?" @bind-Value="machineId" Label="เครื่อง" Clearable="true">
-                    @foreach (var m in machines)
-                    {
-                        <MudSelectItem T="int?" Value="@((int?)m.Id)">@m.Code @m.Name</MudSelectItem>
-                    }
-                </MudSelect>
-            </MudItem>
         </MudGrid>
         <MudTable Items="rows" Dense="true" Breakpoint="Breakpoint.None" T="Row" Elevation="0">
             <HeaderContent>
-                <MudTh>ที่</MudTh><MudTh>รหัสสินค้า</MudTh><MudTh>ชื่อสินค้า</MudTh><MudTh>หน่วย</MudTh><MudTh>กะ</MudTh><MudTh>ชม.</MudTh><MudTh>@department.MaterialLot1Label</MudTh>
+                <MudTh>ที่</MudTh><MudTh>เครื่อง</MudTh><MudTh>รหัสสินค้า</MudTh><MudTh>ชื่อสินค้า</MudTh><MudTh>หน่วย</MudTh><MudTh>กะ</MudTh><MudTh>ชม.</MudTh><MudTh>@department.MaterialLot1Label</MudTh>
                 @if (department.MaterialLot2Label is { } lot2) { <MudTh>@lot2</MudTh> }
                 <MudTh>จำนวนดี</MudTh><MudTh>เสีย</MudTh><MudTh>จำนวนรวม</MudTh><MudTh>พนักงาน</MudTh><MudTh>รหัสพิมพ์</MudTh><MudTh>ล๊อตการผลิต</MudTh><MudTh></MudTh>
             </HeaderContent>
             <RowTemplate>
                 <MudTd>@context.LineNo</MudTd>
+                <MudTd Style="min-width:12rem">
+                    <MudSelect T="int?" @bind-Value="context.MachineId" Margin="Margin.Dense" Clearable="true">
+                        @foreach (var m in machines)
+                        {
+                            <MudSelectItem T="int?" Value="@((int?)m.Id)">@m.Code @m.Name</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudTd>
                 <MudTd Style="min-width:12rem">
                     <MudAutocomplete T="ProductListItem" Value="context.Product" ValueChanged="p => ChooseProductAsync(context, p)" SearchFunc="SearchProductAsync"
                                      ToStringFunc="@(p => p is null ? "" : p.Code)" ResetValueOnEmptyText="true" MaxItems="30" Margin="Margin.Dense" />
@@ -128,7 +128,6 @@
     private ProductionDepartment? department;
     private DateTime? reportDate;
     private string reportNo = "";
-    private int? machineId;
     private List<MachineDto> machines = [];
     private List<ShiftDto> shifts = [];
     private List<MoldDto> molds = [];
@@ -165,7 +164,6 @@
         department = ProductionDepartments.Find(report.DepartmentCode);
         reportDate = report.ReportDate?.ToDateTime(TimeOnly.MinValue);
         reportNo = report.ReportNo;
-        machineId = report.MachineId;
         rows.Clear();
         foreach (var l in report.Lines)
         {
@@ -174,7 +172,7 @@
             ProductionEmployeeRef? employee = l.EmployeeId is { } employeeId ? await Services.RunAsync<IProductionEmployeeLookup, ProductionEmployeeRef?>(x => x.FindAsync(employeeId)) : null;
             rows.Add(new Row
             {
-                Id = l.Id, RowVersion = l.RowVersion, LineNo = l.LineNo, Product = product, ProductName = l.ProductName, Unit = l.Unit, ShiftId = l.ShiftId, Hours = l.Hours,
+                Id = l.Id, RowVersion = l.RowVersion, LineNo = l.LineNo, MachineId = l.MachineId, Product = product, ProductName = l.ProductName, Unit = l.Unit, ShiftId = l.ShiftId, Hours = l.Hours,
                 MaterialLot1 = l.MaterialLot1, MaterialLot2 = l.MaterialLot2, Good = l.GoodQuantity, Reject = l.RejectQuantity, Employee = employee, MoldId = l.MoldId, Lot = l.Lot,
             });
         }
@@ -198,9 +196,9 @@
         }
     }
 
-    private ProductionReportInput ToInput(IEnumerable<Row> lines) => new(report!.Id, report.RowVersion, report.DepartmentCode, reportDate is { } d ? DateOnly.FromDateTime(d) : null, reportNo, machineId,
+    private ProductionReportInput ToInput(IEnumerable<Row> lines) => new(report!.Id, report.RowVersion, report.DepartmentCode, reportDate is { } d ? DateOnly.FromDateTime(d) : null, reportNo,
         lines.Select(r => new ProductionReportLineInput(r.Id, r.RowVersion, r.Product?.Id, r.ProductName, r.Unit, r.ShiftId, r.Hours, r.MaterialLot1, r.MaterialLot2,
-            r.Good, r.Reject, r.Employee?.Id, r.MoldId, r.Lot)).ToList());
+            r.Good, r.Reject, r.Employee?.Id, r.MoldId, r.Lot, r.MachineId)).ToList());
 
     private async Task<bool> PersistAsync(IEnumerable<Row> lines)
     {
@@ -258,6 +256,7 @@
         public int? Id { get; set; }
         public byte[]? RowVersion { get; set; }
         public int LineNo { get; set; }
+        public int? MachineId { get; set; }
         public ProductListItem? Product { get; set; }
         public string? ProductName { get; set; }
         public string? Unit { get; set; }

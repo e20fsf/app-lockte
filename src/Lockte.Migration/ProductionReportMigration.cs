@@ -97,7 +97,6 @@ public sealed class ProductionReportMigration(
         // 3. reports: the rows of one number
         var imports = new List<ProductionReportImportRow>();
         var usedNumbers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var severalMachines = 0;
         var duplicateKeys = 0;
         var matchedWithCopy = 0;
         foreach (var group in rows.GroupBy(r => (r.Department, r.No)))
@@ -105,20 +104,6 @@ public sealed class ProductionReportMigration(
             var ordered = group.OrderBy(r => r.Line == 0 ? int.MaxValue : r.Line).ToList();
             var first = ordered[0];
             var dates = ordered.Select(r => CleanDate(r.Source, "DATE", r.Table, r.No)).OfType<DateOnly>().ToList();
-            var machineCodes = ordered.Select(r => r.Source.Text("MC_NO")).Where(m => m is not null).GroupBy(m => m!, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).ToList();
-            if (machineCodes.Count > 1)
-            {
-                severalMachines++;
-                // The machine of a line is not kept (the report has one machine, at its head — decided by the users): the machine named most often is the report's. The report lists them.
-                report.Add(first.Table, group.Key.No, Duplicate, $"หลายเครื่องในใบเดียว ({string.Join(", ", machineCodes.Select(g => $"{g.Key} ×{g.Count()}"))}) — ใช้เครื่อง {machineCodes[0].Key} เป็นเครื่องของใบ ข้อมูลเครื่องระดับบรรทัดไม่ถูกเก็บ", "โหลดโดยใช้เครื่องเดียวของใบ");
-            }
-            int? machineId = null;
-            if (machineCodes.Count > 0)
-            {
-                if (machines.TryGetValue(machineCodes[0].Key, out var id)) machineId = id;
-                else report.Add(first.Table, first.No, Other, $"เครื่องจักร '{machineCodes[0].Key}' ไม่มีในทะเบียนเครื่องจักร", MigrationReport.LoadedBlank);
-            }
-
             var number = group.Key.No;
             if (!usedNumbers.Add(number))
             {
@@ -177,6 +162,13 @@ public sealed class ProductionReportMigration(
                     employeeId = cached;
                 }
 
+                int? machineId = null;
+                if (s.Text("MC_NO") is { } machineCode)
+                {
+                    if (machines.TryGetValue(machineCode, out var id)) machineId = id;
+                    else report.Add(row.Table, $"{row.No} #{line}", Other, $"เครื่องจักร '{machineCode}' ไม่มีในทะเบียนเครื่องจักร", MigrationReport.LoadedBlank);
+                }
+
                 var reject = Decimal(s, "NG");
                 var qaSelected = string.Equals(s.Text("MARK1"), "y", StringComparison.OrdinalIgnoreCase); // the QA mark (SCR-12): kept as the user left it
                 if (qaSelected) qaMarked++;
@@ -184,14 +176,14 @@ public sealed class ProductionReportMigration(
                 var total = good + (reject ?? 0);
                 if (Decimal(s, "TOTAL") is null || Decimal(s, "TOTAL") != total) totalsFixed++;
                 lines.Add(new ProductionReportLineImport(line, shiftId, Decimal(s, "TT_T"), s.Text("LOT_MTR1"), s.Text("LOT_MTR2"), productId, name, s.Text("U_NAME"), good, reject, total,
-                    employeeId, moldId, s.Text("LOT"), qaSelected));
+                    employeeId, moldId, s.Text("LOT"), qaSelected, machineId));
                 tallies[row.Table].Loaded++;
             }
-            imports.Add(new ProductionReportImportRow(first.Department, dates.Count == 0 ? null : dates.Min(), number, machineId, stocked, lines));
+            imports.Add(new ProductionReportImportRow(first.Department, dates.Count == 0 ? null : dates.Min(), number, stocked, lines));
         }
         await import.AddAsync(imports);
 
-        Notes(severalMachines, duplicateKeys, totalsFixed, copy, copyRows, rows.Count, matchedWithCopy);
+        Notes(duplicateKeys, totalsFixed, copy, copyRows, rows.Count, matchedWithCopy);
         await CountBackAsync(rows, imports);
     }
 
@@ -202,9 +194,8 @@ public sealed class ProductionReportMigration(
         => string.Join("|", row.Text("REF_NO")?.Trim().ToUpperInvariant(), Int(row, "SUF_NO"), row.Text("PD_C")?.Trim().ToUpperInvariant(), Decimal(row, "QTY"), Decimal(row, "NG"), row.Text("LOT"),
             row.Date("DATE")?.ToString("yyyy-MM-dd"));
 
-    private void Notes(int severalMachines, int duplicateKeys, int fixedTotals, Dictionary<string, int> copyLeft, int copyRows, int sourceRows, int matched)
+    private void Notes(int duplicateKeys, int fixedTotals, Dictionary<string, int> copyLeft, int copyRows, int sourceRows, int matched)
     {
-        if (severalMachines > 0) report.Notes.Add($"ใบรายงานผลผลิต {severalMachines} ใบมีหลายเครื่องในใบเดียวกัน — ใช้เครื่องที่พบมากสุดเป็นเครื่องของใบ (ผู้ใช้รับทราบ: ไม่เก็บเครื่องระดับบรรทัด กระทบเป้าตามเครื่องของ BR-020 และตัดยอดแม่พิมพ์) — รายการอยู่ใน dq-exceptions.csv");
         if (duplicateKeys > 0) report.Notes.Add($"ใบรายงานผลผลิต {duplicateKeys} แถวมีเลขที่+ลำดับซ้ำกับแถวอื่นของใบเดียวกัน — เก็บไว้ทุกแถว ให้ลำดับถัดไปที่ว่าง (คีย์เดิมไม่ unique)");
         if (qaMarked > 0) report.Notes.Add($"ใบรายงานผลผลิต {qaMarked} แถวยังติดเครื่องหมายสุ่มตรวจ (MARK1 = Y) ค้างอยู่ — ย้ายตามเดิม ผู้ใช้ QA ลบเครื่องหมายเอง (SCR-12)");
         if (fixedTotals > 0) report.Notes.Add($"ใบรายงานผลผลิต {fixedTotals} แถวที่จำนวนรวมว่างหรือไม่เท่า ดี + เสีย — คำนวณใหม่เป็น ดี + เสีย (AC-21)");

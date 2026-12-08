@@ -45,8 +45,8 @@ public sealed class YieldReportTests(LocalDbFixture db)
     private async Task LineAsync(string department, int? machine, DateOnly date, int product, decimal good, decimal? reject)
     {
         var no = TestCodes.ProductionNumber(department);
-        var saved = await AsAsync(s => s.Get<ProductionReportRegistry>().SaveAsync(new ProductionReportInput(null, null, department, date, no, machine,
-            [new ProductionReportLineInput(null, null, product, null, null, null, 8m, null, null, good, reject, null, null, null)]), ProductionSaveMode.Save));
+        var saved = await AsAsync(s => s.Get<ProductionReportRegistry>().SaveAsync(new ProductionReportInput(null, null, department, date, no,
+            [new ProductionReportLineInput(null, null, product, null, null, null, 8m, null, null, good, reject, null, null, null, machine)]), ProductionSaveMode.Save));
         Assert.True(saved.Succeeded, string.Join(" ", saved.Errors));
     }
 
