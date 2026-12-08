@@ -28,6 +28,9 @@ public static class LeaveTypes
     /// </summary>
     public static IReadOnlyList<string> Codes { get; } = ["1", "2", "3", "4", "5", "6", "18", "8", "17", "10", "11", "12", "13", "14", "15", "16"];
 
+    /// <summary>ลาคลอด: จำนวนวัน counts every day of the range, holidays too, and the right is per birth, not per year.</summary>
+    public const string Maternity = "4";
+
     /// <summary>ค่าแรงระหว่างลา as a share of the daily wage: 50% for ลาคลอดบุตรกรณีพิเศษ, full for every other.</summary>
     public static double PayRate(string type) => type == "17" ? 0.5 : 1;
 
@@ -110,6 +113,28 @@ public static class LeaveQuota
         return days + used <= ceiling ? new(true, SaveMessage) : new(false, limit.OverMessage(ceiling, used, days));
     }
 
+    /// <summary>ลาคลอด rows no further apart than this are one birth and share its right.</summary>
+    public const int SameBirthGapDays = 180;
+
+    /// <summary>
+    /// The births among one employee's ลาคลอด rows, oldest first: a row starting within <see cref="SameBirthGapDays"/> of the end of
+    /// the one before belongs to the same birth, across years too.
+    /// </summary>
+    public static IReadOnlyList<MaternitySpell> MaternitySpells(IEnumerable<MaternitySpell> rows)
+    {
+        var spells = new List<MaternitySpell>();
+        foreach (var row in rows.OrderBy(r => r.Start))
+        {
+            if (spells.Count > 0 && row.Start.DayNumber - spells[^1].End.DayNumber <= SameBirthGapDays)
+            {
+                var last = spells[^1];
+                spells[^1] = new(last.Start, row.End > last.End ? row.End : last.End, last.Days + row.Days);
+            }
+            else spells.Add(row);
+        }
+        return spells;
+    }
+
     /// <summary>
     /// ลากิจได้ค่าแรง (#347, answer of 2026-11-02): 3 วัน from the first day, 6 วัน once the employee has worked a year (อายุงาน ≥ 365 วัน as
     /// on the ใบลา, <see cref="HrDocumentDirectory.PersonalLeaveText"/>); a blank START is the legacy's 6.
@@ -142,6 +167,9 @@ public static class LeaveQuota
     public static bool HasVacation(DateOnly? startDate, DateOnly today)
         => startDate is not { } start || today.DayNumber - start.DayNumber >= 365;
 }
+
+/// <summary>ลาคลอด from <see cref="Start"/> to <see cref="End"/> of <see cref="Days"/> วัน: one row, or all the rows of one birth.</summary>
+public sealed record MaternitySpell(DateOnly Start, DateOnly End, double Days);
 
 /// <summary>One limit of BR-020: the days of <see cref="Types"/> together may reach <see cref="Days"/>.</summary>
 public sealed record LeaveQuotaRule(string Name, IReadOnlyList<string> Types, double Days)

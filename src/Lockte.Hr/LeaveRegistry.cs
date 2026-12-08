@@ -51,7 +51,7 @@ public sealed class LeaveRegistry(HrDbContext db, TimeProvider clock, IPayAccess
             return new(ServiceResult.Fail(over.Message!), over);
         if (input.Paid is { } paid && (paidChanged || (paid && keyedChanged)))
         {
-            quota = await CheckAsync(employee, from, days, type, paid, row?.Id);
+            quota = await CheckAsync(employee, from, to, days, type, paid, row?.Id);
             if (!quota.CanSave) return new(ServiceResult.Fail(quota.Message!), quota);
         }
 
@@ -101,11 +101,11 @@ public sealed class LeaveRegistry(HrDbContext db, TimeProvider clock, IPayAccess
     /// Whether ได้ค่าแรง = Y would be taken for what is keyed: the default of a new row. False while something is not keyed yet.
     /// Writes nothing.
     /// </summary>
-    public async Task<bool> CanBePaidAsync(int employeeId, DateOnly? from, double? days, string? type)
+    public async Task<bool> CanBePaidAsync(int employeeId, DateOnly? from, double? days, string? type, DateOnly? to = null)
     {
         if (from is not { } start || days is not > 0 || string.IsNullOrWhiteSpace(type)) return false;
         if (await db.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.Id == employeeId) is not { } employee) return false;
-        return (await CheckAsync(employee, start, days.Value, type.Trim(), true, null)).CanSave;
+        return (await CheckAsync(employee, start, to is { } t && t >= start ? t : start, days.Value, type.Trim(), true, null)).CanSave;
     }
 
     /// <summary>
@@ -117,18 +117,27 @@ public sealed class LeaveRegistry(HrDbContext db, TimeProvider clock, IPayAccess
         double days, string type, int? exceptId)
     {
         if (!LeaveQuota.Limits.Any(l => l.Types.Contains(type))) return null;
-        var check = await CheckAsync(employee, from, days, type, true, exceptId);
+        var check = await CheckAsync(employee, from, to, days, type, true, exceptId);
         if (!check.CanSave) return check;
-        var timed = await new LeaveDirectory(db, clock, pay).CalculateDaysAsync(from, to, fromTime, toTime);
+        var timed = await new LeaveDirectory(db, clock, pay).CalculateDaysAsync(from, to, fromTime, toTime, type);
         if (timed is not { } hours || hours <= days) return null;
-        var byTime = await CheckAsync(employee, from, hours, type, true, exceptId);
+        var byTime = await CheckAsync(employee, from, to, hours, type, true, exceptId);
         return byTime.CanSave ? null : byTime with { Message = $"{byTime.Message}\n{LeaveQuota.ByTimeNote(fromTime, toTime, hours, days)}" };
     }
 
-    private async Task<LeaveQuotaCheck> CheckAsync(Employee employee, DateOnly from, double days, string type, bool paid, int? exceptId)
+    private async Task<LeaveQuotaCheck> CheckAsync(Employee employee, DateOnly from, DateOnly to, double days, string type, bool paid, int? exceptId)
     {
         var used = await UsedDaysAsync(employee.Id, from.Year, exceptId);
-        var entitlement = await new LeaveEntitlementRegistry(db).OnAsync(from); // UAT 10: the สิทธิ์วันลา of the leave's date
+        var on = from;
+        if (type == LeaveTypes.Maternity)
+        {
+            // per birth, across years: the other rows of the birth this leave belongs to
+            var rows = await LeaveDirectory.MaternityRows(db.Leaves, employee.Id, exceptId);
+            var birth = LeaveQuota.MaternitySpells(rows.Append(new(from, to, 0))).Single(b => b.Start <= from && from <= b.End);
+            used[type] = birth.Days;
+            on = birth.Start;
+        }
+        var entitlement = await new LeaveEntitlementRegistry(db).OnAsync(on); // UAT 10: the สิทธิ์วันลา of the leave's date
         return LeaveQuota.Check(type, paid, days, used, employee.Sex, LeaveQuota.HasVacation(employee.StartDate, Today),
             LeaveQuota.PersonalLimit(employee.StartDate, from, entitlement), LeaveQuota.VacationEntitlement(employee.StartDate, from, entitlement),
             entitlement);
