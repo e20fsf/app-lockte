@@ -11,6 +11,10 @@ public sealed class LeaveQuotaTests
 {
     private const string Saved = "คลิกปุ่ม OK เพื่อทำการบันทึก";
 
+    /// <summary>แก้ครั้งที่ 19: the message when ได้ค่าแรง would go over a limit.</summary>
+    internal static string Over(string name, double limit, double used, double days) => FormattableString.Invariant(
+        $"ลาเกินสิทธิ์ ไม่ได้ค่าแรง\n{name}ได้ค่าแรง {limit} วัน ใช้ไปแล้ว {used} วัน เหลือ {Math.Max(0, limit - used)} วัน (ครั้งนี้ {days} วัน)\nส่วนที่เกินให้บันทึกเป็น \"N ไม่ได้\"");
+
     private static LeaveQuotaCheck Check(string type, bool paid, double days, Dictionary<string, double>? used = null,
         string? sex = "F", bool hasVacation = true)
         => LeaveQuota.Check(type, paid, days, used ?? [], sex, hasVacation);
@@ -21,7 +25,7 @@ public sealed class LeaveQuotaTests
 
     [Fact] // AC-08 #2: SR=9, ใช้ไปแล้ว 5.5, ลาใหม่ 1 → ไม่บันทึก
     public void Case_2_emergency_leave_over_six_days_with_personal_leave_is_not_saved()
-        => Assert.Equal(new LeaveQuotaCheck(false, "ไม่สามารถบันทึกได้ เนื่องจากลากิจได้ค่าแรงเกิน 6 วัน"),
+        => Assert.Equal(new LeaveQuotaCheck(false, Over("ลากิจ", 6, 5.5, 1)),
             Check("9", true, 1, new() { ["1"] = 5.5 }));
 
     [Fact] // AC-08 #3: SR=6, อายุงาน 200 วัน → ไม่บันทึก
@@ -38,18 +42,18 @@ public sealed class LeaveQuotaTests
         => Assert.Equal(new LeaveQuotaCheck(true, Saved), Check("8", false, 100, new() { ["8"] = 100 }));
 
     [Theory] // the limits: SUM_D ใหม่ + ใช้ไปแล้ว ≤ limit passes, above fails
-    [InlineData("2", "3", 30, "ไม่สามารถบันทึกได้ เนื่องจากลาป่วยได้ค่าแรงเกิน 30 วัน")]
-    [InlineData("3", "2", 30, "ไม่สามารถบันทึกได้ เนื่องจากลาป่วยได้ค่าแรงเกิน 30 วัน")]
-    [InlineData("6", "6", 12, "ไม่สามารถบันทึกได้ เนื่องจากลาพักร้อนเกิน 12 วัน")]
-    [InlineData("4", "4", 60, "ไม่สามารถบันทึกได้ เนื่องจากลาคลอดได้ค่าแรงเกิน 60 วัน")]
-    [InlineData("10", "10", 60, "ไม่สามารถบันทึกได้ เนื่องจากลาได้ค่าแรงเกิน 60 วัน")]
-    [InlineData("1", "9", 6, "ไม่สามารถบันทึกได้ เนื่องจากลากิจได้ค่าแรงเกิน 6 วัน")]
-    [InlineData("17", "17", 15, "ไม่สามารถบันทึกได้ เนื่องจากลาคลอดบุตรกรณีพิเศษได้ค่าแรงเกิน 15 วัน")] // #346
-    [InlineData("18", "18", 15, "ไม่สามารถบันทึกได้ เนื่องจากลาช่วยเหลือคู่สมรสคลอดบุตรได้ค่าแรงเกิน 15 วัน")] // #346
-    public void Each_limited_type_counts_its_group_up_to_the_limit(string type, string usedType, double limit, string message)
+    [InlineData("2", "3", 30, "ลาป่วย")]
+    [InlineData("3", "2", 30, "ลาป่วย")]
+    [InlineData("6", "6", 12, "ลาพักร้อน")]
+    [InlineData("4", "4", 60, "ลาคลอด")]
+    [InlineData("10", "10", 60, "ลาเพื่อระดมพล")]
+    [InlineData("1", "9", 6, "ลากิจ")]
+    [InlineData("17", "17", 15, "ลาคลอดบุตรกรณีพิเศษ")] // #346
+    [InlineData("18", "18", 15, "ลาช่วยเหลือคู่สมรสคลอดบุตร")] // #346
+    public void Each_limited_type_counts_its_group_up_to_the_limit(string type, string usedType, double limit, string name)
     {
         Assert.Equal(new LeaveQuotaCheck(true, Saved), Check(type, true, 0.5, new() { [usedType] = limit - 0.5 }));
-        Assert.Equal(new LeaveQuotaCheck(false, message), Check(type, true, 0.625, new() { [usedType] = limit - 0.5 }));
+        Assert.Equal(new LeaveQuotaCheck(false, Over(name, limit, limit - 0.5, 0.625)), Check(type, true, 0.625, new() { [usedType] = limit - 0.5 }));
     }
 
     [Fact] // the used days of other groups do not count
@@ -143,15 +147,15 @@ public sealed class LeaveQuotaTests
     [Fact] // #347: the checks use the employee's limits and say them in the message
     public void The_checks_use_the_limits_of_the_employee()
     {
-        Assert.Equal(new LeaveQuotaCheck(false, "ไม่สามารถบันทึกได้ เนื่องจากลากิจได้ค่าแรงเกิน 3 วัน"),
+        Assert.Equal(new LeaveQuotaCheck(false, Over("ลากิจ", 3, 2.5, 1)),
             LeaveQuota.Check("1", true, 1, new Dictionary<string, double> { ["1"] = 2.5 }, "F", true, personalDays: 3));
         Assert.True(LeaveQuota.Check("1", true, 0.5, new Dictionary<string, double> { ["1"] = 2.5 }, "F", true, personalDays: 3).CanSave); // exactly 3
-        Assert.Equal(new LeaveQuotaCheck(false, "ไม่สามารถบันทึกได้ เนื่องจากลาพักร้อนเกิน 10 วัน"),
+        Assert.Equal(new LeaveQuotaCheck(false, Over("ลาพักร้อน", 10, 9.5, 1)),
             LeaveQuota.Check("6", true, 1, new Dictionary<string, double> { ["6"] = 9.5 }, "F", true, vacationDays: 10));
         Assert.True(LeaveQuota.Check("6", true, 0.5, new Dictionary<string, double> { ["6"] = 9.5 }, "F", true, vacationDays: 10).CanSave);
         Assert.Equal(new LeaveQuotaCheck(false, "ไม่สามารถบันทึกได้ เนื่องจากยังไม่มีพักร้อน"),
             LeaveQuota.Check("6", true, 1, new Dictionary<string, double>(), "F", true, vacationDays: 0));
-        Assert.Equal(new LeaveQuotaCheck(false, "ไม่สามารถบันทึกได้ เนื่องจากลาพักร้อนเกิน 6.5 วัน"),
+        Assert.Equal(new LeaveQuotaCheck(false, Over("ลาพักร้อน", 6.5, 6, 1)),
             LeaveQuota.Check("6", true, 1, new Dictionary<string, double> { ["6"] = 6 }, "F", true, vacationDays: 6.5));
     }
 }

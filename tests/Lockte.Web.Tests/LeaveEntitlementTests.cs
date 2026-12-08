@@ -20,7 +20,7 @@ public sealed class LeaveEntitlementRuleTests
     {
         Assert.False(LeaveQuota.Check("2", true, 1, new Dictionary<string, double> { ["2"] = 30 }, "F", true).CanSave);
         Assert.True(LeaveQuota.Check("2", true, 5, new Dictionary<string, double> { ["2"] = 30 }, "F", true, entitlement: Law2570).CanSave);
-        Assert.Equal("ไม่สามารถบันทึกได้ เนื่องจากลาป่วยได้ค่าแรงเกิน 35 วัน",
+        Assert.Equal(LeaveQuotaTests.Over("ลาป่วย", 35, 30, 6),
             LeaveQuota.Check("2", true, 6, new Dictionary<string, double> { ["2"] = 30 }, "F", true, entitlement: Law2570).Message);
     }
 
@@ -111,7 +111,7 @@ public sealed class LeaveEntitlementAndMoveTests(LocalDbFixture db)
             await AddLeaveAsync(employee, new DateOnly(year, 4, 1), 5, "2", true); // 35: within the new law
             var over = await AsHrAsync(s => s.Get<LeaveRegistry>().SaveAsync(new LeaveInput(null, employee.Id, null,
                 new DateOnly(year, 5, 1), new DateOnly(year, 5, 1), null, null, 1, "2", true, null, null, null)));
-            Assert.Equal(["ไม่สามารถบันทึกได้ เนื่องจากลาป่วยได้ค่าแรงเกิน 35 วัน"], over.Save.Errors);
+            Assert.Equal([LeaveQuotaTests.Over("ลาป่วย", 35, 35, 1)], over.Save.Errors);
 
             var summary = await AsHrAsync(s => s.Get<LeaveDirectory>().GetSummaryAsync(employee.Id, year));
             Assert.Equal(35, summary.Quotas.Single(q => q.Name == "ลาป่วย").Limit);
