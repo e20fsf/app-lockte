@@ -19,12 +19,13 @@ public sealed class LeaveRegistry(HrDbContext db, TimeProvider clock, IPayAccess
     public static readonly TimeOnly DefaultToTime = new(17, 0);
 
     /// <summary>
-    /// บันทึก/แก้ทีละแถว. BR-020 runs at the legacy check point (#41): when ได้ค่าแรง is chosen — a new row with Y/N or a
-    /// saved row whose Y/N changed — which is also when the legacy saved the row (Macro1 closes the form). A failed check
-    /// saves nothing (the legacy cleared SUM_D and Macro1 deleted the row). ⚠ kept: an edit that leaves Y/N as it was
-    /// is not checked again, even with more days. "ใช้ไปแล้ว" = the employee's other ได้ค่าแรง rows whose FROM_D is in
+    /// บันทึก/แก้ทีละแถว. BR-020 runs when ได้ค่าแรง is chosen — a new row with Y/N or a saved row whose Y/N changed (#41) —
+    /// and, since แก้ครั้งที่ 19 (the legacy did not), when a saved ได้ค่าแรง row changes its จำนวนวัน, ประเภท or วันเริ่มลา, so the
+    /// paid days never pass the limit. A failed check saves nothing. A saved row already over its limit can still have the
+    /// rest (เหตุผล, วันที่บันทึก, times) edited. "ใช้ไปแล้ว" = the employee's other ได้ค่าแรง rows whose FROM_D is in
     /// the calendar year of this row's FROM_D (Q-27, instead of the legacy LEAVE table emptied once a year).
-    /// BR-021: a ได้ค่าแรง row whose PAY is still 0 gets PAY = SUM_D × SALA_DAY (ไม่ปัด) × <see cref="LeaveTypes.PayRate"/> (50% for SR 17, #346); ⚠ kept: a PAY once set stays.
+    /// BR-021: a ได้ค่าแรง row whose PAY is still 0 gets PAY = SUM_D × SALA_DAY (ไม่ปัด) × <see cref="LeaveTypes.PayRate"/> (50% for SR 17, #346).
+    /// แก้ครั้งที่ 19: PAY is worked out again when จำนวนวัน or ประเภท changes, and cleared when the row stops being ได้ค่าแรง; otherwise it stays.
     /// Unlike the legacy, a row needs dates in order, SUM_D above 0 and an SR of T-ประเภทการลางาน.
     /// </summary>
     public async Task<LeaveSaveResult> SaveAsync(LeaveInput input)
@@ -40,8 +41,10 @@ public sealed class LeaveRegistry(HrDbContext db, TimeProvider clock, IPayAccess
             if (row is null) return new(ServiceResult.Fail("ไม่พบรายการนี้ อาจถูกลบไปแล้ว"), null);
         }
 
+        var paidChanged = row is null || row.Paid != input.Paid;
+        var amountChanged = row is not null && (row.Days != days || row.Type != type);
         LeaveQuotaCheck? quota = null;
-        if (input.Paid is { } paid && (row is null || row.Paid != paid))
+        if (input.Paid is { } paid && (paidChanged || (paid && (amountChanged || row!.FromDate != from))))
         {
             var used = paid ? await UsedPaidDaysAsync(employeeId, from.Year, row?.Id) : new Dictionary<string, double>();
             var entitlement = await new LeaveEntitlementRegistry(db).OnAsync(from); // UAT 10: the สิทธิ์วันลา of the leave's date
@@ -71,7 +74,8 @@ public sealed class LeaveRegistry(HrDbContext db, TimeProvider clock, IPayAccess
         row.Type = type;
         row.Paid = input.Paid;
         row.Remark = string.IsNullOrWhiteSpace(input.Remark) ? null : input.Remark.Trim();
-        if (row.Paid == true && row.Pay == 0) row.Pay = row.Days * row.DailyWage * LeaveTypes.PayRate(row.Type);
+        if (row.Paid != true && paidChanged) row.Pay = 0;
+        else if (row.Paid == true && (row.Pay == 0 || amountChanged)) row.Pay = row.Days * row.DailyWage * LeaveTypes.PayRate(row.Type);
         await db.SaveChangesAsync();
         return new(ServiceResult.Ok(row.Id), quota);
     }

@@ -54,16 +54,19 @@ public static class LeaveQuota
     public const string NoVacationMessage = "ไม่สามารถบันทึกได้ เนื่องจากยังไม่มีพักร้อน";
     public const string MaleMaternityMessage = "ไม่สามารถบันทึกได้ เนื่องจากเพศชายลาคลอดไม่ได้";
 
+    /// <summary>แก้ครั้งที่ 19: the head of the message when ได้ค่าแรง would go over the limit.</summary>
+    public const string OverTitle = "ลาเกินสิทธิ์ ไม่ได้ค่าแรง";
+
     /// <summary>The types with a limit, in the order of the quota table on SCR-30. Types of one group count together.</summary>
     public static IReadOnlyList<LeaveQuotaRule> Limits { get; } =
     [
-        new("ลากิจ", ["1", "9"], 6, "ไม่สามารถบันทึกได้ เนื่องจากลากิจได้ค่าแรงเกิน 6 วัน"),
-        new("ลาป่วย", ["2", "3"], 30, "ไม่สามารถบันทึกได้ เนื่องจากลาป่วยได้ค่าแรงเกิน 30 วัน"),
-        new("ลาพักร้อน", ["6"], 12, "ไม่สามารถบันทึกได้ เนื่องจากลาพักร้อนเกิน 12 วัน"),
-        new("ลาคลอด", ["4"], 60, "ไม่สามารถบันทึกได้ เนื่องจากลาคลอดได้ค่าแรงเกิน 60 วัน"),
-        new("ลาเพื่อระดมพล", ["10"], 60, "ไม่สามารถบันทึกได้ เนื่องจากลาได้ค่าแรงเกิน 60 วัน"),
-        new("ลาคลอดบุตรกรณีพิเศษ", ["17"], LeaveTypes.SpecialMaternityDays, "ไม่สามารถบันทึกได้ เนื่องจากลาคลอดบุตรกรณีพิเศษได้ค่าแรงเกิน 15 วัน"),
-        new("ลาช่วยเหลือคู่สมรสคลอดบุตร", ["18"], LeaveTypes.SpouseMaternityDays, "ไม่สามารถบันทึกได้ เนื่องจากลาช่วยเหลือคู่สมรสคลอดบุตรได้ค่าแรงเกิน 15 วัน"),
+        new("ลากิจ", ["1", "9"], 6),
+        new("ลาป่วย", ["2", "3"], 30),
+        new("ลาพักร้อน", ["6"], 12),
+        new("ลาคลอด", ["4"], 60),
+        new("ลาเพื่อระดมพล", ["10"], 60),
+        new("ลาคลอดบุตรกรณีพิเศษ", ["17"], LeaveTypes.SpecialMaternityDays),
+        new("ลาช่วยเหลือคู่สมรสคลอดบุตร", ["18"], LeaveTypes.SpouseMaternityDays),
     ];
 
     private static readonly Dictionary<string, string> NeverPaid = new()
@@ -99,7 +102,8 @@ public static class LeaveQuota
             "6" => vacationDays ?? limit.Days,
             var first => (entitlement ?? LeaveEntitlementDays.Default).LimitOf(first),
         };
-        return days + limit.Used(usedPaidDays) <= ceiling ? new(true, SaveMessage) : new(false, limit.OverMessageFor(ceiling));
+        var used = limit.Used(usedPaidDays);
+        return days + used <= ceiling ? new(true, SaveMessage) : new(false, limit.OverMessage(ceiling, used, days));
     }
 
     /// <summary>
@@ -136,11 +140,14 @@ public static class LeaveQuota
 }
 
 /// <summary>One limit of BR-020: the days of <see cref="Types"/> ได้ค่าแรง together may reach <see cref="Days"/>.</summary>
-public sealed record LeaveQuotaRule(string Name, IReadOnlyList<string> Types, double Days, string OverMessage)
+public sealed record LeaveQuotaRule(string Name, IReadOnlyList<string> Types, double Days)
 {
-    /// <summary>The message with the ceiling of this employee in place of the rule's own days (3 / 6 ลากิจ, the สิทธิพักร้อน of the year).</summary>
-    public string OverMessageFor(double ceiling)
-        => ceiling == Days ? OverMessage : OverMessage.Replace($"{Days:0.#} วัน", $"{ceiling:0.#} วัน");
+    /// <summary>
+    /// แก้ครั้งที่ 19 (replaces the legacy MsgBox): over the limit, not paid — with the ceiling of this employee, what is used and left,
+    /// and that the days over are keyed as N. Three lines.
+    /// </summary>
+    public string OverMessage(double ceiling, double used, double days)
+        => $"{LeaveQuota.OverTitle}\n{Name}ได้ค่าแรง {ceiling:0.###} วัน ใช้ไปแล้ว {used:0.###} วัน เหลือ {Math.Max(0, ceiling - used):0.###} วัน (ครั้งนี้ {days:0.###} วัน)\nส่วนที่เกินให้บันทึกเป็น \"N ไม่ได้\"";
 
     public double Used(IReadOnlyDictionary<string, double> usedPaidDays) => Types.Sum(t => usedPaidDays.GetValueOrDefault(t));
 }

@@ -84,7 +84,7 @@ public sealed class LeaveTests(LocalDbFixture db)
         var result = await SaveAsync(Leave(employee, Day(6, 1), 1, "1", true));
 
         Assert.False(result.Save.Succeeded);
-        Assert.Equal(new LeaveQuotaCheck(false, "ไม่สามารถบันทึกได้ เนื่องจากลากิจได้ค่าแรงเกิน 6 วัน"), result.Quota);
+        Assert.Equal(new LeaveQuotaCheck(false, LeaveQuotaTests.Over("ลากิจ", 6, 5.5, 1)), result.Quota);
         Assert.Equal("ไม่บันทึก", result.Quota!.Title);
         Assert.Equal([result.Quota.Message!], result.Save.Errors);
         Assert.Single(await ListAsync(employee));
@@ -133,7 +133,7 @@ public sealed class LeaveTests(LocalDbFixture db)
         await AddAsync(Leave(employee, Day(1, 1, Year + 1), 6, "1", true));                 // next year
 
         Assert.Equal(new LeaveQuotaCheck(true, Saved), (await SaveAsync(Leave(employee, Day(1, 1), 6, "1", true))).Quota);
-        Assert.Equal(new LeaveQuotaCheck(false, "ไม่สามารถบันทึกได้ เนื่องจากลากิจได้ค่าแรงเกิน 6 วัน"),
+        Assert.Equal(new LeaveQuotaCheck(false, LeaveQuotaTests.Over("ลากิจ", 6, 6, 0.125)),
             (await SaveAsync(Leave(employee, Day(12, 31), 0.125, "1", true))).Quota);
         Assert.Equal([Day(1, 1)], (await ListAsync(employee)).Select(r => r.FromDate));
     }
@@ -147,18 +147,57 @@ public sealed class LeaveTests(LocalDbFixture db)
         Assert.True((await SaveAsync(Leave(employee, Day(3, 2), 30, "3", true))).Save.Succeeded);
     }
 
-    [Fact] // ⚠ kept (#41 จุดตรวจเดิม): the check runs when ได้ค่าแรง is chosen; editing SUM_D later is not checked again
-    public async Task The_quota_is_checked_only_when_paid_is_chosen()
+    [Fact] // แก้ครั้งที่ 19: ลาคลอด 60 วัน — วันที่ 61 is refused, also by editing a saved row; N takes it
+    public async Task A_paid_row_cannot_be_edited_past_the_limit()
     {
         var employee = await NewEmployeeAsync();
-        await AddAsync(Leave(employee, Day(4, 1), 6, "1", true));
+        var id = await AddAsync(Leave(employee, Day(1, 5), 59, "4", true, Day(3, 20)));
         var row = Assert.Single(await ListAsync(employee));
+        var edit = Leave(employee, Day(1, 5), 61, "4", true, Day(3, 24)) with { Id = id, RowVersion = row.RowVersion };
 
-        var longer = await SaveAsync(Leave(employee, Day(4, 1), 8, "1", true) with { Id = row.Id, RowVersion = row.RowVersion });
+        var over = await SaveAsync(edit);
 
-        Assert.True(longer.Save.Succeeded, string.Join(", ", longer.Save.Errors));
-        Assert.Null(longer.Quota);
-        Assert.Equal(8, Assert.Single(await ListAsync(employee)).Days);
+        Assert.Equal(new LeaveQuotaCheck(false, LeaveQuotaTests.Over("ลาคลอด", 60, 0, 61)), over.Quota);
+        Assert.Equal(59, Assert.Single(await ListAsync(employee)).Days);
+        Assert.True((await SaveAsync(edit with { Days = 60 })).Save.Succeeded); // exactly 60
+        Assert.False((await SaveAsync(Leave(employee, Day(4, 1), 1, "4", true))).Save.Succeeded); // the 61st day
+        Assert.True((await SaveAsync(Leave(employee, Day(4, 1), 1, "4", false))).Save.Succeeded);
+    }
+
+    [Fact] // แก้ครั้งที่ 19: changing the type or the start date of a paid row is checked too
+    public async Task Changing_the_type_or_year_of_a_paid_row_checks_the_limit()
+    {
+        var employee = await NewEmployeeAsync();
+        await AddAsync(Leave(employee, Day(2, 2), 6, "1", true));
+        await AddAsync(Leave(employee, Day(2, 2, Year - 1), 6, "1", true));
+        var id = await AddAsync(Leave(employee, Day(3, 2), 2, "2", true));
+        var row = (await ListAsync(employee)).Single(r => r.Id == id);
+        var edit = Leave(employee, Day(3, 2), 2, "2", true) with { Id = id, RowVersion = row.RowVersion };
+
+        Assert.False((await SaveAsync(edit with { Type = "1" })).Save.Succeeded);
+        var lastYear = Day(3, 2, Year - 1);
+        Assert.False((await SaveAsync(edit with { Type = "1", FromDate = lastYear, ToDate = lastYear })).Save.Succeeded);
+        Assert.Equal("2", (await ListAsync(employee)).Single(r => r.Id == id).Type);
+    }
+
+    [Fact] // a saved row already over a limit (the limit lowered afterwards) can still have its เหตุผล edited
+    public async Task A_row_over_the_limit_keeps_taking_other_edits()
+    {
+        const int year = 2095; // a year of its own: no other test's สิทธิ์วันลา or ย้ายข้อมูล range covers it
+        var employee = await NewEmployeeAsync();
+        var law = LeaveEntitlementDays.Default with { Sick = 35 };
+        var range = await AsHrAsync(s => s.Get<LeaveEntitlementRegistry>().SaveAsync(
+            new LeaveEntitlementInput(null, Day(1, 1, year), Day(12, 31, year), law, null)));
+        Assert.True(range.Succeeded, string.Join(", ", range.Errors));
+        var id = await AddAsync(Leave(employee, Day(4, 1, year), 35, "2", true));
+        var saved = (await AsHrAsync(s => s.Get<LeaveEntitlementRegistry>().ListAsync())).Single(r => r.Id == range.Id);
+        await AsHrAsync(s => s.Get<LeaveEntitlementRegistry>().DeleteAsync(saved.Id, saved.RowVersion));
+        var row = Assert.Single(await ListAsync(employee, year));
+
+        var result = await SaveAsync(Leave(employee, Day(4, 1, year), 35, "2", true) with { Id = id, RowVersion = row.RowVersion, Remark = "แก้เหตุผล" });
+
+        Assert.True(result.Save.Succeeded, string.Join(", ", result.Save.Errors));
+        Assert.Null(result.Quota);
     }
 
     [Fact] // choosing ได้ค่าแรง on a saved row checks it without counting the row itself
@@ -195,17 +234,23 @@ public sealed class LeaveTests(LocalDbFixture db)
         Assert.Equal([(400.0, 200.0), (334.0, 0.375 * 334), (400.0, 0.0)], (await ListAsync(employee)).Select(r => (r.DailyWage, r.Pay)));
     }
 
-    [Fact] // BR-021 ⚠ kept: ลางานได้ค่าแรง only sets rows whose PAY = 0, so a later edit keeps the first PAY
-    public async Task The_pay_is_set_once_and_kept_on_later_edits()
+    [Fact] // BR-021 + แก้ครั้งที่ 19: PAY follows the days and type, stays on other edits, and goes when the row is not paid
+    public async Task The_pay_follows_the_days_and_goes_when_the_row_is_not_paid()
     {
         var employee = await NewEmployeeAsync(dailyWage: 400);
         var id = await AddAsync(Leave(employee, Day(9, 1), 0.5, "2", true));
-        var row = Assert.Single(await ListAsync(employee));
 
-        await AddAsync(Leave(employee, Day(9, 1), 1, "2", true) with { Id = id, RowVersion = row.RowVersion });
+        async Task<LeaveDto> EditAsync(double days, bool paid, string? remark = null)
+        {
+            var row = Assert.Single(await ListAsync(employee));
+            await AddAsync(Leave(employee, Day(9, 1), days, "2", paid) with { Id = id, RowVersion = row.RowVersion, Remark = remark });
+            return Assert.Single(await ListAsync(employee));
+        }
 
-        var edited = Assert.Single(await ListAsync(employee));
-        Assert.Equal((1.0, 200.0), (edited.Days, edited.Pay));
+        Assert.Equal(400, (await EditAsync(1, true)).Pay);
+        Assert.Equal(400, (await EditAsync(1, true, "ป่วย")).Pay);
+        Assert.Equal(0, (await EditAsync(1, false)).Pay);
+        Assert.Equal(800, (await EditAsync(2, true)).Pay);
     }
 
     [Fact] // SCR-30 defaults: วันที่บันทึก = วันนี้, 08:00–17:00

@@ -19,8 +19,8 @@ public sealed record LeaveInput(int? Id, int? EmployeeId, DateOnly? RecordedOn, 
     TimeOnly? FromTime, TimeOnly? ToTime, double? Days, string? Type, bool? Paid, string? Remark, double? DailyWage, byte[]? RowVersion);
 
 /// <summary>
-/// Outcome of saving an การลา row. <see cref="Quota"/> is the BR-020 check when ได้ค่าแรง was chosen (a new row with Y
-/// or N, or a saved row whose Y/N changed) and null otherwise; a failed check is also the one error of
+/// Outcome of saving an การลา row. <see cref="Quota"/> is the BR-020 check when it ran (a new row with Y or N, a saved
+/// row whose Y/N changed, or a ได้ค่าแรง row whose days, type or start date changed) and null otherwise; a failed check is also the one error of
 /// <see cref="Save"/>, and the row is not saved.
 /// </summary>
 public sealed record LeaveSaveResult(ServiceResult Save, LeaveQuotaCheck? Quota);
