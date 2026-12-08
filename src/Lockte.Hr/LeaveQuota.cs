@@ -88,21 +88,24 @@ public static class LeaveQuota
     private static readonly HashSet<string> Unlimited = ["5", "11", "12"];
 
     /// <summary>
-    /// SAL = N is never checked. SAL = Y: ลาพักร้อน needs <paramref name="hasVacation"/> first and ลาคลอด SEX = F first,
+    /// ลาคลอด is checked whatever SAL says (below, <c>CheckMaternity</c>). Every other type: SAL = N is never checked. SAL = Y: ลาพักร้อน needs <paramref name="hasVacation"/> first and ลาคลอด SEX = F first,
     /// then <paramref name="days"/> + the group's used days ≤ its limit. SR 16 (and any SR not in the legacy Select
     /// Case) shows no message and is saved without a limit (⚠ kept).
     /// </summary>
     /// <param name="personalDays">#347: ลากิจได้ค่าแรง of the employee on the leave's date (<see cref="PersonalLimit"/>); null = the legacy 6.</param>
     /// <param name="vacationDays">#347: สิทธิพักร้อน of the year of the leave (<see cref="VacationEntitlement"/>, 0 = none yet); null = hasVacation and the legacy 12.</param>
     /// <param name="entitlement">UAT 10: the สิทธิ์วันลา in force on the leave's date (<see cref="LeaveEntitlementRegistry"/>); null = <see cref="LeaveEntitlementDays.Default"/>.</param>
+    /// <param name="paidMaternityDays">ลาคลอด: the ได้ค่าแรง days already used of this birth; its used days of both kinds are in <paramref name="usedDays"/>.</param>
     public static LeaveQuotaCheck Check(string type, bool paid, double days, IReadOnlyDictionary<string, double> usedDays,
-        string? sex, bool hasVacation, double? personalDays = null, double? vacationDays = null, LeaveEntitlementDays? entitlement = null)
+        string? sex, bool hasVacation, double? personalDays = null, double? vacationDays = null, LeaveEntitlementDays? entitlement = null,
+        double paidMaternityDays = 0)
     {
+        if (type == LeaveTypes.Maternity)
+            return CheckMaternity(paid, days, usedDays.GetValueOrDefault(type), paidMaternityDays, sex, entitlement ?? LeaveEntitlementDays.Default);
         if (!paid || Unlimited.Contains(type)) return new(true, SaveMessage);
         if (NeverPaid.TryGetValue(type, out var never)) return new(false, never);
         if (Limits.FirstOrDefault(l => l.Types.Contains(type)) is not { } limit) return new(true, null);
         if (type == "6" && !(vacationDays is { } v ? v > 0 : hasVacation)) return new(false, NoVacationMessage);
-        if (type == "4" && sex != "F") return new(false, MaleMaternityMessage);
         var ceiling = limit.Types[0] switch
         {
             "1" => personalDays ?? limit.Days,
@@ -111,6 +114,25 @@ public static class LeaveQuota
         };
         var used = limit.Used(usedDays);
         return days + used <= ceiling ? new(true, SaveMessage) : new(false, limit.OverMessage(ceiling, used, days));
+    }
+
+    /// <summary>
+    /// ลาคลอด of one birth: <see cref="LeaveEntitlementDays.MaternityTotal"/> days in all, of which at most
+    /// <see cref="LeaveEntitlementDays.Maternity"/> ได้ค่าแรง. A row that passes the paid days is refused as Y — keyed as two rows,
+    /// the paid part and the rest — and taken as N.
+    /// </summary>
+    private static LeaveQuotaCheck CheckMaternity(bool paid, double days, double used, double paidUsed, string? sex, LeaveEntitlementDays entitlement)
+    {
+        if (sex != "F") return new(false, MaleMaternityMessage);
+        var (total, paidLimit) = (entitlement.MaternityTotal, entitlement.Maternity);
+        var left = Math.Max(0, total - used);
+        if (used + days > total)
+            return new(false, $"ลาเกินสิทธิ์\nลาคลอดได้ {total:0.###} วัน ใช้ไปแล้ว {used:0.###} วัน เหลือ {left:0.###} วัน (ครั้งนี้ {days:0.###} วัน)\nบันทึกไม่ได้");
+        if (!paid || paidUsed + days <= paidLimit) return new(true, SaveMessage);
+        var paidLeft = Math.Max(0, paidLimit - paidUsed);
+        return new(false, paidLeft == 0
+            ? $"ลาคลอดได้ค่าแรงครบ {paidLimit:0.###} วันแล้ว\nบันทึกได้เฉพาะแบบไม่ได้ค่าแรง (N) อีก {left:0.###} วัน"
+            : $"ลาคลอดได้ค่าแรงเหลือ {paidLeft:0.###} วัน (ครั้งนี้ {days:0.###} วัน)\nให้แยกคีย์: {paidLeft:0.###} วันเป็น Y และ {days - paidLeft:0.###} วันเป็น N");
     }
 
     /// <summary>ลาคลอด rows no further apart than this are one birth and share its right.</summary>
@@ -128,7 +150,7 @@ public static class LeaveQuota
             if (spells.Count > 0 && row.Start.DayNumber - spells[^1].End.DayNumber <= SameBirthGapDays)
             {
                 var last = spells[^1];
-                spells[^1] = new(last.Start, row.End > last.End ? row.End : last.End, last.Days + row.Days);
+                spells[^1] = new(last.Start, row.End > last.End ? row.End : last.End, last.Days + row.Days, last.PaidDays + row.PaidDays);
             }
             else spells.Add(row);
         }
@@ -168,8 +190,8 @@ public static class LeaveQuota
         => startDate is not { } start || today.DayNumber - start.DayNumber >= 365;
 }
 
-/// <summary>ลาคลอด from <see cref="Start"/> to <see cref="End"/> of <see cref="Days"/> วัน: one row, or all the rows of one birth.</summary>
-public sealed record MaternitySpell(DateOnly Start, DateOnly End, double Days);
+/// <summary>ลาคลอด from <see cref="Start"/> to <see cref="End"/> of <see cref="Days"/> วัน, <see cref="PaidDays"/> of them ได้ค่าแรง: one row, or all the rows of one birth.</summary>
+public sealed record MaternitySpell(DateOnly Start, DateOnly End, double Days, double PaidDays = 0);
 
 /// <summary>One limit of BR-020: the days of <see cref="Types"/> together may reach <see cref="Days"/>.</summary>
 public sealed record LeaveQuotaRule(string Name, IReadOnlyList<string> Types, double Days)
@@ -189,11 +211,13 @@ public sealed record LeaveQuotaRule(string Name, IReadOnlyList<string> Types, do
 /// (<see cref="LeaveEntitlementRegistry"/>).
 /// </summary>
 public sealed record LeaveEntitlementDays(double PersonalFirstYear, double Personal, double Sick, double Vacation, double Maternity,
-    double Military, double SpecialMaternity, double SpouseMaternity)
+    double Military, double SpecialMaternity, double SpouseMaternity, double MaternityTotal = 120)
 {
     /// <summary>The limits before UAT 10 (BR-020, #346, #347): taken by a date no range covers.</summary>
     public static LeaveEntitlementDays Default { get; } = new(3, 6, 30, VacationPay.Entitlement, 60, 60,
         LeaveTypes.SpecialMaternityDays, LeaveTypes.SpouseMaternityDays);
+
+    // Maternity = the ลาคลอด days paid; MaternityTotal = the days that may be taken, paid or not.
 
     /// <summary>The days of the limit whose first SR is <paramref name="firstType"/> (<see cref="LeaveQuota.Limits"/>); ลากิจ is the one after a year.</summary>
     public double LimitOf(string firstType) => firstType switch

@@ -138,23 +138,29 @@ public sealed class LeaveTests(LocalDbFixture db)
         Assert.Equal([Day(1, 1)], (await ListAsync(employee)).Select(r => r.FromDate));
     }
 
-    [Fact] // แก้ครั้งที่ 19: ลาคลอด 60 วัน — วันที่ 61 is refused, also by editing a saved row, as Y and as N
-    public async Task A_paid_row_cannot_be_edited_past_the_limit()
+    [Fact] // ลาคลอด: ได้ค่าแรง 60 วัน แล้วต่อแบบไม่ได้ค่าแรงจนครบ 120 วัน, also when a saved row is edited
+    public async Task Maternity_leave_goes_on_without_pay_after_the_paid_days_up_to_the_total()
     {
         var employee = await NewEmployeeAsync();
         var id = await AddAsync(Leave(employee, Day(1, 5), 59, "4", true, Day(3, 4)));
         var row = Assert.Single(await ListAsync(employee));
         var edit = Leave(employee, Day(1, 5), 61, "4", true, Day(3, 6)) with { Id = id, RowVersion = row.RowVersion };
 
-        var over = await SaveAsync(edit);
+        var straddling = await SaveAsync(edit);
 
-        Assert.Equal(new LeaveQuotaCheck(false, LeaveQuotaTests.Over("ลาคลอด", 60, 0, 61)), over.Quota);
-        Assert.Equal(59, Assert.Single(await ListAsync(employee)).Days);
-        Assert.True((await SaveAsync(edit with { Days = 60, ToDate = Day(3, 5) })).Save.Succeeded); // exactly 60
-        Assert.False((await SaveAsync(Leave(employee, Day(4, 1), 1, "4", true))).Save.Succeeded); // the 61st day
-        Assert.False((await SaveAsync(Leave(employee, Day(4, 1), 1, "4", false))).Save.Succeeded);
-        Assert.False((await SaveAsync(Leave(employee, Day(4, 1), 1, "4", null))).Save.Succeeded);
-        Assert.True((await SaveAsync(Leave(employee, Day(4, 1), 1, "8", false))).Save.Succeeded); // a type without a limit still takes the day
+        Assert.Equal(new LeaveQuotaCheck(false, "ลาคลอดได้ค่าแรงเหลือ 60 วัน (ครั้งนี้ 61 วัน)\nให้แยกคีย์: 60 วันเป็น Y และ 1 วันเป็น N"), straddling.Quota);
+        Assert.True((await SaveAsync(edit with { Days = 60, ToDate = Day(3, 5) })).Save.Succeeded); // exactly 60 paid
+        var paidAgain = await SaveAsync(Leave(employee, Day(3, 6), 1, "4", true));
+        Assert.Equal(new LeaveQuotaCheck(false, "ลาคลอดได้ค่าแรงครบ 60 วันแล้ว\nบันทึกได้เฉพาะแบบไม่ได้ค่าแรง (N) อีก 60 วัน"), paidAgain.Quota);
+        Assert.Null(await AsHrAsync(s => s.Get<LeaveRegistry>().WarnOverAsync(employee.Id, Day(3, 6), 60, "4", null, Day(5, 4))));
+        Assert.True((await SaveAsync(Leave(employee, Day(3, 6), 60, "4", false, Day(5, 4)))).Save.Succeeded); // 120 in all
+        Assert.False((await SaveAsync(Leave(employee, Day(5, 5), 1, "4", false))).Save.Succeeded); // the 121st day
+        Assert.False((await SaveAsync(Leave(employee, Day(5, 5), 1, "4", null))).Save.Succeeded);
+        Assert.NotNull(await AsHrAsync(s => s.Get<LeaveRegistry>().WarnOverAsync(employee.Id, Day(5, 5), 1, "4", null)));
+        Assert.Equal(
+            [("ลาคลอด (ลาได้ทั้งหมด)", 120, 120, false), ("ในจำนวนนี้ได้ค่าแรง", 60, 60, true)],
+            (await SummaryAsync(employee)).Quotas.Where(q => q.Name is "ลาคลอด (ลาได้ทั้งหมด)" or "ในจำนวนนี้ได้ค่าแรง")
+                .Select(q => (q.Name, q.Used, q.Limit, q.PartOfAbove)));
     }
 
     [Fact] // แก้ครั้งที่ 19: changing the type or the start date of a paid row is checked too
@@ -215,7 +221,6 @@ public sealed class LeaveTests(LocalDbFixture db)
     [InlineData("1", "ลากิจ", 6)]
     [InlineData("2", "ลาป่วย", 30)]
     [InlineData("3", "ลาป่วย", 30)]
-    [InlineData("4", "ลาคลอด", 60)]
     [InlineData("6", "ลาพักร้อน", 6)]
     [InlineData("10", "ลาเพื่อระดมพล", 60)]
     [InlineData("17", "ลาคลอดบุตรกรณีพิเศษ", 15)]
@@ -287,18 +292,46 @@ public sealed class LeaveTests(LocalDbFixture db)
     {
         var employee = await NewEmployeeAsync(sex: "M");
         await AddAsync(Leave(employee, Day(4, 1), 5, "1", false));
-        Task<bool> PaidAsync(double? days, string? type) => AsHrAsync(s => s.Get<LeaveRegistry>().CanBePaidAsync(employee.Id, Day(5, 1), days, type));
+        Task<bool?> PaidAsync(double? days, string? type) => AsHrAsync(s => s.Get<LeaveRegistry>().DefaultPaidAsync(employee.Id, Day(5, 1), days, type));
 
         Assert.True(await PaidAsync(1, "1"));
         Assert.True(await PaidAsync(1, "5"));    // no limit
-        Assert.False(await PaidAsync(2, "1"));   // over what is left
-        Assert.False(await PaidAsync(1, "8"));   // never paid
-        Assert.False(await PaidAsync(1, "4"));   // ลาคลอด of a man
-        Assert.False(await PaidAsync(null, "1"));
-        Assert.False(await PaidAsync(1, null));
+        Assert.Null(await PaidAsync(2, "1"));    // over what is left
+        Assert.Null(await PaidAsync(1, "8"));    // never paid
+        Assert.Null(await PaidAsync(1, "4"));    // ลาคลอด of a man
+        Assert.Null(await PaidAsync(null, "1"));
+        Assert.Null(await PaidAsync(1, null));
     }
 
-    [Fact] // ลาคลอด 60 วันต่อครั้ง: rows of one birth share it across the new year; a birth more than 180 days later starts again
+    [Fact] // a new ลาคลอด row: Y within the paid days, N once they are used up, blank when it straddles them
+    public async Task A_new_maternity_row_is_unpaid_after_the_paid_days()
+    {
+        var employee = await NewEmployeeAsync();
+        await AddAsync(Leave(employee, Day(1, 1), 50, "4", true, Day(2, 19)));
+        Task<bool?> PaidAsync(double days) => AsHrAsync(s => s.Get<LeaveRegistry>().DefaultPaidAsync(employee.Id, Day(3, 1), days, "4"));
+
+        Assert.True(await PaidAsync(10));
+        Assert.Null(await PaidAsync(20));    // 10 paid + 10 unpaid: keyed as two rows
+        await AddAsync(Leave(employee, Day(2, 20), 10, "4", true, Day(3, 1)));
+        Assert.False(await PaidAsync(20));
+        Assert.Null(await PaidAsync(61));    // over the 120
+    }
+
+    [Fact] // a saved ลาคลอด row over the paid days (keyed under an older rule) can always be turned to N
+    public async Task A_maternity_row_can_always_be_turned_to_unpaid()
+    {
+        var employee = await NewEmployeeAsync();
+        var id = await AddAsync(Leave(employee, Day(1, 1), 60, "4", true, Day(3, 1)));
+        await AsHrAsync(s => Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlAsync(
+            s.Get<Lockte.Hr.Data.HrDbContext>().Database, $"UPDATE hr.Leaves SET Days = 130 WHERE Id = {id}"));
+        var row = Assert.Single(await ListAsync(employee));
+
+        var result = await SaveAsync(Leave(employee, Day(1, 1), 130, "4", false, Day(3, 1)) with { Id = id, RowVersion = row.RowVersion });
+
+        Assert.True(result.Save.Succeeded);
+    }
+
+    [Fact] // ลาคลอดต่อครั้ง: rows of one birth share it across the new year; a birth more than 180 days later starts again
     public async Task Maternity_leave_is_limited_per_birth_across_years()
     {
         var employee = await NewEmployeeAsync();
@@ -306,26 +339,31 @@ public sealed class LeaveTests(LocalDbFixture db)
 
         var over = await SaveAsync(Leave(employee, Day(1, 1), 30, "4", true, Day(1, 30)));
 
-        Assert.Equal(new LeaveQuotaCheck(false, LeaveQuotaTests.Over("ลาคลอด", 60, 31, 30)), over.Quota);
+        Assert.Equal(new LeaveQuotaCheck(false, "ลาคลอดได้ค่าแรงเหลือ 29 วัน (ครั้งนี้ 30 วัน)\nให้แยกคีย์: 29 วันเป็น Y และ 1 วันเป็น N"), over.Quota);
         Assert.True((await SaveAsync(Leave(employee, Day(1, 1), 29, "4", true, Day(1, 29)))).Save.Succeeded);
-        Assert.Equal(60, (await SummaryAsync(employee)).Quotas.Single(q => q.Name == "ลาคลอด").Used);
+        Assert.Equal(60, (await SummaryAsync(employee)).Quotas.Single(q => q.Name == "ลาคลอด (ลาได้ทั้งหมด)").Used);
         Assert.True((await SaveAsync(Leave(employee, Day(9, 1), 60, "4", true, Day(10, 30)))).Save.Succeeded); // 215 days later
     }
 
-    [Fact] // the user's case: 57.5 วัน used before the new year leave 2.5 วัน for the leave that goes on in the next year
-    public async Task The_next_year_shows_what_is_left_of_the_same_birth()
+    [Fact] // the next year shows what is left of the same birth; the year before does not count what was keyed after it
+    public async Task Each_year_counts_the_birth_up_to_its_own_end()
     {
         var employee = await NewEmployeeAsync();
         await AddAsync(Leave(employee, Day(11, 4), 57.5, "4", true, Day(12, 31)));
-        async Task<LeaveQuotaLine> NextYearAsync()
-            => (await AsHrAsync(s => s.Get<LeaveDirectory>().GetSummaryAsync(employee.Id, Year + 1))).Quotas.Single(q => q.Name == "ลาคลอด");
+        async Task<(double Used, double? Left, double PaidUsed)> OfAsync(int year)
+        {
+            var quotas = (await AsHrAsync(s => s.Get<LeaveDirectory>().GetSummaryAsync(employee.Id, year))).Quotas;
+            var all = quotas.Single(q => q.Name == "ลาคลอด (ลาได้ทั้งหมด)");
+            return (all.Used, all.Left, quotas.Single(q => q.PartOfAbove).Used);
+        }
 
-        Assert.Equal((57.5, 2.5), ((await NextYearAsync()).Used, (await NextYearAsync()).Left));
-        var over = await SaveAsync(Leave(employee, Day(1, 1, Year + 1), 3, "4", false, Day(1, 3, Year + 1)));
-        Assert.Equal(new LeaveQuotaCheck(false, LeaveQuotaTests.Over("ลาคลอด", 60, 57.5, 3)), over.Quota);
-        var rest = Leave(employee, Day(1, 1, Year + 1), 2.5, "4", false, Day(1, 3, Year + 1)) with { ToTime = new TimeOnly(12, 0) };
+        Assert.Equal((57.5, 62.5, 57.5), await OfAsync(Year + 1));
+        var rest = Leave(employee, Day(1, 1, Year + 1), 2.5, "4", true, Day(1, 3, Year + 1)) with { ToTime = new TimeOnly(12, 0) };
         Assert.True((await SaveAsync(rest)).Save.Succeeded);
-        Assert.Equal(0, (await NextYearAsync()).Left);
+        Assert.True((await SaveAsync(Leave(employee, Day(1, 4, Year + 1), 10, "4", false, Day(1, 13, Year + 1)))).Save.Succeeded);
+
+        Assert.Equal((70, 50, 60), await OfAsync(Year + 1));
+        Assert.Equal((57.5, 62.5, 57.5), await OfAsync(Year));
     }
 
     [Fact] // ลาคลอด counts every day of the range, the other types leave the holidays out
@@ -449,7 +487,7 @@ public sealed class LeaveTests(LocalDbFixture db)
         Assert.Equal((4.5, 4.5 * 500), (summary.PaidDays, summary.PaidPay));
         Assert.Equal(
             [("ลากิจ", 1.5, 3.0, (string?)null), ("ลาป่วย", 6, 30, null), ("ลาพักร้อน", 0, 0, "ยังไม่มีพักร้อน"), // 100 days of work: ลากิจ 3, no พักร้อน yet (#347)
-             ("ลาคลอด", 0, 60, "เพศชายลาคลอดไม่ได้"), ("ลาเพื่อระดมพล", 0, 60, null),
+             ("ลาคลอด (ลาได้ทั้งหมด)", 0, 120, "เพศชายลาคลอดไม่ได้"), ("ลาเพื่อระดมพล", 0, 60, null),
              ("ลาคลอดบุตรกรณีพิเศษ", 0, 15, null), ("ลาช่วยเหลือคู่สมรสคลอดบุตร", 0, 15, null)],
             summary.Quotas.Select(q => (q.Name, q.Used, q.Limit, q.Note)));
         Assert.Equal(1.5, summary.Quotas[0].Left);

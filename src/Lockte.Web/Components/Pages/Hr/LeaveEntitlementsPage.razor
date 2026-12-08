@@ -61,7 +61,7 @@
         }
     </MudGrid>
     <MudText Typo="Typo.caption" Class="d-block mt-2">
-        การลาใช้สิทธิ์ของช่วงที่ครอบวันเริ่มลา · ลาพักร้อนปีที่ทำงานครบ 1 ปีได้ตามสัดส่วนเพิ่มเดือนละ 1/12 ของสิทธิ์ต่อปี ·
+        การลาใช้สิทธิ์ของช่วงที่ครอบวันเริ่มลา · ลาคลอดนับต่อการคลอดหนึ่งครั้ง ตามช่วงของวันเริ่มลาครั้งนั้น · ลาพักร้อนปีที่ทำงานครบ 1 ปีได้ตามสัดส่วนเพิ่มเดือนละ 1/12 ของสิทธิ์ต่อปี ·
         ช่วงวันที่ห้ามทับกัน ถ้ากฎหมายเปลี่ยน ให้ใส่วันสิ้นสุดของช่วงเดิมก่อนแล้วเพิ่มช่วงใหม่
     </MudText>
     <MudStack Row="true" Spacing="2" Class="mt-3">
@@ -101,7 +101,7 @@
     {
         var d = form.Days;
         LeaveEntitlementDays? days = d.Any(v => v is null) ? null
-            : new(d[0]!.Value, d[1]!.Value, d[2]!.Value, d[3]!.Value, d[4]!.Value, d[5]!.Value, d[6]!.Value, d[7]!.Value);
+            : new(d[0]!.Value, d[1]!.Value, d[2]!.Value, d[3]!.Value, d[5]!.Value, d[6]!.Value, d[7]!.Value, d[8]!.Value, d[4]!.Value);
         var input = new LeaveEntitlementInput(form.Id, form.StartDate is { } s ? DateOnly.FromDateTime(s) : null,
             form.EndDate is { } e ? DateOnly.FromDateTime(e) : null, days, form.RowVersion);
         return RunAsync(r => r.SaveAsync(input), "บันทึกสิทธิ์วันลาแล้ว");

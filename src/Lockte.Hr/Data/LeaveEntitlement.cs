@@ -22,7 +22,10 @@ internal sealed class LeaveEntitlement : IAudited
     public double Sick { get; set; }
     /// <summary>ลาพักร้อนต่อปี (ปีที่ครบ 1 ปีได้ตามสัดส่วนเพิ่ม).</summary>
     public double Vacation { get; set; }
+    /// <summary>ลาคลอดที่ได้ค่าแรง ต่อการคลอดหนึ่งครั้ง.</summary>
     public double Maternity { get; set; }
+    /// <summary>ลาคลอดได้ทั้งหมดต่อการคลอดหนึ่งครั้ง (ได้และไม่ได้ค่าแรง).</summary>
+    public double MaternityTotal { get; set; }
     public double Military { get; set; }
     public double SpecialMaternity { get; set; }
     public double SpouseMaternity { get; set; }

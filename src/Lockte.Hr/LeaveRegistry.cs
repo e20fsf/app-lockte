@@ -51,7 +51,10 @@ public sealed class LeaveRegistry(HrDbContext db, TimeProvider clock, IPayAccess
             return new(ServiceResult.Fail(over.Message!), over);
         if (input.Paid is { } paid && (paidChanged || (paid && keyedChanged)))
         {
-            quota = await CheckAsync(employee, from, to, days, type, paid, row?.Id);
+            // taking ได้ค่าแรง off a saved ลาคลอด is how a row over its right is put straight: never refused
+            quota = type == LeaveTypes.Maternity && !paid && !keyedChanged
+                ? new(true, LeaveQuota.SaveMessage)
+                : await CheckAsync(employee, from, to, days, type, paid, row?.Id);
             if (!quota.CanSave) return new(ServiceResult.Fail(quota.Message!), quota);
         }
 
@@ -98,18 +101,22 @@ public sealed class LeaveRegistry(HrDbContext db, TimeProvider clock, IPayAccess
     }
 
     /// <summary>
-    /// Whether ได้ค่าแรง = Y would be taken for what is keyed: the default of a new row. False while something is not keyed yet.
-    /// Writes nothing.
+    /// The ได้ค่าแรง a new row starts with: Y while Y would be taken; N for ลาคลอด whose paid days are used up while the days
+    /// still fit; otherwise blank (also while something is not keyed yet). Writes nothing.
     /// </summary>
-    public async Task<bool> CanBePaidAsync(int employeeId, DateOnly? from, double? days, string? type, DateOnly? to = null)
+    public async Task<bool?> DefaultPaidAsync(int employeeId, DateOnly? from, double? days, string? type, DateOnly? to = null)
     {
-        if (from is not { } start || days is not > 0 || string.IsNullOrWhiteSpace(type)) return false;
-        if (await db.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.Id == employeeId) is not { } employee) return false;
-        return (await CheckAsync(employee, start, to is { } t && t >= start ? t : start, days.Value, type.Trim(), true, null)).CanSave;
+        if (from is not { } start || days is not > 0 || string.IsNullOrWhiteSpace(type)) return null;
+        if (await db.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.Id == employeeId) is not { } employee) return null;
+        var (code, end) = (type.Trim(), to is { } t && t >= start ? t : start);
+        if ((await CheckAsync(employee, start, end, days.Value, code, true, null)).CanSave) return true;
+        if (code != LeaveTypes.Maternity || !(await CheckAsync(employee, start, end, days.Value, code, false, null)).CanSave) return null;
+        var birth = await BirthAsync(employeeId, start, end, null);
+        return birth.PaidDays >= (await new LeaveEntitlementRegistry(db).OnAsync(birth.Start)).Maternity ? false : null;
     }
 
     /// <summary>
-    /// The refusal of a limited type whose จำนวนวัน would pass what is left, or whose time would: the days worked out from the
+    /// The refusal of a limited type (ลาคลอด: its days in all, paid or not) whose จำนวนวัน would pass what is left, or whose time would: the days worked out from the
     /// dates and times (<see cref="LeaveDayCounter"/>, 1 ชม. = 0.125 วัน), so a smaller จำนวนวัน typed over them does not get
     /// more hours through. Null when it fits or the type has no limit.
     /// </summary>
@@ -117,11 +124,12 @@ public sealed class LeaveRegistry(HrDbContext db, TimeProvider clock, IPayAccess
         double days, string type, int? exceptId)
     {
         if (!LeaveQuota.Limits.Any(l => l.Types.Contains(type))) return null;
-        var check = await CheckAsync(employee, from, to, days, type, true, exceptId);
+        var paid = type != LeaveTypes.Maternity; // ลาคลอด past its paid days may still be taken unpaid
+        var check = await CheckAsync(employee, from, to, days, type, paid, exceptId);
         if (!check.CanSave) return check;
         var timed = await new LeaveDirectory(db, clock, pay).CalculateDaysAsync(from, to, fromTime, toTime, type);
         if (timed is not { } hours || hours <= days) return null;
-        var byTime = await CheckAsync(employee, from, to, hours, type, true, exceptId);
+        var byTime = await CheckAsync(employee, from, to, hours, type, paid, exceptId);
         return byTime.CanSave ? null : byTime with { Message = $"{byTime.Message}\n{LeaveQuota.ByTimeNote(fromTime, toTime, hours, days)}" };
     }
 
@@ -129,18 +137,25 @@ public sealed class LeaveRegistry(HrDbContext db, TimeProvider clock, IPayAccess
     {
         var used = await UsedDaysAsync(employee.Id, from.Year, exceptId);
         var on = from;
+        var paidMaternityDays = 0.0;
         if (type == LeaveTypes.Maternity)
         {
             // per birth, across years: the other rows of the birth this leave belongs to
-            var rows = await LeaveDirectory.MaternityRows(db.Leaves, employee.Id, exceptId);
-            var birth = LeaveQuota.MaternitySpells(rows.Append(new(from, to, 0))).Single(b => b.Start <= from && from <= b.End);
-            used[type] = birth.Days;
+            var birth = await BirthAsync(employee.Id, from, to, exceptId);
+            (used[type], paidMaternityDays) = (birth.Days, birth.PaidDays);
             on = birth.Start;
         }
         var entitlement = await new LeaveEntitlementRegistry(db).OnAsync(on); // UAT 10: the สิทธิ์วันลา of the leave's date
         return LeaveQuota.Check(type, paid, days, used, employee.Sex, LeaveQuota.HasVacation(employee.StartDate, Today),
             LeaveQuota.PersonalLimit(employee.StartDate, from, entitlement), LeaveQuota.VacationEntitlement(employee.StartDate, from, entitlement),
-            entitlement);
+            entitlement, paidMaternityDays);
+    }
+
+    /// <summary>The birth a ลาคลอด from <paramref name="from"/> to <paramref name="to"/> belongs to, counting the other saved rows of it.</summary>
+    private async Task<MaternitySpell> BirthAsync(int employeeId, DateOnly from, DateOnly to, int? exceptId)
+    {
+        var rows = await LeaveDirectory.MaternityRows(db.Leaves, employeeId, exceptId);
+        return LeaveQuota.MaternitySpells(rows.Append(new(from, to, 0))).Single(b => b.Start <= from && from <= b.End);
     }
 
     /// <summary>ลบทีละแถว. Deleting a row that is already gone succeeds.</summary>

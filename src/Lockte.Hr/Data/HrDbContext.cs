@@ -292,7 +292,8 @@ public sealed class HrDbContext(DbContextOptions<HrDbContext> options) : ModuleD
             e.Property(x => x.Personal).HasAuditName("ลากิจ (ทำงานครบ 1 ปี)");
             e.Property(x => x.Sick).HasAuditName("ลาป่วย");
             e.Property(x => x.Vacation).HasAuditName("ลาพักร้อน");
-            e.Property(x => x.Maternity).HasAuditName("ลาคลอด");
+            e.Property(x => x.Maternity).HasAuditName("ลาคลอด (ได้ค่าแรง)");
+            e.Property(x => x.MaternityTotal).HasAuditName("ลาคลอด (ลาได้ทั้งหมด)");
             e.Property(x => x.Military).HasAuditName("ลาเพื่อระดมพล");
             e.Property(x => x.SpecialMaternity).HasAuditName("ลาคลอดบุตรกรณีพิเศษ");
             e.Property(x => x.SpouseMaternity).HasAuditName("ลาช่วยเหลือคู่สมรสคลอดบุตร");

@@ -37,6 +37,17 @@ public sealed class LeaveQuotaTests
     public void Case_4_maternity_leave_of_a_man_is_not_saved()
         => Assert.Equal(new LeaveQuotaCheck(false, "ไม่สามารถบันทึกได้ เนื่องจากเพศชายลาคลอดไม่ได้"), Check("4", true, 1, sex: "M"));
 
+    [Theory] // ลาคลอด: 120 วันต่อครั้ง ได้ค่าแรงไม่เกิน 60 วัน
+    [InlineData(true, 10, 50, 50, null)]                    // exactly 60 paid
+    [InlineData(false, 50, 70, 60, null)]                   // exactly 120 in all, unpaid
+    [InlineData(true, 5, 70, 60, "ลาคลอดได้ค่าแรงครบ 60 วันแล้ว\nบันทึกได้เฉพาะแบบไม่ได้ค่าแรง (N) อีก 50 วัน")]
+    [InlineData(true, 20, 50, 50, "ลาคลอดได้ค่าแรงเหลือ 10 วัน (ครั้งนี้ 20 วัน)\nให้แยกคีย์: 10 วันเป็น Y และ 10 วันเป็น N")]
+    [InlineData(false, 55, 70, 60, "ลาเกินสิทธิ์\nลาคลอดได้ 120 วัน ใช้ไปแล้ว 70 วัน เหลือ 50 วัน (ครั้งนี้ 55 วัน)\nบันทึกไม่ได้")]
+    [InlineData(true, 55, 70, 60, "ลาเกินสิทธิ์\nลาคลอดได้ 120 วัน ใช้ไปแล้ว 70 วัน เหลือ 50 วัน (ครั้งนี้ 55 วัน)\nบันทึกไม่ได้")]
+    public void Maternity_leave_has_120_days_of_which_60_are_paid(bool paid, double days, double used, double paidUsed, string? refused)
+        => Assert.Equal(new LeaveQuotaCheck(refused is null, refused ?? Saved),
+            LeaveQuota.Check("4", paid, days, new Dictionary<string, double> { ["4"] = used }, "F", true, paidMaternityDays: paidUsed));
+
     [Fact] // AC-08 #5: SR=8, SAL=N → บันทึก (ไม่ตรวจ)
     public void Case_5_unpaid_leave_is_never_checked()
         => Assert.Equal(new LeaveQuotaCheck(true, Saved), Check("8", false, 100, new() { ["8"] = 100 }));
@@ -45,7 +56,6 @@ public sealed class LeaveQuotaTests
     [InlineData("2", "3", 30, "ลาป่วย")]
     [InlineData("3", "2", 30, "ลาป่วย")]
     [InlineData("6", "6", 12, "ลาพักร้อน")]
-    [InlineData("4", "4", 60, "ลาคลอด")]
     [InlineData("10", "10", 60, "ลาเพื่อระดมพล")]
     [InlineData("1", "9", 6, "ลากิจ")]
     [InlineData("17", "17", 15, "ลาคลอดบุตรกรณีพิเศษ")] // #346
