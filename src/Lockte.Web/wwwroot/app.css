@@ -49,8 +49,11 @@ h1:focus { outline: none; }
 .app-bar .mud-button-root:hover { background: var(--lk-bar-hover); color: var(--lk-bar-hover-text); }
 /* ช่องเลือกธีม: กล่องขาว อ่านได้บนแถบทุกสี */
 .app-bar .theme-select { flex: none; width: 13rem; }
-/* จอแคบ: แถบหัวไม่พอ เลือกธีมได้ที่หน้า login */
-@media (max-width: 959.98px) { .app-bar .theme-select { display: none; } }
+/* จอแคบ: เหลือแค่ไอคอนจานสี (กดแล้วยังเลือกได้) */
+@media (max-width: 959.98px) {
+    .app-bar .theme-select { width: 3.25rem; }
+    .app-bar .theme-select .mud-input input, .app-bar .theme-select .mud-input .mud-input-slot, .app-bar .theme-select .mud-input .mud-input-adornment-end { opacity: 0; }
+}
 .app-bar .theme-select .mud-input { background: #fff; color: #1F2933; border-radius: 8px; }
 .app-bar .theme-select .mud-input input, .app-bar .theme-select .mud-input .mud-input-slot, .app-bar .theme-select .mud-icon-root { color: #1F2933; }
 
@@ -148,8 +151,6 @@ a.program-card:hover { border-color: var(--lk-hover-line); box-shadow: var(--lk-
 .account-card input:focus { outline: 2px solid var(--lk-primary); outline-offset: 0; border-color: var(--lk-primary); }
 .account-card button[type=submit]:not(.link-button) { margin-top: 1.5rem; padding: .7rem; font-size: 1.05rem; font-weight: 500; font-family: inherit; color: #fff; background: var(--lk-primary); border: 0; border-radius: 6px; cursor: pointer; }
 .account-card button[type=submit]:not(.link-button):hover { background: var(--lk-primary-dark); }
-.account-card select.account-theme { padding: .45rem .7rem; font-size: 1rem; border: 1px solid var(--lk-input-line); border-radius: 6px; font-family: inherit; color: var(--lk-ink); background: #fff; }
-.account-card select.account-theme:focus { outline: 2px solid var(--lk-primary); outline-offset: 0; }
 .account-logo { height: 84px; }
 .account-company { margin: .5rem 0 0; color: var(--lk-muted); font-weight: 500; }
 .account-error { color: #B71C1C; margin: .25rem 0; }
