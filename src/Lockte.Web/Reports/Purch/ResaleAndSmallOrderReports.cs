@@ -65,7 +65,7 @@ public static class ResaleAndSmallOrderReports
             var limit = (await settings.GetAsync()).SmallOrderLimit;
             var report = SmallOrders(await orders.GetSmallOrderLinesAsync(from.Value, to.Value, limit), approver, from.Value, to.Value);
             var pdf = await printer.PrintAsync<SmallOrderView>(SmallOrderTitle, Paper.A4Landscape, new() { ["Report"] = report }, AccountClaims.DisplayNameOf(http.User), cancellationToken: cancellationToken);
-            return ReportsRegistration.Pdf(http, pdf, "ใบสั่งซื้อต่ำกว่า 5000 บาท");
+            return ReportsRegistration.Pdf(http, pdf, "ใบสั่งซื้อต่ำกว่า 5,000 บาท");
         });
         return reports;
     }
