@@ -1,0 +1,30 @@
+@* ช่องเลือกธีมในแถบหัว: the colours change at once and are kept for this user, whichever PC they log in on. *@
+@using System.Security.Claims
+@inject ScopedServices Services
+@inject IJSRuntime JS
+
+<MudSelect T="string" Value="Value.Key" ValueChanged="ChooseAsync" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true"
+           AnchorOrigin="Origin.BottomLeft" Class="theme-select mr-2" aria-label="เลือกธีมสี"
+           Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Palette" ToStringFunc="@(key => LockteTheme.Of(key).Name)">
+    @foreach (var choice in LockteTheme.Choices)
+    {
+        <MudSelectItem T="string" Value="@choice.Key">@choice.Name</MudSelectItem>
+    }
+</MudSelect>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ThemeChoice Value { get; set; } = null!;
+    [Parameter] public EventCallback<ThemeChoice> ValueChanged { get; set; }
+
+    private async Task ChooseAsync(string? key)
+    {
+        var choice = LockteTheme.Of(key);
+        await ValueChanged.InvokeAsync(choice);
+        await JS.InvokeVoidAsync("lkTheme.remember", choice.Key); // the login page of this PC follows
+        if ((await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier) is { } userId)
+            await Services.RunAsync<UserThemeService, bool>(async s => { await s.SetAsync(userId, choice.Key); return true; });
+    }
+}

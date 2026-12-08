@@ -1,5 +1,7 @@
-@* Login / change password: static pages (no circuit), plain HTML styled by app.css. *@
+@* Login / change password: static pages (no circuit), plain HTML styled by app.css, in the theme last used on this PC. *@
 @inherits LayoutComponentBase
+
+<style id="lk-theme-css">@((MarkupString)LockteTheme.Of(HttpContext?.Request.Cookies[LockteTheme.Cookie]).Css)</style>
 
 <main class="account-page">
     <section class="account-card">
@@ -9,3 +11,8 @@
     </section>
     <AppVersionLabel />
 </main>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+}

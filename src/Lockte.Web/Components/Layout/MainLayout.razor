@@ -1,13 +1,17 @@
 @inherits LayoutComponentBase
+@using System.Security.Claims
 @inject NavigationManager Navigation
+@inject ScopedServices Services
 
-<MudThemeProvider Theme="Theme" />
+<MudThemeProvider Theme="theme.Theme" />
+@* the chosen theme's --lk-* variables for wwwroot/app.css, over the classic ones written there *@
+<style>@((MarkupString)theme.Css)</style>
 <MudPopoverProvider />
 <MudDialogProvider />
 <MudSnackbarProvider />
 
 <MudLayout>
-    <MudAppBar Elevation="0" Color="Color.Surface" Class="app-bar">
+    <MudAppBar Elevation="0" Class="app-bar">
         <a href="@HomeHref" class="brand">
             <img src="brand/logo.svg" alt="" class="brand-logo" />
             <span class="brand-text">LOCKTE</span>
@@ -19,6 +23,7 @@
         </AuthorizeView>
         <AuthorizeView Policy="@AuthPolicies.SignedIn"> @* not the default policy (Staff): the admin and a temporary password need the log out button too (UAT-2, #276) *@
             <Authorized>
+                <ThemeSelect @bind-Value="theme" />
                 <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" Class="mr-1" />
                 <span class="user-name">@AccountClaims.DisplayNameOf(context.User)</span>
                 <MudMenu Icon="@Icons.Material.Filled.ArrowDropDown" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" Dense="true">
@@ -61,6 +66,13 @@
 
     private string HomeHref = "";
     private ProgramMenu? blockedProgram;
+    private ThemeChoice theme = LockteTheme.Choices[0];
+
+    protected override async Task OnInitializedAsync()
+    {
+        if ((await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier) is { } userId)
+            theme = LockteTheme.Of(await Services.RunAsync<UserThemeService, string?>(s => s.GetAsync(userId)));
+    }
 
     /// <summary>
     /// ADR 0005: staff on a page of a program not given to them see a message instead of the page. Only staff: anyone
@@ -81,6 +93,4 @@
         // Runs on every navigation: the router hands the layout a new Body each time.
         await CheckProgramAsync();
     }
-
-    private static MudTheme Theme => LockteTheme.Theme;
 }

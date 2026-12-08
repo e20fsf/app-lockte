@@ -17,6 +17,8 @@ public sealed class AccountsDbContext(DbContextOptions<AccountsDbContext> option
 
     public DbSet<EditLock> EditLocks => Set<EditLock>();
 
+    public DbSet<UserTheme> Themes => Set<UserTheme>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -48,6 +50,12 @@ public sealed class AccountsDbContext(DbContextOptions<AccountsDbContext> option
             p.HasKey(x => x.UserId);
             p.Property(x => x.Program).HasMaxLength(UserLastProgram.ProgramLength);
             p.HasOne<AppUser>().WithOne().HasForeignKey<UserLastProgram>(x => x.UserId);
+        });
+        builder.Entity<UserTheme>(t =>
+        {
+            t.HasKey(x => x.UserId);
+            t.Property(x => x.Theme).HasMaxLength(UserTheme.ThemeLength);
+            t.HasOne<AppUser>().WithOne().HasForeignKey<UserTheme>(x => x.UserId);
         });
         builder.Entity<EditLock>(l =>
         {

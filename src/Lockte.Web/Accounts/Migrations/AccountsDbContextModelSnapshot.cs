@@ -269,6 +269,21 @@ namespace Lockte.Web.Accounts.Migrations
                     b.ToTable("LastPrograms", "auth");
                 });
 
+            modelBuilder.Entity("Lockte.Web.Accounts.UserTheme", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Theme")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("Themes", "auth");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<string>", b =>
                 {
                     b.Property<int>("Id")
@@ -340,6 +355,15 @@ namespace Lockte.Web.Accounts.Migrations
                     b.HasOne("Lockte.Web.Accounts.AppUser", null)
                         .WithOne()
                         .HasForeignKey("Lockte.Web.Accounts.UserLastProgram", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Lockte.Web.Accounts.UserTheme", b =>
+                {
+                    b.HasOne("Lockte.Web.Accounts.AppUser", null)
+                        .WithOne()
+                        .HasForeignKey("Lockte.Web.Accounts.UserTheme", "UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
