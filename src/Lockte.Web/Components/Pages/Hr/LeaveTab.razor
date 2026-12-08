@@ -9,7 +9,8 @@
    calendar year against each BR-020 limit, then the person's leave of the year, edited in the table one row at a time.
    Choosing ได้ค่าแรง is the legacy check point (BR-020) and saves the row, as SAL_AfterUpdate → Macro1 did: the message
    shows in a box; a failed check saves nothing. แก้ครั้งที่ 19: changing the days, type or start date of a ได้ค่าแรง row is checked
-   too, and what was typed stays so the row can be saved as N. ลบข้อมูลการลา by date range is its own page since
+   too, and what was typed stays so the row can be saved as N. Keying a type and days over what is left warns at once, before
+   ได้ค่าแรง is chosen (not on a row already N). ลบข้อมูลการลา by date range is its own page since
    UAT 10 (SCR-31, LeaveDelete). Rows moved by ย้ายข้อมูลการลางาน (SCR-60) are not listed but still count in the quota.
    แก้ครั้งที่ 17: ตั้งแต่เวลา / ถึงเวลา offer 06:00–17:00 every hour (any time can still be typed). *@
 <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Class="mb-2">
@@ -199,9 +200,9 @@
         <DateRangePicker AsCells="true" @bind-From="f.FromDate" @bind-To="f.ToDate" OnChanged="() => DatesChangedAsync(f)" Style="min-width:8rem" />
         <td><TimeBox @bind-Text="f.FromTime" @bind-Text:after="() => RecalculateDaysAsync(f)" Choices="FromTimes" Style="min-width:5.5rem" /></td>
         <td><TimeBox @bind-Text="f.ToTime" @bind-Text:after="() => RecalculateDaysAsync(f)" Choices="ToTimes" Style="min-width:5.5rem" /></td>
-        <td><MudNumericField T="double?" @bind-Value="f.Days" Step="0.125" Min="0" HideSpinButtons="true" Style="min-width:4.5rem" /></td>
+        <td><MudNumericField T="double?" @bind-Value="f.Days" @bind-Value:after="() => WarnOverAsync(f)" Step="0.125" Min="0" HideSpinButtons="true" Style="min-width:4.5rem" /></td>
         <td>
-            <MudSelect T="string" @bind-Value="f.Type" Style="min-width:10rem">
+            <MudSelect T="string" @bind-Value="f.Type" @bind-Value:after="() => WarnOverAsync(f)" Style="min-width:10rem">
                 @foreach (var sr in LeaveTypes.Codes)
                 {
                     <MudSelectItem T="string" Value="sr">@sr @LeaveTypes.Names[sr]</MudSelectItem>
@@ -256,6 +257,19 @@
         if (!TimeText.TryParse(f.FromTime, out var fromTime) || !TimeText.TryParse(f.ToTime, out var toTime)) return;
         var (from, to) = (ToDateOnly(f.FromDate), ToDateOnly(f.ToDate));
         f.Days = await Services.RunAsync<LeaveDirectory, double?>(d => d.CalculateDaysAsync(from, to, fromTime, toTime));
+        await WarnOverAsync(f);
+    }
+
+    /// <summary>แก้ครั้งที่ 19: ลาเกินสิทธิ์ is said as soon as it is keyed; once for the same type, days and date.</summary>
+    private async Task WarnOverAsync(RowForm f)
+    {
+        if (f.Paid == false) return; // N is never limited
+        var (id, from, days, type, rowId) = (Employee.Id, ToDateOnly(f.FromDate), f.Days, f.Type, f.Id);
+        var keyed = $"{type}|{days}|{from}";
+        if (f.Warned == keyed) return;
+        f.Warned = keyed;
+        var check = await Services.RunAsync<LeaveRegistry, LeaveQuotaCheck?>(r => r.WarnOverAsync(id, from, days, type, rowId));
+        if (check?.Message is { } message) await Dialogs.ShowMessageBoxAsync("ลาเกินสิทธิ์", Lines(message), yesText: "OK");
     }
 
     private async Task SaveAsync()
@@ -353,5 +367,7 @@
         public string? Remark { get; set; }
         public double? DailyWage { get; set; }
         public byte[]? RowVersion { get; set; }
+        /// <summary>The type, days and date the over-limit warning was last checked for.</summary>
+        public string? Warned { get; set; }
     }
 }

@@ -19,11 +19,12 @@ else
         }
         <h1 class="menu-title">@menu.Title</h1>
         <MudStack Spacing="2" Class="menu-items">
-            @foreach (var item in menu.Items)
+            @* The number in front of each item is its place on this page (1, 2, …), so users can tell each other "เมนู 2 ข้อ 4". *@
+            @foreach (var (item, number) in menu.Items.Select((item, i) => (item, i + 1)))
             {
                 <MudButton Href="@Program.HrefOf(item)" Target="@(item.NewTab ? "_blank" : null)" Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true"
                            EndIcon="@(item.SubMenu is null ? null : Icons.Material.Filled.ChevronRight)" Class="menu-item">
-                    @item.Text
+                    <span class="menu-text"><span class="menu-no">@number</span><span>@item.Text</span></span>
                 </MudButton>
             }
             @if (menu.Back is { } back)

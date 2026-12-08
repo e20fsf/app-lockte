@@ -1,4 +1,4 @@
-@* "You are here": เมนูหลัก › เมนูย่อย › หน้านี้ — each step but the last links back (ProgramMenu.Trail of the program the page is on). Not shown on the main menu itself. *@
+@* "You are here": เมนูหลัก › เมนูย่อย › หน้านี้ — each step but the last links back (ProgramMenu.Trail of the program the page is on). Not shown on the main menu itself. A step carries the number of its menu button. *@
 @implements IDisposable
 @inject NavigationManager Navigation
 
@@ -14,11 +14,11 @@
             }
             if (crumb.Href is null)
             {
-                <span class="menu-trail-here" aria-current="page">@crumb.Text</span>
+                <span class="menu-trail-here" aria-current="page">@Number(crumb)@crumb.Text</span>
             }
             else
             {
-                <a href="@crumb.Href">@if (i == 0) {<MudIcon Icon="@Icons.Material.Filled.Home" Size="Size.Small" Class="menu-trail-home" />}@crumb.Text</a>
+                <a href="@crumb.Href">@if (i == 0) {<MudIcon Icon="@Icons.Material.Filled.Home" Size="Size.Small" Class="menu-trail-home" />}@Number(crumb)@crumb.Text</a>
             }
         }
     </nav>
@@ -32,6 +32,9 @@
         Update();
         Navigation.LocationChanged += OnLocationChanged;
     }
+
+    private static RenderFragment? Number(ProgramMenu.Crumb crumb)
+        => crumb.Number is { } n ? builder => builder.AddMarkupContent(0, $"<span class=\"menu-trail-no\">{n}</span>") : null;
 
     private void Update()
     {
