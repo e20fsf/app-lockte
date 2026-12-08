@@ -1,4 +1,4 @@
-@* RPT-10 ใบรายงานผลผลิตประจำวัน (P_REP<แผนก>2), ระดับ B on A4 นอน, one page per report: the head — "เลขที่ …", "แผนก …", "วัน…ที่ …", เครื่อง — then the table (กะ, ชม., ที่, the two material lots with the labels of the department,
+@* RPT-10 ใบรายงานผลผลิตประจำวัน (P_REP<แผนก>2), ระดับ B on A4 นอน, one page per report: the head — "เลขที่ …", "แผนก …", "วัน…ที่ …", เครื่อง — then the table, the lines of one machine together (กะ, ชม., ที่, the two material lots with the labels of the department,
    รหัส, ชื่อผลผลิต, หน่วย, จำนวนดี, จำนวนเสีย, จำนวนทั้งหมด (1 decimal), รหัสพิมพ์, ล็อตการผลิต, พนักงาน), "รวม Σดี Σเสีย Σทั้งหมด เปอร์เซ็นต์เสีย" of the machine and "รวมทั้งหมด … เปอร์เซ็นต์เสียรวม  ผ่าน/ไม่ผ่าน ไม่เกิน <เป้า>"
    (the target of the department; none for บรรจุ). The legacy printed "ผ่านไม่เกิน" run together: here it is spaced. The sign line: ผู้รายงาน / หัวหน้าแผนก / หัวหน้าแผนกรับโอน / หัวหน้าแผนกประกันคุณภาพ / ผู้จัดการฝ่าย. *@
 @if (Report.Slips.Count == 0)
@@ -14,7 +14,7 @@ else
         <div style="@(i < Report.Slips.Count - 1 ? "page-break-after:always" : null)">
             <table style="margin-bottom:2mm">
                 <tr>
-                    <td><b>แผนก@(department.Name)</b>@(slip.Machine is { } machine ? $"   เครื่อง {machine}" : "")</td>
+                    <td><b>แผนก@(department.Name)</b>@(slip.Machines.Length > 0 ? $"   เครื่อง {slip.Machines}" : "")</td>
                     <td style="text-align:center">@(slip.Date is { } date ? ProductionSlipReports.DateText(date) : "")</td>
                     <td style="text-align:right"><b>เลขที่ @slip.ReportNo</b></td>
                 </tr>
@@ -31,32 +31,38 @@ else
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var line in slip.Lines)
+                    @foreach (var machine in slip.ByMachine)
                     {
-                        <tr>
-                            <td>@line.Shift</td>
-                            <td class="num">@(line.Hours is { } hours ? hours.ToString("0.#") : "")</td>
-                            <td class="num">@line.LineNo</td>
-                            <td>@line.MaterialLot1</td>
-                            <td>@line.MaterialLot2</td>
-                            <td>@line.ProductCode</td>
-                            <td>@line.ProductName</td>
-                            <td>@line.Unit</td>
-                            <td class="num">@OrderReports.Qty(line.Good)</td>
-                            <td class="num">@(line.Reject is { } reject ? OrderReports.Qty(reject) : "")</td>
-                            <td class="num">@line.Total.ToString("#,##0.0")</td>
-                            <td>@line.Mold</td>
-                            <td>@line.Lot</td>
-                            <td>@line.Employee</td>
+                        @foreach (var line in machine)
+                        {
+                            <tr>
+                                <td>@line.Shift</td>
+                                <td class="num">@(line.Hours is { } hours ? hours.ToString("0.#") : "")</td>
+                                <td class="num">@line.LineNo</td>
+                                <td>@line.MaterialLot1</td>
+                                <td>@line.MaterialLot2</td>
+                                <td>@line.ProductCode</td>
+                                <td>@line.ProductName</td>
+                                <td>@line.Unit</td>
+                                <td class="num">@OrderReports.Qty(line.Good)</td>
+                                <td class="num">@(line.Reject is { } reject ? OrderReports.Qty(reject) : "")</td>
+                                <td class="num">@line.Total.ToString("#,##0.0")</td>
+                                <td>@line.Mold</td>
+                                <td>@line.Lot</td>
+                                <td>@line.Employee</td>
+                            </tr>
+                        }
+                        var good = machine.Sum(l => l.Good);
+                        var bad = machine.Sum(l => l.Reject ?? 0);
+                        var all = machine.Sum(l => l.Total);
+                        <tr class="total">
+                            <td colspan="8"><b>รวม@(machine.Key is { } code ? " " + code : "")</b></td>
+                            <td class="num"><b>@OrderReports.Qty(good)</b></td>
+                            <td class="num"><b>@OrderReports.Qty(bad)</b></td>
+                            <td class="num"><b>@all.ToString("#,##0.0")</b></td>
+                            <td colspan="3"><b>เปอร์เซ็นต์เสีย @(all == 0 ? "-" : ReportText.Decimal2(Math.Round(bad * 100m / all, 2, MidpointRounding.AwayFromZero)))</b></td>
                         </tr>
                     }
-                    <tr class="total">
-                        <td colspan="8"><b>รวม@(slip.Machine is { } m ? " " + m : "")</b></td>
-                        <td class="num"><b>@OrderReports.Qty(slip.Good)</b></td>
-                        <td class="num"><b>@OrderReports.Qty(slip.Reject)</b></td>
-                        <td class="num"><b>@slip.Total.ToString("#,##0.0")</b></td>
-                        <td colspan="3"><b>เปอร์เซ็นต์เสีย @(slip.RejectPercent is { } p ? ReportText.Decimal2(p) : "-")</b></td>
-                    </tr>
                     <tr class="total">
                         <td colspan="8"><b>รวมทั้งหมด</b></td>
                         <td class="num"><b>@OrderReports.Qty(slip.Good)</b></td>

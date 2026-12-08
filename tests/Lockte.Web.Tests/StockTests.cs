@@ -44,7 +44,7 @@ public sealed class StockTests(LocalDbFixture db)
 
     private async Task<int> ReportAsync(string department, DateOnly date, params ProductionReportLineInput[] lines)
     {
-        var saved = await AsAsync(s => s.Get<ProductionReportRegistry>().SaveAsync(new ProductionReportInput(null, null, department, date, FreeNumber(department), null, lines), ProductionSaveMode.Save));
+        var saved = await AsAsync(s => s.Get<ProductionReportRegistry>().SaveAsync(new ProductionReportInput(null, null, department, date, FreeNumber(department), lines), ProductionSaveMode.Save));
         Assert.True(saved.Succeeded, string.Join(" ", saved.Errors));
         return saved.Id!.Value;
     }
@@ -169,7 +169,7 @@ public sealed class StockTests(LocalDbFixture db)
         // a report of the month is changed and the month is transferred again: the entries are replaced, not added to
         var report = (await AsAsync(s => s.Get<ProductionReportDirectory>().GetAsync(first)))!;
         var line = report.Lines.Single();
-        var changed = await AsAsync(s => s.Get<ProductionReportRegistry>().SaveAsync(new ProductionReportInput(report.Id, report.RowVersion, "D", report.ReportDate, report.ReportNo, null,
+        var changed = await AsAsync(s => s.Get<ProductionReportRegistry>().SaveAsync(new ProductionReportInput(report.Id, report.RowVersion, "D", report.ReportDate, report.ReportNo,
             [new ProductionReportLineInput(line.Id, line.RowVersion, product, null, null, null, null, null, null, 120m, null, null, null, null)]), ProductionSaveMode.Save));
         Assert.True(changed.Succeeded);
         await TransferAsync(month, month.AddMonths(1).AddDays(-1));
@@ -278,7 +278,7 @@ public sealed class StockTests(LocalDbFixture db)
 
         // the first line becomes 300 + 20 rejects; the second line is deleted (left out of the lines saved)
         var first = report.Lines[0];
-        var changed = await AsAsync(s => s.Get<ProductionReportRegistry>().SaveAsync(new ProductionReportInput(report.Id, report.RowVersion, "D", report.ReportDate, report.ReportNo, null,
+        var changed = await AsAsync(s => s.Get<ProductionReportRegistry>().SaveAsync(new ProductionReportInput(report.Id, report.RowVersion, "D", report.ReportDate, report.ReportNo,
             [new ProductionReportLineInput(first.Id, first.RowVersion, product, null, null, null, null, null, null, 300m, 20m, null, null, null)]), ProductionSaveMode.Save));
         Assert.True(changed.Succeeded);
 

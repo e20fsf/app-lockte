@@ -615,10 +615,6 @@ namespace Lockte.Prod.Data.Migrations
                         .HasColumnType("nvarchar(1)")
                         .HasAnnotation("Lockte:AuditName", "แผนก");
 
-                    b.Property<int?>("MachineId")
-                        .HasColumnType("int")
-                        .HasAnnotation("Lockte:AuditName", "เครื่องจักร");
-
                     b.Property<DateOnly?>("ReportDate")
                         .HasColumnType("date")
                         .HasAnnotation("Lockte:AuditName", "วันที่");
@@ -697,6 +693,10 @@ namespace Lockte.Prod.Data.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)")
                         .HasAnnotation("Lockte:AuditName", "Lot ผลผลิต");
+
+                    b.Property<int?>("MachineId")
+                        .HasColumnType("int")
+                        .HasAnnotation("Lockte:AuditName", "เครื่องจักร");
 
                     b.Property<string>("MaterialLot1")
                         .HasMaxLength(50)

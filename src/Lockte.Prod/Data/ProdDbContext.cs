@@ -122,7 +122,6 @@ public sealed class ProdDbContext(DbContextOptions<ProdDbContext> options) : Mod
             r.Property(x => x.DepartmentCode).HasMaxLength(1).HasAuditName("แผนก");
             r.Property(x => x.ReportDate).HasAuditName("วันที่");
             r.Property(x => x.ReportNo).HasMaxLength(ProductionReportRegistry.ReportNoLength).HasAuditName("เลขที่ใบรายงาน");
-            r.Property(x => x.MachineId).HasAuditName("เครื่องจักร");
             r.Property(x => x.StockedAt).HasAuditName("เข้าสต็อกเมื่อ");
             r.HasIndex(x => x.ReportNo).IsUnique();
             r.HasIndex(x => new { x.DepartmentCode, x.ReportDate });
@@ -133,6 +132,7 @@ public sealed class ProdDbContext(DbContextOptions<ProdDbContext> options) : Mod
         {
             l.HasAuditName("บรรทัดใบรายงานผลผลิต");
             l.Property(x => x.LineNo).HasAuditName("ลำดับ");
+            l.Property(x => x.MachineId).HasAuditName("เครื่องจักร");
             l.Property(x => x.ShiftId).HasAuditName("กะ");
             l.Property(x => x.Hours).HasPrecision(9, 2).HasAuditName("ชั่วโมง");
             l.Property(x => x.MaterialLot1).HasMaxLength(ProductionReportRegistry.TextLength).HasAuditName("Lot วัตถุดิบ 1");

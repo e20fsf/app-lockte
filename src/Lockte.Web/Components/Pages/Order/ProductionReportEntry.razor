@@ -9,7 +9,7 @@
 @inject NavigationManager Navigation
 
 @* SCR-10 บันทึกใบรายงานผลผลิต (ฟอร์ม REF_NO<แผนก>2 + P_REP<แผนก>1/2): one screen for every แผนก, configured by ProductionDepartments (#116).
-   Head: วันที่, เลขที่ (the next one is offered, BR-015), เครื่อง (ตกแต่ง T01, ประกอบ A01, บรรจุ P01). Lines: pick the สินค้า → ชื่อ หน่วย
+   Head: วันที่, เลขที่ (the next one is offered, BR-015). Lines: เครื่อง of each line (a new line starts with ตกแต่ง T01, ประกอบ A01, บรรจุ P01); pick the สินค้า → ชื่อ หน่วย
    (+ แม่พิมพ์ in the departments that take it from the product); จำนวนรวม = ดี + เสีย, shown as soon as either is keyed (AC-21). "บันทึก"
    drops the lines without จำนวนดี and opens the next report; "กลับเมนูเดิม" also drops those without a date (BR-016). The พิมพ์รายงาน link is
    the form of RPT-10 (#139). *@
@@ -27,27 +27,27 @@ else
         <MudGrid Spacing="2">
             <MudItem xs="12" sm="3"><MudDatePicker Editable="true" @bind-Date="reportDate" Label="วันที่" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Clearable="true" /></MudItem>
             <MudItem xs="12" sm="3"><MudTextField @bind-Value="reportNo" Label="เลขที่" MaxLength="ProductionReportRegistry.ReportNoLength" /></MudItem>
-            <MudItem xs="12" sm="4">
-                <MudSelect T="int?" @bind-Value="machineId" Label="เครื่อง" Clearable="true">
-                    @foreach (var m in machines)
-                    {
-                        <MudSelectItem T="int?" Value="@((int?)m.Id)">@m.Code @m.Name</MudSelectItem>
-                    }
-                </MudSelect>
-            </MudItem>
         </MudGrid>
     </MudPaper>
 
     <MudPaper Class="pa-4 mt-4" Outlined="true" Style="overflow-x:auto">
         <MudTable Items="rows" Dense="true" Breakpoint="Breakpoint.None" T="Row" Elevation="0">
             <HeaderContent>
-                <MudTh>ที่</MudTh><MudTh>รหัสสินค้า</MudTh><MudTh>ชื่อสินค้า</MudTh><MudTh>หน่วย</MudTh><MudTh>กะ</MudTh><MudTh>ชม.</MudTh>
+                <MudTh>ที่</MudTh><MudTh>เครื่อง</MudTh><MudTh>รหัสสินค้า</MudTh><MudTh>ชื่อสินค้า</MudTh><MudTh>หน่วย</MudTh><MudTh>กะ</MudTh><MudTh>ชม.</MudTh>
                 <MudTh>@department.MaterialLot1Label</MudTh>
                 @if (department.MaterialLot2Label is { } lot2) { <MudTh>@lot2</MudTh> }
                 <MudTh>จำนวนดี</MudTh><MudTh>เสีย</MudTh><MudTh>จำนวนรวม</MudTh><MudTh>พนักงาน</MudTh><MudTh>รหัสพิมพ์</MudTh><MudTh>ล๊อตการผลิต</MudTh>
             </HeaderContent>
             <RowTemplate>
                 <MudTd>@context.No</MudTd>
+                <MudTd Style="min-width:12rem">
+                    <MudSelect T="int?" @bind-Value="context.MachineId" Margin="Margin.Dense" Clearable="true">
+                        @foreach (var m in machines)
+                        {
+                            <MudSelectItem T="int?" Value="@((int?)m.Id)">@m.Code @m.Name</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudTd>
                 <MudTd Style="min-width:12rem">
                     <MudAutocomplete T="ProductListItem" Value="context.Product" ValueChanged="p => ChooseProductAsync(context, p)" SearchFunc="SearchProductAsync"
                                      ToStringFunc="@(p => p is null ? "" : p.Code)" ResetValueOnEmptyText="true" MaxItems="30" Margin="Margin.Dense" />
@@ -102,7 +102,6 @@ else
     private ProductionDepartment? department;
     private DateTime? reportDate = DateTime.Today;
     private string reportNo = "";
-    private int? machineId;
     private int? defaultMachineId;
     private List<MachineDto> machines = [];
     private List<ShiftDto> shifts = [];
@@ -126,12 +125,11 @@ else
     private async Task NewReportAsync(string? number = null)
     {
         reportNo = number ?? await Services.RunAsync<ProductionReportDirectory, string?>(d => d.ProposeNumberAsync(department!.Code)) ?? "";
-        machineId = defaultMachineId;
         rows.Clear();
         for (var i = 0; i < FirstRows; i++) AddRow();
     }
 
-    private void AddRow() => rows.Add(new Row { No = rows.Count + 1 });
+    private void AddRow() => rows.Add(new Row { No = rows.Count + 1, MachineId = defaultMachineId });
 
     private async Task<IEnumerable<ProductListItem>> SearchProductAsync(string? text, CancellationToken _)
         => await Services.RunAsync<ProductDirectory, IReadOnlyList<ProductListItem>>(d => d.SearchAsync(text, null, 30));
@@ -151,9 +149,9 @@ else
         }
     }
 
-    private ProductionReportInput ToInput() => new(null, null, department!.Code, reportDate is { } d ? DateOnly.FromDateTime(d) : null, reportNo, machineId,
+    private ProductionReportInput ToInput() => new(null, null, department!.Code, reportDate is { } d ? DateOnly.FromDateTime(d) : null, reportNo,
         rows.Select(r => new ProductionReportLineInput(null, null, r.Product?.Id, r.ProductName, r.Unit, r.ShiftId, r.Hours, r.MaterialLot1, r.MaterialLot2,
-            r.Good, r.Reject, r.Employee?.Id, r.MoldId, r.Lot)).ToList());
+            r.Good, r.Reject, r.Employee?.Id, r.MoldId, r.Lot, r.MachineId)).ToList());
 
     private async Task<ProductionReportSaveResult?> TrySaveAsync(ProductionSaveMode mode)
     {
@@ -195,6 +193,7 @@ else
     private sealed class Row
     {
         public int No { get; set; }
+        public int? MachineId { get; set; }
         public ProductListItem? Product { get; set; }
         public string? ProductName { get; set; }
         public string? Unit { get; set; }
