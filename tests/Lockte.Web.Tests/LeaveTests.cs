@@ -298,6 +298,62 @@ public sealed class LeaveTests(LocalDbFixture db)
         Assert.False(await PaidAsync(1, null));
     }
 
+    [Fact] // ลาคลอด 60 วันต่อครั้ง: rows of one birth share it across the new year; a birth more than 180 days later starts again
+    public async Task Maternity_leave_is_limited_per_birth_across_years()
+    {
+        var employee = await NewEmployeeAsync();
+        await AddAsync(Leave(employee, Day(12, 1, Year - 1), 31, "4", true, Day(12, 31, Year - 1)));
+
+        var over = await SaveAsync(Leave(employee, Day(1, 1), 30, "4", true, Day(1, 30)));
+
+        Assert.Equal(new LeaveQuotaCheck(false, LeaveQuotaTests.Over("ลาคลอด", 60, 31, 30)), over.Quota);
+        Assert.True((await SaveAsync(Leave(employee, Day(1, 1), 29, "4", true, Day(1, 29)))).Save.Succeeded);
+        Assert.Equal(60, (await SummaryAsync(employee)).Quotas.Single(q => q.Name == "ลาคลอด").Used);
+        Assert.True((await SaveAsync(Leave(employee, Day(9, 1), 60, "4", true, Day(10, 30)))).Save.Succeeded); // 215 days later
+    }
+
+    [Fact] // the user's case: 57.5 วัน used before the new year leave 2.5 วัน for the leave that goes on in the next year
+    public async Task The_next_year_shows_what_is_left_of_the_same_birth()
+    {
+        var employee = await NewEmployeeAsync();
+        await AddAsync(Leave(employee, Day(11, 4), 57.5, "4", true, Day(12, 31)));
+        async Task<LeaveQuotaLine> NextYearAsync()
+            => (await AsHrAsync(s => s.Get<LeaveDirectory>().GetSummaryAsync(employee.Id, Year + 1))).Quotas.Single(q => q.Name == "ลาคลอด");
+
+        Assert.Equal((57.5, 2.5), ((await NextYearAsync()).Used, (await NextYearAsync()).Left));
+        var over = await SaveAsync(Leave(employee, Day(1, 1, Year + 1), 3, "4", false, Day(1, 3, Year + 1)));
+        Assert.Equal(new LeaveQuotaCheck(false, LeaveQuotaTests.Over("ลาคลอด", 60, 57.5, 3)), over.Quota);
+        var rest = Leave(employee, Day(1, 1, Year + 1), 2.5, "4", false, Day(1, 3, Year + 1)) with { ToTime = new TimeOnly(12, 0) };
+        Assert.True((await SaveAsync(rest)).Save.Succeeded);
+        Assert.Equal(0, (await NextYearAsync()).Left);
+    }
+
+    [Fact] // ลาคลอด counts every day of the range, the other types leave the holidays out
+    public async Task Only_maternity_leave_counts_the_holidays()
+    {
+        // 2091-12: a วันหยุด in a year no other test uses
+        await AsHrAsync(s => s.Get<CalendarRegistry>().SaveWeeklyHolidayAsync(new WeeklyHolidayInput(null, new DateOnly(2091, 12, 2), "วันอาทิตย์", null)));
+        Task<double?> DaysAsync(string type) => AsHrAsync(s => s.Get<LeaveDirectory>().CalculateDaysAsync(
+            new DateOnly(2091, 12, 1), new DateOnly(2091, 12, 31), new TimeOnly(8, 0), new TimeOnly(17, 0), type));
+
+        Assert.Equal(31, await DaysAsync("4"));
+        Assert.Equal(30, await DaysAsync("1"));
+    }
+
+    [Theory] // พักร้อน only from a full year of work, as Y, N or not chosen
+    [InlineData(true)]
+    [InlineData(false)]
+    [InlineData(null)]
+    public async Task Vacation_needs_a_full_year_of_work_on_the_day_of_the_leave(bool? paid)
+    {
+        var employee = await NewEmployeeAsync(start: Day(3, 1, Year - 1));
+
+        var early = await SaveAsync(Leave(employee, Day(2, 1), 1, "6", paid));
+
+        Assert.Equal(new LeaveQuotaCheck(false, LeaveQuota.NoVacationMessage), early.Quota);
+        Assert.True((await SaveAsync(Leave(employee, Day(3, 2), 1, "6", paid))).Save.Succeeded);
+    }
+
     [Fact] // BR-021: PAY = SUM_D × SALA_DAY (ไม่ปัด) for ได้ค่าแรง; SALA_DAY is the employee's ค่าแรง/วัน when recorded
     public async Task Paid_leave_gets_its_pay_from_the_daily_wage_copied_when_recorded()
     {

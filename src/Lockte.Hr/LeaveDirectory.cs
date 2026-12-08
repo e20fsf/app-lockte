@@ -10,10 +10,12 @@ public sealed class LeaveDirectory(HrDbContext db, TimeProvider clock, IPayAcces
     /// <summary>
     /// The จำนวนวัน of the leave screen (<see cref="LeaveDayCounter"/>) from the dates, the times and the calendar's
     /// วันหยุดประจำสัปดาห์ and นักขัตฤกษ์ between them; null while the dates are missing or in the wrong order.
+    /// ลาคลอด counts those holidays as leave days too.
     /// </summary>
-    public async Task<double?> CalculateDaysAsync(DateOnly? from, DateOnly? to, TimeOnly? fromTime, TimeOnly? toTime)
+    public async Task<double?> CalculateDaysAsync(DateOnly? from, DateOnly? to, TimeOnly? fromTime, TimeOnly? toTime, string? type = null)
     {
         if (from is not { } start || to is not { } end || start > end) return null;
+        if (type?.Trim() == LeaveTypes.Maternity) return LeaveDayCounter.Count(start, end, fromTime, toTime, new HashSet<DateOnly>());
         var weekly = await db.WeeklyHolidays.AsNoTracking().Where(h => h.Date >= start && h.Date <= end).Select(h => h.Date).ToListAsync();
         var holidays = await db.PublicHolidays.AsNoTracking().Where(h => h.Date >= start && h.Date <= end).Select(h => h.Date).ToListAsync();
         return LeaveDayCounter.Count(start, end, fromTime, toTime, weekly.Concat(holidays).ToHashSet());
@@ -74,8 +76,14 @@ public sealed class LeaveDirectory(HrDbContext db, TimeProvider clock, IPayAcces
             .GroupBy(l => l.Type)
             .Select(g => new { g.Key, Days = g.Sum(l => l.Days) })
             .ToDictionaryAsync(g => g.Key, g => g.Days);
-        var hasVacation = LeaveQuota.HasVacation(employee.StartDate, DateOnly.FromDateTime(clock.GetLocalNow().DateTime));
         var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+        var hasVacation = LeaveQuota.HasVacation(employee.StartDate, today);
+        // ลาคลอด is per birth: the latest one that reaches into the year shown, or that a leave of that year could still continue —
+        // one keyed today in this year, one on 1 ม.ค. in another year
+        var continuesFrom = year == today.Year ? today : new DateOnly(year, 1, 1);
+        var births = LeaveQuota.MaternitySpells(await MaternityRows(db.Leaves.AsNoTracking(), employeeId));
+        used[LeaveTypes.Maternity] = births.LastOrDefault(b => b.Start.Year <= year
+            && (b.End.Year >= year || continuesFrom.DayNumber - b.End.DayNumber <= LeaveQuota.SameBirthGapDays))?.Days ?? 0;
         // UAT 10: the สิทธิ์วันลา of the year shown — of today in this year, of its last day in a year gone, its first day in one to come
         var entitlement = await new LeaveEntitlementRegistry(db).OnAsync(year == today.Year ? today
             : year < today.Year ? new DateOnly(year, 12, 31) : new DateOnly(year, 1, 1));
@@ -92,6 +100,11 @@ public sealed class LeaveDirectory(HrDbContext db, TimeProvider clock, IPayAcces
         })).ToList();
         return new LeaveSummary(year, days, byType.Sum(t => t.Days), pay.CanViewPay ? byType.Sum(t => t.Pay) : 0, quotas);
     }
+
+    internal static async Task<List<MaternitySpell>> MaternityRows(IQueryable<Leave> leaves, int employeeId, int? exceptId = null)
+        => (await leaves.Where(l => l.EmployeeId == employeeId && l.Type == LeaveTypes.Maternity && (exceptId == null || l.Id != exceptId))
+                .Select(l => new { l.FromDate, l.ToDate, l.Days }).ToListAsync())
+            .Select(l => new MaternitySpell(l.FromDate, l.ToDate, l.Days)).ToList();
 
     internal static IQueryable<Leave> OfYear(IQueryable<Leave> leaves, int employeeId, int year)
         => leaves.Where(l => l.EmployeeId == employeeId && l.FromDate >= new DateOnly(year, 1, 1) && l.FromDate <= new DateOnly(year, 12, 31));

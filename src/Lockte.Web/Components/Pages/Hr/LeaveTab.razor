@@ -12,7 +12,8 @@
    too, and what was typed stays to be fixed. Keying a type and days over what is left warns at once, before ได้ค่าแรง is chosen;
    such a row cannot be saved, as Y or N. ลบข้อมูลการลา by date range is its own page since
    UAT 10 (SCR-31, LeaveDelete). Rows moved by ย้ายข้อมูลการลางาน (SCR-60) are not listed but still count in the quota.
-   จำนวนวัน is not typed: it is always worked out from the dates and times (LeaveDayCounter).
+   จำนวนวัน is not typed: it is always worked out from the dates and times (LeaveDayCounter);
+   ลาคลอด counts holidays too.
    A new row takes ได้ค่าแรง = Y by itself while it is within the right; it is then saved with ✓.
    แก้ครั้งที่ 17: ตั้งแต่เวลา / ถึงเวลา offer 06:00–17:00 every hour (any time can still be typed). *@
 <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Class="mb-2">
@@ -23,7 +24,7 @@
         }
     </MudSelect>
     <MudText Typo="Typo.body2">ค่าแรง/วัน <b><PayView>@Employee.DailyWage.ToString("#,##0")</PayView></b></MudText>
-    <MudText Typo="Typo.caption">โควตานับรอบปีปฏิทิน 1 ม.ค.–31 ธ.ค. ตามวันเริ่มลา · สิทธิ์ตามหน้า "@LeaveEntitlementRegistry.Title"</MudText>
+    <MudText Typo="Typo.caption">โควตานับรอบปีปฏิทิน 1 ม.ค.–31 ธ.ค. ตามวันเริ่มลา (ลาคลอดนับต่อครั้ง แม้คร่อมปี) · สิทธิ์ตามหน้า "@LeaveEntitlementRegistry.Title"</MudText>
 </MudStack>
 
 @if (summary is not null)
@@ -120,7 +121,7 @@
 <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mt-2">
     <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="AddRow"
                Disabled="busy || editing is not null">เพิ่มการลา</MudButton>
-    <MudText Typo="Typo.caption">คลิกแถวเพื่อแก้ · การลาใหม่ที่ยังอยู่ในสิทธิ์ "ได้ค่าแรง" เป็น Y ให้เอง กด ✓ เพื่อบันทึก (หรือเลือก "ได้ค่าแรง" เองจะบันทึกทันที) · จำนวนวันคำนวณจากวันที่และเวลา ไม่นับวันหยุด (0.125 = 1 ชม.)</MudText>
+    <MudText Typo="Typo.caption">คลิกแถวเพื่อแก้ · การลาใหม่ที่ยังอยู่ในสิทธิ์ "ได้ค่าแรง" เป็น Y ให้เอง กด ✓ เพื่อบันทึก (หรือเลือก "ได้ค่าแรง" เองจะบันทึกทันที) · จำนวนวันคำนวณจากวันที่และเวลา ไม่นับวันหยุด ยกเว้นลาคลอดนับทุกวัน (0.125 = 1 ชม.)</MudText>
 </MudStack>
 @if (moved > 0)
 {
@@ -207,7 +208,7 @@
         <td><TimeBox @bind-Text="f.ToTime" @bind-Text:after="() => RecalculateDaysAsync(f)" Choices="ToTimes" Style="min-width:5.5rem" /></td>
         <td><MudNumericField T="double?" Value="f.Days" ReadOnly="true" HideSpinButtons="true" Style="min-width:4.5rem" /></td>
         <td>
-            <MudSelect T="string" @bind-Value="f.Type" @bind-Value:after="() => ChangedAsync(f)" Style="min-width:10rem">
+            <MudSelect T="string" @bind-Value="f.Type" @bind-Value:after="() => RecalculateDaysAsync(f)" Style="min-width:10rem">
                 @foreach (var sr in LeaveTypes.Codes)
                 {
                     <MudSelectItem T="string" Value="sr">@sr @LeaveTypes.Names[sr]</MudSelectItem>
@@ -269,8 +270,8 @@
     private async Task DefaultPaidAsync(RowForm f)
     {
         if (f.Id is not null || f.PaidChosen) return;
-        var (id, from, days, type) = (Employee.Id, ToDateOnly(f.FromDate), f.Days, f.Type);
-        f.Paid = await Services.RunAsync<LeaveRegistry, bool>(r => r.CanBePaidAsync(id, from, days, type)) ? true : null;
+        var (id, from, days, type, to) = (Employee.Id, ToDateOnly(f.FromDate), f.Days, f.Type, ToDateOnly(f.ToDate));
+        f.Paid = await Services.RunAsync<LeaveRegistry, bool>(r => r.CanBePaidAsync(id, from, days, type, to)) ? true : null;
     }
 
     /// <summary>
@@ -280,8 +281,8 @@
     private async Task<double?> CalculateDaysAsync(RowForm f)
     {
         if (!TimeText.TryParse(f.FromTime, out var fromTime) || !TimeText.TryParse(f.ToTime, out var toTime)) return null;
-        var (from, to) = (ToDateOnly(f.FromDate), ToDateOnly(f.ToDate));
-        return await Services.RunAsync<LeaveDirectory, double?>(d => d.CalculateDaysAsync(from, to, fromTime, toTime));
+        var (from, to, type) = (ToDateOnly(f.FromDate), ToDateOnly(f.ToDate), f.Type);
+        return await Services.RunAsync<LeaveDirectory, double?>(d => d.CalculateDaysAsync(from, to, fromTime, toTime, type));
     }
 
     /// <summary>แก้ครั้งที่ 19: ลาเกินสิทธิ์ is said as soon as it is keyed; once for the same type, days and date.</summary>
