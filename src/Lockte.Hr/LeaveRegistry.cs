@@ -23,7 +23,7 @@ public sealed class LeaveRegistry(HrDbContext db, TimeProvider clock, IPayAccess
     /// and, since แก้ครั้งที่ 19 (the legacy did not), when a saved row changes its จำนวนวัน, ประเภท or วันเริ่มลา. A failed check
     /// saves nothing. แก้ครั้งที่ 19 also: a row keyed or changed past what is left of a limited type is refused whatever ได้ค่าแรง
     /// says (the legacy let N through). A saved row already over its limit can still have the rest (เหตุผล, วันที่บันทึก, times)
-    /// edited, or be changed to N. "ใช้ไปแล้ว" = the employee's other ได้ค่าแรง rows whose FROM_D is in
+    /// edited, or be changed to N. "ใช้ไปแล้ว" = the employee's other rows, ได้ค่าแรง or not, whose FROM_D is in
     /// the calendar year of this row's FROM_D (Q-27, instead of the legacy LEAVE table emptied once a year).
     /// BR-021: a ได้ค่าแรง row whose PAY is still 0 gets PAY = SUM_D × SALA_DAY (ไม่ปัด) × <see cref="LeaveTypes.PayRate"/> (50% for SR 17, #346).
     /// แก้ครั้งที่ 19: PAY is worked out again when จำนวนวัน or ประเภท changes, and cleared when the row stops being ได้ค่าแรง; otherwise it stays.
@@ -116,7 +116,7 @@ public sealed class LeaveRegistry(HrDbContext db, TimeProvider clock, IPayAccess
 
     private async Task<LeaveQuotaCheck> CheckAsync(Employee employee, DateOnly from, double days, string type, bool paid, int? exceptId)
     {
-        var used = paid ? await UsedPaidDaysAsync(employee.Id, from.Year, exceptId) : new Dictionary<string, double>();
+        var used = await UsedDaysAsync(employee.Id, from.Year, exceptId);
         var entitlement = await new LeaveEntitlementRegistry(db).OnAsync(from); // UAT 10: the สิทธิ์วันลา of the leave's date
         return LeaveQuota.Check(type, paid, days, used, employee.Sex, LeaveQuota.HasVacation(employee.StartDate, Today),
             LeaveQuota.PersonalLimit(employee.StartDate, from, entitlement), LeaveQuota.VacationEntitlement(employee.StartDate, from, entitlement),
@@ -185,9 +185,9 @@ public sealed class LeaveRegistry(HrDbContext db, TimeProvider clock, IPayAccess
     private async Task<bool> KeepsRetiredTypeAsync(LeaveInput input)
         => input.Id is { } id && await db.Leaves.AnyAsync(l => l.Id == id && l.Type == input.Type!.Trim());
 
-    /// <summary>ใช้ไปแล้ว of BR-020 by SR: the employee's ได้ค่าแรง days of the calendar year, without the row being saved.</summary>
-    private async Task<Dictionary<string, double>> UsedPaidDaysAsync(int employeeId, int year, int? exceptId)
-        => await LeaveDirectory.PaidOfYear(db.Leaves, employeeId, year)
+    /// <summary>ใช้ไปแล้ว of BR-020 by SR: every leave of the employee in the calendar year, ได้ค่าแรง or not, without the row being saved.</summary>
+    private async Task<Dictionary<string, double>> UsedDaysAsync(int employeeId, int year, int? exceptId)
+        => await LeaveDirectory.OfYear(db.Leaves, employeeId, year)
             .Where(l => l.Id != exceptId)
             .GroupBy(l => l.Type)
             .Select(g => new { g.Key, Days = g.Sum(l => l.Days) })

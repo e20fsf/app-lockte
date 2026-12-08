@@ -138,15 +138,6 @@ public sealed class LeaveTests(LocalDbFixture db)
         Assert.Equal([Day(1, 1)], (await ListAsync(employee)).Select(r => r.FromDate));
     }
 
-    [Fact] // BR-020: only ได้ค่าแรง rows use the quota
-    public async Task Unpaid_leave_does_not_use_the_quota()
-    {
-        var employee = await NewEmployeeAsync();
-        await AddAsync(Leave(employee, Day(2, 2), 10, "2", false));
-
-        Assert.True((await SaveAsync(Leave(employee, Day(3, 2), 30, "3", true))).Save.Succeeded);
-    }
-
     [Fact] // แก้ครั้งที่ 19: ลาคลอด 60 วัน — วันที่ 61 is refused, also by editing a saved row, as Y and as N
     public async Task A_paid_row_cannot_be_edited_past_the_limit()
     {
@@ -273,13 +264,22 @@ public sealed class LeaveTests(LocalDbFixture db)
         row = (await ListAsync(employee)).Single(r => r.Id == id);
         var longer = await SaveAsync(Leave(employee, Day(5, 1), 4.5, "1", false) with { Id = id, RowVersion = row.RowVersion });
         Assert.False(longer.Quota!.CanSave); // แก้ครั้งที่ 19: more than what is left, also as N
-        await AddAsync(Leave(employee, Day(6, 1), 1, "1", true));
-        row = (await ListAsync(employee)).Single(r => r.Id == id);
-        row = (await ListAsync(employee)).Single(r => r.Id == id);
-        var again = await SaveAsync(Leave(employee, Day(5, 1), 4, "1", true) with { Id = id, RowVersion = row.RowVersion });
-        Assert.False(again.Quota!.CanSave);
-        row = (await ListAsync(employee)).Single(r => r.Id == id);
         Assert.Equal(((bool?)false, 4.0), (row.Paid, row.Days));
+    }
+
+    [Theory] // every leave uses the right of its type, whether ได้ค่าแรง is Y, N or not chosen yet
+    [InlineData(false)]
+    [InlineData(null)]
+    public async Task Leave_without_pay_uses_the_quota_too(bool? paid)
+    {
+        var employee = await NewEmployeeAsync();
+        await AddAsync(Leave(employee, Day(4, 1), 5, "1", paid));
+
+        var over = await SaveAsync(Leave(employee, Day(5, 1), 2, "1", true));
+
+        Assert.Equal(new LeaveQuotaCheck(false, LeaveQuotaTests.Over("ลากิจ", 6, 5, 2)), over.Quota);
+        Assert.Equal(5, (await SummaryAsync(employee)).Quotas.Single(q => q.Name == "ลากิจ").Used);
+        Assert.True((await SaveAsync(Leave(employee, Day(5, 1), 1, "1", false))).Save.Succeeded);
     }
 
     [Fact] // BR-021: PAY = SUM_D × SALA_DAY (ไม่ปัด) for ได้ค่าแรง; SALA_DAY is the employee's ค่าแรง/วัน when recorded
@@ -376,7 +376,7 @@ public sealed class LeaveTests(LocalDbFixture db)
         Assert.Equal(new Dictionary<string, double> { ["1"] = 1.5, ["5"] = 1, ["2"] = 2 }, summary.PaidDaysByType.ToDictionary());
         Assert.Equal((4.5, 4.5 * 500), (summary.PaidDays, summary.PaidPay));
         Assert.Equal(
-            [("ลากิจ", 1.5, 3.0, (string?)null), ("ลาป่วย", 2, 30, null), ("ลาพักร้อน", 0, 0, "ยังไม่มีพักร้อน"), // 100 days of work: ลากิจ 3, no พักร้อน yet (#347)
+            [("ลากิจ", 1.5, 3.0, (string?)null), ("ลาป่วย", 6, 30, null), ("ลาพักร้อน", 0, 0, "ยังไม่มีพักร้อน"), // 100 days of work: ลากิจ 3, no พักร้อน yet (#347)
              ("ลาคลอด", 0, 60, "เพศชายลาคลอดไม่ได้"), ("ลาเพื่อระดมพล", 0, 60, null),
              ("ลาคลอดบุตรกรณีพิเศษ", 0, 15, null), ("ลาช่วยเหลือคู่สมรสคลอดบุตร", 0, 15, null)],
             summary.Quotas.Select(q => (q.Name, q.Used, q.Limit, q.Note)));

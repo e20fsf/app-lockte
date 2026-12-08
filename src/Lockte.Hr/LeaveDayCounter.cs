@@ -5,7 +5,7 @@ namespace Lockte.Hr;
 /// the days from FROM_D to TO_D both counted, without the วันหยุดประจำสัปดาห์ and วันหยุดนักขัตฤกษ์ of the calendar. A working day is
 /// 08:00–12:00 and 13:00–17:00 (8 hours, 1 hour = 0.125 day): the first day loses what comes before the start time and the last day
 /// what comes after the end time — start 13:00 loses 0.5, end 12:00 loses 0.5, 08:00–17:00 is a whole day. A start or end that falls on a
-/// non-working day takes nothing off. The result is only the value offered on the screen: the user may type another.
+/// non-working day takes nothing off. The screen shows the result as จำนวนวัน, which is not typed.
 /// </summary>
 public static class LeaveDayCounter
 {
