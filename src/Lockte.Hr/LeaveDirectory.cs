@@ -8,7 +8,7 @@ namespace Lockte.Hr;
 public sealed class LeaveDirectory(HrDbContext db, TimeProvider clock, IPayAccess pay)
 {
     /// <summary>
-    /// The จำนวนวัน offered on the leave screen (<see cref="LeaveDayCounter"/>) from the dates, the times and the calendar's
+    /// The จำนวนวัน of the leave screen (<see cref="LeaveDayCounter"/>) from the dates, the times and the calendar's
     /// วันหยุดประจำสัปดาห์ and นักขัตฤกษ์ between them; null while the dates are missing or in the wrong order.
     /// </summary>
     public async Task<double?> CalculateDaysAsync(DateOnly? from, DateOnly? to, TimeOnly? fromTime, TimeOnly? toTime)
@@ -58,7 +58,7 @@ public sealed class LeaveDirectory(HrDbContext db, TimeProvider clock, IPayAcces
 
     /// <summary>
     /// สรุปการลา (คิวรี สรุปการลา6 / subform สรุปการลา subform1): the ได้ค่าแรง days by SR of the calendar year, their
-    /// total and Σ PAY, and each BR-020 limit with what is used and why there is no right at all (อายุงาน to today, SEX).
+    /// total and Σ PAY, and each BR-020 limit with what is used (every leave, ได้ค่าแรง or not) and why there is no right at all (อายุงาน to today, SEX).
     /// </summary>
     public async Task<LeaveSummary> GetSummaryAsync(int employeeId, int year)
     {
@@ -69,12 +69,17 @@ public sealed class LeaveDirectory(HrDbContext db, TimeProvider clock, IPayAcces
         var employee = await db.Employees.AsNoTracking().Where(e => e.Id == employeeId)
             .Select(e => new { e.Sex, e.StartDate }).FirstAsync();
         var days = byType.ToDictionary(t => t.Key, t => t.Days);
+        // every leave uses its limit, ได้ค่าแรง or not
+        var used = await OfYear(db.Leaves.AsNoTracking(), employeeId, year)
+            .GroupBy(l => l.Type)
+            .Select(g => new { g.Key, Days = g.Sum(l => l.Days) })
+            .ToDictionaryAsync(g => g.Key, g => g.Days);
         var hasVacation = LeaveQuota.HasVacation(employee.StartDate, DateOnly.FromDateTime(clock.GetLocalNow().DateTime));
         var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
         // UAT 10: the สิทธิ์วันลา of the year shown — of today in this year, of its last day in a year gone, its first day in one to come
         var entitlement = await new LeaveEntitlementRegistry(db).OnAsync(year == today.Year ? today
             : year < today.Year ? new DateOnly(year, 12, 31) : new DateOnly(year, 1, 1));
-        var quotas = LeaveQuota.Limits.Select(l => new LeaveQuotaLine(l.Name, l.Used(days), l.Types[0] switch
+        var quotas = LeaveQuota.Limits.Select(l => new LeaveQuotaLine(l.Name, l.Used(used), l.Types[0] switch
         {
             "1" => LeaveQuota.PersonalLimit(employee.StartDate, today, entitlement), // 3 until a year is worked (#347)
             "6" => LeaveQuota.VacationEntitlement(employee.StartDate, today, entitlement),
@@ -88,10 +93,10 @@ public sealed class LeaveDirectory(HrDbContext db, TimeProvider clock, IPayAcces
         return new LeaveSummary(year, days, byType.Sum(t => t.Days), pay.CanViewPay ? byType.Sum(t => t.Pay) : 0, quotas);
     }
 
-    private static IQueryable<Leave> OfYear(IQueryable<Leave> leaves, int employeeId, int year)
+    internal static IQueryable<Leave> OfYear(IQueryable<Leave> leaves, int employeeId, int year)
         => leaves.Where(l => l.EmployeeId == employeeId && l.FromDate >= new DateOnly(year, 1, 1) && l.FromDate <= new DateOnly(year, 12, 31));
 
-    /// <summary>The rows that use the BR-020 quota of a year: ได้ค่าแรง (SAL = Y), FROM_D in the calendar year (Q-27).</summary>
+    /// <summary>The ได้ค่าแรง (SAL = Y) rows of a year, for the paid days and pay of สรุปการลา.</summary>
     internal static IQueryable<Leave> PaidOfYear(IQueryable<Leave> leaves, int employeeId, int year)
         => OfYear(leaves, employeeId, year).Where(l => l.Paid == true);
 }

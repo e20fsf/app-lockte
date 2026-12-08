@@ -46,7 +46,7 @@ public sealed record LeaveQuotaCheck(bool CanSave, string? Message)
 
 /// <summary>
 /// BR-020 ตรวจโควตาลาที่ได้ค่าแรง, as <c>SAL_AfterUpdate</c> of ฟอร์ม LEAVE_A: the same Select Case, limits and messages.
-/// "ใช้ไปแล้ว" comes from the caller: the employee's ได้ค่าแรง days by SR of the calendar year (Q-27, #23).
+/// "ใช้ไปแล้ว" comes from the caller: every leave of the employee by SR of the calendar year (Q-27, #23), ได้ค่าแรง or not.
 /// </summary>
 public static class LeaveQuota
 {
@@ -92,7 +92,7 @@ public static class LeaveQuota
     /// <param name="personalDays">#347: ลากิจได้ค่าแรง of the employee on the leave's date (<see cref="PersonalLimit"/>); null = the legacy 6.</param>
     /// <param name="vacationDays">#347: สิทธิพักร้อน of the year of the leave (<see cref="VacationEntitlement"/>, 0 = none yet); null = hasVacation and the legacy 12.</param>
     /// <param name="entitlement">UAT 10: the สิทธิ์วันลา in force on the leave's date (<see cref="LeaveEntitlementRegistry"/>); null = <see cref="LeaveEntitlementDays.Default"/>.</param>
-    public static LeaveQuotaCheck Check(string type, bool paid, double days, IReadOnlyDictionary<string, double> usedPaidDays,
+    public static LeaveQuotaCheck Check(string type, bool paid, double days, IReadOnlyDictionary<string, double> usedDays,
         string? sex, bool hasVacation, double? personalDays = null, double? vacationDays = null, LeaveEntitlementDays? entitlement = null)
     {
         if (!paid || Unlimited.Contains(type)) return new(true, SaveMessage);
@@ -106,7 +106,7 @@ public static class LeaveQuota
             "6" => vacationDays ?? limit.Days,
             var first => (entitlement ?? LeaveEntitlementDays.Default).LimitOf(first),
         };
-        var used = limit.Used(usedPaidDays);
+        var used = limit.Used(usedDays);
         return days + used <= ceiling ? new(true, SaveMessage) : new(false, limit.OverMessage(ceiling, used, days));
     }
 
@@ -143,7 +143,7 @@ public static class LeaveQuota
         => startDate is not { } start || today.DayNumber - start.DayNumber >= 365;
 }
 
-/// <summary>One limit of BR-020: the days of <see cref="Types"/> ได้ค่าแรง together may reach <see cref="Days"/>.</summary>
+/// <summary>One limit of BR-020: the days of <see cref="Types"/> together may reach <see cref="Days"/>.</summary>
 public sealed record LeaveQuotaRule(string Name, IReadOnlyList<string> Types, double Days)
 {
     /// <summary>
@@ -153,7 +153,7 @@ public sealed record LeaveQuotaRule(string Name, IReadOnlyList<string> Types, do
     public string OverMessage(double ceiling, double used, double days)
         => $"{LeaveQuota.OverTitle}\n{Name}ได้ค่าแรง {ceiling:0.###} วัน ใช้ไปแล้ว {used:0.###} วัน เหลือ {Math.Max(0, ceiling - used):0.###} วัน (ครั้งนี้ {days:0.###} วัน)\nบันทึกไม่ได้ ทั้งแบบได้และไม่ได้ค่าแรง";
 
-    public double Used(IReadOnlyDictionary<string, double> usedPaidDays) => Types.Sum(t => usedPaidDays.GetValueOrDefault(t));
+    public double Used(IReadOnlyDictionary<string, double> usedDays) => Types.Sum(t => usedDays.GetValueOrDefault(t));
 }
 
 /// <summary>

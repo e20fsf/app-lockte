@@ -12,6 +12,7 @@
    too, and what was typed stays to be fixed. Keying a type and days over what is left warns at once, before ได้ค่าแรง is chosen;
    such a row cannot be saved, as Y or N. ลบข้อมูลการลา by date range is its own page since
    UAT 10 (SCR-31, LeaveDelete). Rows moved by ย้ายข้อมูลการลางาน (SCR-60) are not listed but still count in the quota.
+   จำนวนวัน is not typed: it is always worked out from the dates and times (LeaveDayCounter).
    แก้ครั้งที่ 17: ตั้งแต่เวลา / ถึงเวลา offer 06:00–17:00 every hour (any time can still be typed). *@
 <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Class="mb-2">
     <MudSelect T="int" Value="year" ValueChanged="ChangeYearAsync" Label="ปี" Dense="true" Style="max-width:8rem">
@@ -28,7 +29,7 @@
 {
     <MudSimpleTable Dense="true" Bordered="true" Style="max-width:40rem">
         <thead>
-            <tr><th>โควตาลาได้ค่าแรง</th><th style="text-align:right">ใช้ไป</th><th style="text-align:right">สิทธิ์</th><th style="text-align:right">คงเหลือ</th></tr>
+            <tr><th>สิทธิ์การลา (หักทั้งได้และไม่ได้ค่าแรง)</th><th style="text-align:right">ใช้ไป</th><th style="text-align:right">สิทธิ์</th><th style="text-align:right">คงเหลือ</th></tr>
         </thead>
         <tbody>
             @foreach (var q in summary.Quotas)
@@ -77,7 +78,7 @@
             }
             else
             {
-                <tr @key="row.Id" style="cursor:pointer" @onclick="() => Edit(row)">
+                <tr @key="row.Id" style="cursor:pointer" @onclick="() => EditAsync(row)">
                     <td>@ThaiDate.Format(row.RecordedOn)</td>
                     <td>@ThaiDate.Format(row.FromDate)</td>
                     <td>@ThaiDate.Format(row.ToDate)</td>
@@ -118,7 +119,7 @@
 <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mt-2">
     <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="AddRow"
                Disabled="busy || editing is not null">เพิ่มการลา</MudButton>
-    <MudText Typo="Typo.caption">คลิกแถวเพื่อแก้ · พิมพ์เหตุผลก่อน แล้วเลือก "ได้ค่าแรง" ระบบตรวจโควตาและบันทึกทันทีเหมือนระบบเดิม · จำนวนวันหน่วย 1/8 วัน (0.125 = 1 ชม.)</MudText>
+    <MudText Typo="Typo.caption">คลิกแถวเพื่อแก้ · พิมพ์เหตุผลก่อน แล้วเลือก "ได้ค่าแรง" ระบบตรวจโควตาและบันทึกทันทีเหมือนระบบเดิม · จำนวนวันคำนวณจากวันที่และเวลา ไม่นับวันหยุด (0.125 = 1 ชม.)</MudText>
 </MudStack>
 @if (moved > 0)
 {
@@ -172,15 +173,18 @@
         moved = await Services.RunAsync<LeaveDirectory, int>(d => d.CountMovedOfEmployeeAsync(id, y));
     }
 
-    private void Edit(LeaveDto row)
+    /// <summary>A saved row whose จำนวนวัน does not follow its dates is shown with the right one, saved with the next ✓.</summary>
+    private async Task EditAsync(LeaveDto row)
     {
         if (busy) return;
-        editing = new RowForm
+        var form = editing = new RowForm
         {
             Id = row.Id, RecordedOn = ToDateTime(row.RecordedOn), FromDate = ToDateTime(row.FromDate), ToDate = ToDateTime(row.ToDate),
             FromTime = TimeText.Format(row.FromTime), ToTime = TimeText.Format(row.ToTime), Days = row.Days, Type = row.Type,
             Paid = row.Paid, Remark = row.Remark, DailyWage = Employee.DailyWage, RowVersion = row.RowVersion, // UAT-4 (#278): the wage comes from the employee master
         };
+        form.Days = await CalculateDaysAsync(form);
+        if (form.Days != row.Days) await WarnOverAsync(form);
     }
 
     /// <summary>A new row of today with the legacy defaults (08:00–17:00, the employee's ค่าแรง/วัน).</summary>
@@ -200,7 +204,7 @@
         <DateRangePicker AsCells="true" @bind-From="f.FromDate" @bind-To="f.ToDate" OnChanged="() => DatesChangedAsync(f)" Style="min-width:8rem" />
         <td><TimeBox @bind-Text="f.FromTime" @bind-Text:after="() => RecalculateDaysAsync(f)" Choices="FromTimes" Style="min-width:5.5rem" /></td>
         <td><TimeBox @bind-Text="f.ToTime" @bind-Text:after="() => RecalculateDaysAsync(f)" Choices="ToTimes" Style="min-width:5.5rem" /></td>
-        <td><MudNumericField T="double?" @bind-Value="f.Days" @bind-Value:after="() => WarnOverAsync(f)" Step="0.125" Min="0" HideSpinButtons="true" Style="min-width:4.5rem" /></td>
+        <td><MudNumericField T="double?" Value="f.Days" ReadOnly="true" HideSpinButtons="true" Style="min-width:4.5rem" /></td>
         <td>
             <MudSelect T="string" @bind-Value="f.Type" @bind-Value:after="() => WarnOverAsync(f)" Style="min-width:10rem">
                 @foreach (var sr in LeaveTypes.Codes)
@@ -240,24 +244,28 @@
         return SaveAsync();
     }
 
-    /// <summary>A date changed (UAT-27, #405): a blank end follows the start, and the จำนวนวัน is worked out again (the user may type over it).</summary>
+    /// <summary>A date changed (UAT-27, #405): a blank end follows the start, and the จำนวนวัน is worked out again.</summary>
     private async Task DatesChangedAsync(RowForm f)
     {
         if (f.ToDate is null && f.FromDate is { } start) f.ToDate = start;
         await RecalculateDaysAsync(f);
     }
 
-    /// <summary>
-    /// จำนวนวัน from the dates and times: the days both counted without วันหยุดประจำสัปดาห์ and นักขัตฤกษ์, the half days from the times
-    /// (<see cref="LeaveDayCounter"/>). Left as it is while a date or time is missing or the dates are in the wrong order.
-    /// </summary>
     private async Task RecalculateDaysAsync(RowForm f)
     {
-        if (f.FromDate is null || f.ToDate is null || DateRangeRule.IsInvalid(f.FromDate, f.ToDate)) return;
-        if (!TimeText.TryParse(f.FromTime, out var fromTime) || !TimeText.TryParse(f.ToTime, out var toTime)) return;
-        var (from, to) = (ToDateOnly(f.FromDate), ToDateOnly(f.ToDate));
-        f.Days = await Services.RunAsync<LeaveDirectory, double?>(d => d.CalculateDaysAsync(from, to, fromTime, toTime));
+        f.Days = await CalculateDaysAsync(f);
         await WarnOverAsync(f);
+    }
+
+    /// <summary>
+    /// จำนวนวัน from the dates and times: the days both counted without วันหยุดประจำสัปดาห์ and นักขัตฤกษ์, the half days from the times
+    /// (<see cref="LeaveDayCounter"/>). Null while a date or time is missing or the dates are in the wrong order.
+    /// </summary>
+    private async Task<double?> CalculateDaysAsync(RowForm f)
+    {
+        if (!TimeText.TryParse(f.FromTime, out var fromTime) || !TimeText.TryParse(f.ToTime, out var toTime)) return null;
+        var (from, to) = (ToDateOnly(f.FromDate), ToDateOnly(f.ToDate));
+        return await Services.RunAsync<LeaveDirectory, double?>(d => d.CalculateDaysAsync(from, to, fromTime, toTime));
     }
 
     /// <summary>แก้ครั้งที่ 19: ลาเกินสิทธิ์ is said as soon as it is keyed; once for the same type, days and date.</summary>
@@ -293,6 +301,12 @@
             return;
         }
         f.DailyWage = Employee.DailyWage; // UAT-4 (#278): never typed here
+        f.Days = await CalculateDaysAsync(f); // never typed either
+        if (f.Days is 0)
+        {
+            Snackbar.Add("ช่วงวันที่และเวลานี้ไม่มีวันทำงาน (เป็นวันหยุด หรือเวลาไม่ถูกต้อง) จำนวนวันเป็น 0", Severity.Error);
+            return;
+        }
         var input = new LeaveInput(f.Id, Employee.Id, ToDateOnly(f.RecordedOn), ToDateOnly(f.FromDate), ToDateOnly(f.ToDate), fromTime, toTime,
             f.Days, f.Type, f.Paid, f.Remark, f.DailyWage, f.RowVersion);
         busy = true;
