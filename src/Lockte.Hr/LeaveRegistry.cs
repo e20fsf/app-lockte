@@ -98,6 +98,17 @@ public sealed class LeaveRegistry(HrDbContext db, TimeProvider clock, IPayAccess
     }
 
     /// <summary>
+    /// Whether ได้ค่าแรง = Y would be taken for what is keyed: the default of a new row. False while something is not keyed yet.
+    /// Writes nothing.
+    /// </summary>
+    public async Task<bool> CanBePaidAsync(int employeeId, DateOnly? from, double? days, string? type)
+    {
+        if (from is not { } start || days is not > 0 || string.IsNullOrWhiteSpace(type)) return false;
+        if (await db.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.Id == employeeId) is not { } employee) return false;
+        return (await CheckAsync(employee, start, days.Value, type.Trim(), true, null)).CanSave;
+    }
+
+    /// <summary>
     /// The refusal of a limited type whose จำนวนวัน would pass what is left, or whose time would: the days worked out from the
     /// dates and times (<see cref="LeaveDayCounter"/>, 1 ชม. = 0.125 วัน), so a smaller จำนวนวัน typed over them does not get
     /// more hours through. Null when it fits or the type has no limit.

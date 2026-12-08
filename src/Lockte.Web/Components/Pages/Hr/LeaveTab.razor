@@ -13,6 +13,7 @@
    such a row cannot be saved, as Y or N. ลบข้อมูลการลา by date range is its own page since
    UAT 10 (SCR-31, LeaveDelete). Rows moved by ย้ายข้อมูลการลางาน (SCR-60) are not listed but still count in the quota.
    จำนวนวัน is not typed: it is always worked out from the dates and times (LeaveDayCounter).
+   A new row takes ได้ค่าแรง = Y by itself while it is within the right; it is then saved with ✓.
    แก้ครั้งที่ 17: ตั้งแต่เวลา / ถึงเวลา offer 06:00–17:00 every hour (any time can still be typed). *@
 <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Class="mb-2">
     <MudSelect T="int" Value="year" ValueChanged="ChangeYearAsync" Label="ปี" Dense="true" Style="max-width:8rem">
@@ -45,7 +46,7 @@
                         }
                         else
                         {
-                            <MudText Typo="Typo.body2" Color="@(q.Left < 0 ? Color.Error : Color.Default)">@Days(q.Left)</MudText>
+                            <MudText Typo="Typo.body2" Color="@(q.Left < 0 ? Color.Error : q.Left > 0 ? Color.Success : Color.Default)">@Days(q.Left)</MudText>
                         }
                     </td>
                 </tr>
@@ -119,7 +120,7 @@
 <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mt-2">
     <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="AddRow"
                Disabled="busy || editing is not null">เพิ่มการลา</MudButton>
-    <MudText Typo="Typo.caption">คลิกแถวเพื่อแก้ · พิมพ์เหตุผลก่อน แล้วเลือก "ได้ค่าแรง" ระบบตรวจโควตาและบันทึกทันทีเหมือนระบบเดิม · จำนวนวันคำนวณจากวันที่และเวลา ไม่นับวันหยุด (0.125 = 1 ชม.)</MudText>
+    <MudText Typo="Typo.caption">คลิกแถวเพื่อแก้ · การลาใหม่ที่ยังอยู่ในสิทธิ์ "ได้ค่าแรง" เป็น Y ให้เอง กด ✓ เพื่อบันทึก (หรือเลือก "ได้ค่าแรง" เองจะบันทึกทันที) · จำนวนวันคำนวณจากวันที่และเวลา ไม่นับวันหยุด (0.125 = 1 ชม.)</MudText>
 </MudStack>
 @if (moved > 0)
 {
@@ -206,7 +207,7 @@
         <td><TimeBox @bind-Text="f.ToTime" @bind-Text:after="() => RecalculateDaysAsync(f)" Choices="ToTimes" Style="min-width:5.5rem" /></td>
         <td><MudNumericField T="double?" Value="f.Days" ReadOnly="true" HideSpinButtons="true" Style="min-width:4.5rem" /></td>
         <td>
-            <MudSelect T="string" @bind-Value="f.Type" @bind-Value:after="() => WarnOverAsync(f)" Style="min-width:10rem">
+            <MudSelect T="string" @bind-Value="f.Type" @bind-Value:after="() => ChangedAsync(f)" Style="min-width:10rem">
                 @foreach (var sr in LeaveTypes.Codes)
                 {
                     <MudSelectItem T="string" Value="sr">@sr @LeaveTypes.Names[sr]</MudSelectItem>
@@ -241,6 +242,7 @@
     private Task ChoosePaidAsync(bool? paid)
     {
         editing!.Paid = paid;
+        editing.PaidChosen = true;
         return SaveAsync();
     }
 
@@ -254,7 +256,21 @@
     private async Task RecalculateDaysAsync(RowForm f)
     {
         f.Days = await CalculateDaysAsync(f);
+        await ChangedAsync(f);
+    }
+
+    private async Task ChangedAsync(RowForm f)
+    {
+        await DefaultPaidAsync(f);
         await WarnOverAsync(f);
+    }
+
+    /// <summary>A new row: Y while it is within the right, blank when it is not; never over what the user chose.</summary>
+    private async Task DefaultPaidAsync(RowForm f)
+    {
+        if (f.Id is not null || f.PaidChosen) return;
+        var (id, from, days, type) = (Employee.Id, ToDateOnly(f.FromDate), f.Days, f.Type);
+        f.Paid = await Services.RunAsync<LeaveRegistry, bool>(r => r.CanBePaidAsync(id, from, days, type)) ? true : null;
     }
 
     /// <summary>
@@ -380,6 +396,8 @@
         public double? Days { get; set; }
         public string? Type { get; set; }
         public bool? Paid { get; set; }
+        /// <summary>The user picked ได้ค่าแรง: the default no longer applies.</summary>
+        public bool PaidChosen { get; set; }
         public string? Remark { get; set; }
         public double? DailyWage { get; set; }
         public byte[]? RowVersion { get; set; }

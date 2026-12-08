@@ -282,6 +282,22 @@ public sealed class LeaveTests(LocalDbFixture db)
         Assert.True((await SaveAsync(Leave(employee, Day(5, 1), 1, "1", false))).Save.Succeeded);
     }
 
+    [Fact] // the default of a new row: Y while it is within the right
+    public async Task A_new_leave_can_be_paid_only_within_the_right()
+    {
+        var employee = await NewEmployeeAsync(sex: "M");
+        await AddAsync(Leave(employee, Day(4, 1), 5, "1", false));
+        Task<bool> PaidAsync(double? days, string? type) => AsHrAsync(s => s.Get<LeaveRegistry>().CanBePaidAsync(employee.Id, Day(5, 1), days, type));
+
+        Assert.True(await PaidAsync(1, "1"));
+        Assert.True(await PaidAsync(1, "5"));    // no limit
+        Assert.False(await PaidAsync(2, "1"));   // over what is left
+        Assert.False(await PaidAsync(1, "8"));   // never paid
+        Assert.False(await PaidAsync(1, "4"));   // ลาคลอด of a man
+        Assert.False(await PaidAsync(null, "1"));
+        Assert.False(await PaidAsync(1, null));
+    }
+
     [Fact] // BR-021: PAY = SUM_D × SALA_DAY (ไม่ปัด) for ได้ค่าแรง; SALA_DAY is the employee's ค่าแรง/วัน when recorded
     public async Task Paid_leave_gets_its_pay_from_the_daily_wage_copied_when_recorded()
     {
