@@ -5,7 +5,8 @@ namespace Lockte.Web.Audit;
 
 /// <summary>
 /// Search filter of the history page; every part optional. Dates are days at the factory (server local time),
-/// both included. <see cref="RowKey"/> matches part of the key.
+/// both included. <see cref="RowKey"/> matches part of the key. <see cref="Logins"/>: true = only logins,
+/// false = everything but logins.
 /// </summary>
 public sealed record HistoryFilter(
     DateOnly? From = null,
@@ -13,7 +14,8 @@ public sealed record HistoryFilter(
     string? UserName = null,
     string? Table = null,
     string? RowKey = null,
-    int Max = HistoryService.DefaultMax);
+    int Max = HistoryService.DefaultMax,
+    bool? Logins = null);
 
 public sealed record HistoryRow(
     long Id,
@@ -27,7 +29,8 @@ public sealed record HistoryRow(
     string? OldValue,
     string? NewValue,
     string? Detail,
-    int? RowCount);
+    int? RowCount,
+    Guid? ChangeSet = null);
 
 /// <summary>One column of a change: its name and the value before and after (null when the row was added / deleted).</summary>
 public sealed record HistoryChange(string? Column, string? OldValue, string? NewValue);
@@ -67,11 +70,13 @@ public sealed class HistoryService(AuditDbContext db)
         if (!string.IsNullOrWhiteSpace(filter.Table)) query = query.Where(h => h.Table == filter.Table);
         if (!string.IsNullOrWhiteSpace(filter.RowKey)) query = query.Where(h => h.RowKey!.Contains(filter.RowKey.Trim()));
 
+        if (filter.Logins is { } logins) query = query.Where(h => (h.Kind == HistoryKind.Login) == logins);
+
         return await query
             .OrderByDescending(h => h.At).ThenByDescending(h => h.Id)
             .Take(filter.Max)
             .Select(h => new HistoryRow(h.Id, h.At, h.UserName, h.Kind, h.Table, h.RowKey, h.Action,
-                h.Column, h.OldValue, h.NewValue, h.Detail, h.RowCount))
+                h.Column, h.OldValue, h.NewValue, h.Detail, h.RowCount, h.ChangeSet))
             .ToListAsync();
     }
 
@@ -105,6 +110,13 @@ public sealed class HistoryService(AuditDbContext db)
         var midnight = day.ToDateTime(TimeOnly.MinValue);
         return new DateTimeOffset(midnight, TimeZoneInfo.Local.GetUtcOffset(midnight));
     }
+
+    /// <summary>
+    /// Everyone who changed something or ran a job, deleted accounts included, for the filter list. Names only typed at the
+    /// login page are left out — they may not be users at all.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> EditorsAsync()
+        => await db.History.Where(h => h.Kind != HistoryKind.Login && h.UserName != "").Select(h => h.UserName).Distinct().OrderBy(n => n).ToListAsync();
 
     /// <summary>Table names that appear in the history, for the filter list.</summary>
     public async Task<IReadOnlyList<string>> TablesAsync()
