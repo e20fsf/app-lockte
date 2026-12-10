@@ -58,6 +58,7 @@ public sealed class ProductionSlipTests(LocalDbFixture db)
         Assert.Equal(6, System.Text.RegularExpressions.Regex.Matches(html, "page-break-after:always").Count); // one page per report
         Assert.Contains("หัวหน้าแผนกรับโอน", html);
         Assert.Contains("หัวหน้าแผนกประกันคุณภาพ", html);
+        Assert.Equal(7, System.Text.RegularExpressions.Regex.Matches(html, "<table class=\"grid\">").Count); // a line round every cell, every department
     }
 
     [Fact] // the machine is keyed line by line: the head names them all and each has its own subtotal

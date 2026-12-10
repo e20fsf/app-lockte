@@ -46,6 +46,13 @@ foreach (var file in Directory.EnumerateFiles(reportsFolder, "*.txt").Order())
     rows.Add($"{sheet.Type},{Csv(sheet.Model)},{Csv(name)},{hash}.png");
 }
 
+// JIG กรอ 068 และ 168 เพิ่มใหม่ (#478) ไม่มีรายงานเดิม: ผู้ใช้ให้ยึดแบบ JIG กรอ ตัวใดก็ได้ เปลี่ยนแค่ค่า จึงใช้รูปของ JIG กรอ ATTILA
+if (rows.FirstOrDefault(r => r.StartsWith("Grinding,ATTILA,", StringComparison.Ordinal)) is { } model && !model.EndsWith(','))
+{
+    var picture = model[(model.LastIndexOf(',') + 1)..];
+    rows.AddRange(new[] { "068", "168" }.Select(m => $"Grinding,{m},JIG กรอ ATTILA,{picture}"));
+}
+
 File.WriteAllLines(Path.Combine(outputFolder, "mapping.csv"), rows, new UTF8Encoding(true));
 summary.Insert(0, $"รายงานที่มีรูป {exported} · ไม่มีรูป/อ่านไม่ได้ {noImage} · รูปที่ไม่ซ้ำ {unique.Count}");
 File.WriteAllLines(Path.Combine(outputFolder, "summary.txt"), summary, new UTF8Encoding(true));

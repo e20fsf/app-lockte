@@ -9,6 +9,8 @@
 dotnet run --project tools/calib-jig-images -- "<source>/_extract/สอบเทียบ/reports" "<โฟลเดอร์นอก repo>/jig-images"
 ```
 
+JIG กรอ 068 และ 168 ไม่มีรายงานเดิม (เพิ่มใหม่ใน #478) `mapping.csv` จึงให้ใช้รูปเดียวกับ JIG กรอ ATTILA
+
 ผลลัพธ์ในโฟลเดอร์ปลายทาง
 - `images/<hash8>.png` — หนึ่งไฟล์ต่อรูปที่ไม่ซ้ำ (ทดสอบกับไฟล์จริง: 42 รายงาน → 7 รูปที่ไม่ซ้ำ)
 - `mapping.csv` — `type,model,report,image` (ชนิดแบบ ZeroCheck/Grinding, รุ่นตามปุ่มใน SCR-05, ชื่อรายงานเดิม, ไฟล์รูป)

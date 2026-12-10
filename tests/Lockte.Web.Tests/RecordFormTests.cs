@@ -153,6 +153,19 @@ public sealed class FixedRecordFormTests
         Assert.Contains(">WI-QA050<", svg);
     }
 
+    [Theory] // the one sheet of a fixed kind: the number the instruments agree on, else the setting, else all of them
+    [InlineData("", new[] { "WI-QA050", " WI-QA050 ", null }, "WI-QA050")]
+    [InlineData("WI-QA001", new[] { "WI-QA050" }, "WI-QA050")]
+    [InlineData("WI-QA001", new[] { "WI-QA051", "WI-QA050" }, "WI-QA001")]
+    [InlineData("", new[] { "WI-QA051", "WI-QA050" }, "WI-QA050, WI-QA051")]
+    [InlineData("WI-QA001", new string[] { }, "WI-QA001")]
+    [InlineData("", new string[] { }, null)]
+    public void The_fixed_sheets_print_the_manual_number_typed_on_the_instruments(string setting, string?[] own, string? printed)
+    {
+        Assert.Equal(printed, RecordReports.FixedHead(InstrumentKind.PressureGauge, Defaults with { ManualPressureGauge = setting }, own).Manual);
+        Assert.Equal(printed, RecordReports.FixedHead(InstrumentKind.TempControl, Defaults with { ManualTempControl = setting }, own).Manual);
+    }
+
     [Fact]
     public void The_manual_of_a_kind_comes_from_its_own_setting()
     {
