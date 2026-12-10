@@ -6,102 +6,141 @@
 @inject IDialogService Dialogs
 
 <PageTitle>จัดการ user — LOCKTE</PageTitle>
-<h1 class="mb-4">จัดการ user</h1>
+<div class="users-head">
+    <div>
+        <h1>จัดการ user</h1>
+        <MudText Typo="Typo.body2" Class="users-muted">กำหนดผู้ใช้และสิทธิ์เข้าโปรแกรม</MudText>
+    </div>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => adding = !adding"
+               StartIcon="@(adding ? Icons.Material.Filled.Close : Icons.Material.Filled.PersonAdd)">
+        @(adding ? "ปิด" : "เพิ่ม user")
+    </MudButton>
+</div>
 
-<MudPaper Class="pa-4 mb-6" Outlined="true">
-    <MudText Typo="Typo.h6" Class="mb-2">เพิ่ม user</MudText>
-    <MudGrid Spacing="2">
-        <MudItem xs="12" sm="3"><MudTextField @bind-Value="newUserName" Label="ชื่อ user" HelperText="อังกฤษ/ตัวเลข เช่น somchai" /></MudItem>
-        <MudItem xs="12" sm="4"><MudTextField @bind-Value="newDisplayName" Label="ชื่อที่แสดง" /></MudItem>
-        <MudItem xs="12" sm="3"><MudTextField @bind-Value="newPassword" Label="รหัสชั่วคราว" HelperText="อย่างน้อย 8 ตัว" /></MudItem>
-        <MudItem xs="12" sm="2" Class="d-flex align-center">
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateAsync" Disabled="busy">เพิ่ม</MudButton>
-        </MudItem>
-        <MudItem xs="12" Class="d-flex flex-wrap align-center mt-n2">
-            <MudText Typo="Typo.body2" Class="mr-2">เข้าโปรแกรมได้:</MudText>
-            @foreach (var (key, name) in ProgramNames)
-            {
-                <MudCheckBox T="bool" Value="newPrograms.Contains(key)" ValueChanged="@(v => Toggle(newPrograms, key, v))" Label="@name" Dense="true" />
-            }
-            <MudCheckBox T="bool" @bind-Value="newCanViewPay" Label="ดูข้อมูลค่าจ้างได้" Dense="true" Class="ml-4" />
-        </MudItem>
-    </MudGrid>
-</MudPaper>
+@if (adding)
+{
+    <MudPaper Class="pa-4 mb-4" Outlined="true">
+        <MudText Typo="Typo.h6" Class="mb-2">เพิ่ม user</MudText>
+        <MudGrid Spacing="2">
+            <MudItem xs="12" sm="3"><MudTextField @bind-Value="newUserName" Label="ชื่อ user" HelperText="อังกฤษ/ตัวเลข เช่น somchai" AutoFocus="true" /></MudItem>
+            <MudItem xs="12" sm="4"><MudTextField @bind-Value="newDisplayName" Label="ชื่อที่แสดง" /></MudItem>
+            <MudItem xs="12" sm="3"><MudTextField @bind-Value="newPassword" Label="รหัสชั่วคราว" HelperText="อย่างน้อย 8 ตัว" /></MudItem>
+            <MudItem xs="12" sm="2" Class="d-flex align-center">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateAsync" Disabled="busy">บันทึก</MudButton>
+            </MudItem>
+            <MudItem xs="12" Class="d-flex flex-wrap align-center mt-n2">
+                <MudText Typo="Typo.body2" Class="mr-2">เข้าโปรแกรมได้:</MudText>
+                @foreach (var (key, name) in ProgramNames)
+                {
+                    <MudCheckBox T="bool" Value="newPrograms.Contains(key)" ValueChanged="@(v => Toggle(newPrograms, key, v))" Label="@name" Dense="true" />
+                }
+                <MudCheckBox T="bool" @bind-Value="newCanViewPay" Label="ดูข้อมูลค่าจ้างได้" Dense="true" Class="ml-4" />
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+}
 
-<MudTable Items="users" Dense="true" Hover="true" Loading="users is null">
+<div class="users-stats">
+    <div><span>ผู้ใช้ทั้งหมด</span><strong>@(users?.Count ?? 0)</strong></div>
+    <div class="waiting"><span>รอเปลี่ยนรหัส</span><strong>@(users?.Count(u => u.IsActive && u.MustChangePassword) ?? 0)</strong></div>
+    <div><span>ปิดใช้งาน</span><strong>@(users?.Count(u => !u.IsActive) ?? 0)</strong></div>
+</div>
+
+<div class="users-filter">
+    <MudTextField @bind-Value="search" Immediate="true" Placeholder="ค้นหาชื่อ user หรือชื่อที่แสดง" Variant="Variant.Outlined" Margin="Margin.Dense"
+                  Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Clearable="true" Class="users-search" aria-label="ค้นหา user" />
+    @foreach (var (value, label) in Filters)
+    {
+        <button type="button" class="@($"user-chip {(activeFilter == value ? "on" : "")}")" aria-pressed="@(activeFilter == value ? "true" : "false")"
+                @onclick="() => activeFilter = value">@label</button>
+    }
+</div>
+
+<MudTable Items="Shown" Dense="true" Hover="true" Loading="users is null" Class="users-table">
     <HeaderContent>
-        <MudTh>ชื่อ user</MudTh>
-        <MudTh>ชื่อที่แสดง</MudTh>
+        <MudTh>ผู้ใช้</MudTh>
         <MudTh>สถานะ</MudTh>
-        @foreach (var (_, name) in ProgramNames)
-        {
-            <MudTh Style="text-align:center">@name</MudTh>
-        }
-        <MudTh>ดูข้อมูลค่าจ้างได้</MudTh>
-        <MudTh>แก้ล่าสุด</MudTh>
-        <MudTh></MudTh>
+        <MudTh>สิทธิ์เข้าโปรแกรม (กดเพื่อเปิด/ปิด)</MudTh>
+        <MudTh>จัดการ</MudTh>
     </HeaderContent>
     <RowTemplate>
-        <MudTd>@context.UserName</MudTd>
-        <MudTd>
-            @if (nameFor?.Id == context.Id)
-            {
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="0">
-                    <MudTextField @bind-Value="newName" Margin="Margin.Dense" MaxLength="UserAdminService.DisplayNameLength" Immediate="true" AutoFocus="true"
-                                  OnKeyUp="@(e => e.Key == "Enter" ? SaveNameAsync() : e.Key == "Escape" ? CancelName() : Task.CompletedTask)"
-                                  aria-label="@($"ชื่อที่แสดงใหม่ {context.UserName}")" />
-                    <MudIconButton Icon="@Icons.Material.Filled.Check" Size="Size.Small" Color="Color.Success" OnClick="SaveNameAsync" Disabled="busy" aria-label="บันทึกชื่อ" />
-                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="CancelName" aria-label="ยกเลิก" />
-                </MudStack>
-            }
-            else
-            {
-                @context.DisplayName
-                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="() => StartName(context)" Disabled="busy"
-                               aria-label="@($"แก้ชื่อที่แสดง {context.UserName}")" Title="แก้ชื่อที่แสดง" />
-            }
-        </MudTd>
-        <MudTd>
-            @if (!context.IsActive) { <MudChip T="string" Size="Size.Small" Color="Color.Default">ปิดใช้งาน</MudChip> }
-            else if (context.LockedUntil is { } until) { <MudChip T="string" Size="Size.Small" Color="Color.Error">ล็อกถึง @until.ToLocalTime().ToString("HH:mm") น.</MudChip> }
-            else { <MudChip T="string" Size="Size.Small" Color="Color.Success">ใช้งาน</MudChip> }
-            @if (context.MustChangePassword) { <MudChip T="string" Size="Size.Small" Color="Color.Warning">รอเปลี่ยนรหัส</MudChip> }
-        </MudTd>
-        @foreach (var (key, name) in ProgramNames)
-        {
-            <MudTd Style="text-align:center">
-                @if (!context.IsAdmin)
+        <MudTd DataLabel="ผู้ใช้">
+            <div class="@($"user-cell {(context.IsActive ? "" : "off")}")">
+                <span class="user-avatar" aria-hidden="true">@Initials(context.DisplayName)</span>
+                @if (nameFor?.Id == context.Id)
                 {
-                    <MudCheckBox T="bool" Value="context.Programs.Contains(key)" ValueChanged="@(v => SetProgramAsync(context, key, v))" Dense="true"
-                                 Disabled="busy" aria-label="@($"เข้าโปรแกรม{name} {context.UserName}")" />
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="0">
+                        <MudTextField @bind-Value="newName" Margin="Margin.Dense" MaxLength="UserAdminService.DisplayNameLength" Immediate="true" AutoFocus="true"
+                                      OnKeyUp="@(e => e.Key == "Enter" ? SaveNameAsync() : e.Key == "Escape" ? CancelName() : Task.CompletedTask)"
+                                      aria-label="@($"ชื่อที่แสดงใหม่ {context.UserName}")" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Check" Size="Size.Small" Color="Color.Success" OnClick="SaveNameAsync" Disabled="busy" aria-label="บันทึกชื่อ" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="CancelName" aria-label="ยกเลิก" />
+                    </MudStack>
                 }
-            </MudTd>
-        }
-        <MudTd>
+                else
+                {
+                    <div title="@($"แก้ล่าสุดโดย {context.UpdatedBy} {context.UpdatedAt.ToLocalTime().ToString("d/M/yyyy HH:mm", ThaiCulture)}")">
+                        <div class="user-display">@context.DisplayName</div>
+                        <div class="users-muted">@context.UserName</div>
+                    </div>
+                    <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Info" StartIcon="@Icons.Material.Filled.Edit" Class="user-rename"
+                               OnClick="() => StartName(context)" Disabled="busy" aria-label="@($"แก้ชื่อที่แสดง {context.UserName}")">แก้ชื่อ</MudButton>
+                }
+            </div>
+        </MudTd>
+        <MudTd DataLabel="สถานะ">
+            <div class="user-status">
+                @if (!context.IsActive) { <MudChip T="string" Size="Size.Small" Color="Color.Default">ปิดใช้งาน</MudChip> }
+                else if (context.LockedUntil is { } until) { <MudChip T="string" Size="Size.Small" Color="Color.Error">ล็อกถึง @until.ToLocalTime().ToString("HH:mm") น.</MudChip> }
+                else if (context.MustChangePassword) { <MudChip T="string" Size="Size.Small" Color="Color.Warning">รอเปลี่ยนรหัส</MudChip> }
+                else { <MudChip T="string" Size="Size.Small" Color="Color.Success">ใช้งาน</MudChip> }
+            </div>
+        </MudTd>
+        <MudTd DataLabel="สิทธิ์">
             @if (context.IsAdmin)
             {
-                <MudText Typo="Typo.caption">ไม่มีสิทธิ์</MudText>
+                <span class="users-muted">ผู้ดูแลระบบ — จัดการ user และประวัติ ไม่เข้าโปรแกรมงาน</span>
             }
             else
             {
-                <MudCheckBox T="bool" Value="context.CanViewPay" ValueChanged="@(v => SetCanViewPayAsync(context, v))" Dense="true"
-                             Disabled="busy" aria-label="@($"ดูข้อมูลค่าจ้างได้ {context.UserName}")" />
+                <div class="user-perms">
+                    @foreach (var (key, name) in ProgramNames)
+                    {
+                        var on = context.Programs.Contains(key);
+                        <button type="button" class="@($"user-chip {(on ? "on" : "")}")" aria-pressed="@(on ? "true" : "false")" disabled="@busy"
+                                aria-label="@($"เข้าโปรแกรม{name} {context.UserName}")" @onclick="() => SetProgramAsync(context, key, !on)">
+                            @name
+                        </button>
+                    }
+                    <button type="button" class="@($"user-chip pay {(context.CanViewPay ? "on" : "")}")" aria-pressed="@(context.CanViewPay ? "true" : "false")" disabled="@busy"
+                            aria-label="@($"ดูข้อมูลค่าจ้างได้ {context.UserName}")" @onclick="() => SetCanViewPayAsync(context, !context.CanViewPay)">
+                        ดูค่าจ้าง
+                    </button>
+                </div>
             }
         </MudTd>
-        <MudTd>@context.UpdatedBy @context.UpdatedAt.ToLocalTime().ToString("d/M/yyyy HH:mm", ThaiCulture)</MudTd>
-        <MudTd Style="text-align:right">
-            <MudButton Size="Size.Small" OnClick="() => StartTempPassword(context)" Disabled="busy">ตั้งรหัสชั่วคราว</MudButton>
-            @if (!context.IsAdmin)
-            {
-                <MudButton Size="Size.Small" Color="@(context.IsActive ? Color.Error : Color.Success)"
-                           OnClick="() => SetActiveAsync(context, !context.IsActive)" Disabled="busy">
-                    @(context.IsActive ? "ปิดใช้งาน" : "เปิดใช้งาน")
-                </MudButton>
-                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete"
-                           OnClick="() => DeleteAsync(context)" Disabled="busy" aria-label="@($"ลบ {context.UserName} ออกจากระบบ")">ลบออกจากระบบ</MudButton>
-            }
+        <MudTd DataLabel="จัดการ">
+            <div class="row-actions">
+                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info" StartIcon="@Icons.Material.Filled.Key"
+                           OnClick="() => StartTempPassword(context)" Disabled="busy" title="ตั้งรหัสชั่วคราว"
+                           aria-label="@($"ตั้งรหัสชั่วคราว {context.UserName}")">ตั้งรหัส</MudButton>
+                @if (!context.IsAdmin)
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Class="row-toggle" Color="@(context.IsActive ? Color.Warning : Color.Success)"
+                               StartIcon="@(context.IsActive ? Icons.Material.Filled.Block : Icons.Material.Filled.CheckCircle)"
+                               OnClick="() => SetActiveAsync(context, !context.IsActive)" Disabled="busy">
+                        @(context.IsActive ? "ปิดใช้งาน" : "เปิดใช้งาน")
+                    </MudButton>
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete"
+                               OnClick="() => DeleteAsync(context)" Disabled="busy" title="ลบออกจากระบบ"
+                               aria-label="@($"ลบ {context.UserName} ออกจากระบบ")">ลบ</MudButton>
+                }
+            </div>
         </MudTd>
     </RowTemplate>
+    <NoRecordsContent>
+        <MudText Class="users-muted">ไม่พบ user ที่ค้นหา</MudText>
+    </NoRecordsContent>
 </MudTable>
 
 @if (tempFor is { } target)
@@ -121,6 +160,25 @@
     private IReadOnlyList<UserSummary>? users;
     private string newUserName = "", newDisplayName = "", newPassword = "";
     private bool newCanViewPay;
+    private bool adding;
+    private string? search = "";
+    private bool? activeFilter;
+    private static readonly (bool? Value, string Label)[] Filters = [(null, "ทั้งหมด"), (true, "ใช้งาน"), (false, "ปิดใช้งาน")];
+
+    private IEnumerable<UserSummary> Shown => (users ?? []).Where(u =>
+        (activeFilter is null || u.IsActive == activeFilter) &&
+        (string.IsNullOrWhiteSpace(search) ||
+         u.UserName.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) ||
+         u.DisplayName.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>The first two characters as read (a Thai consonant keeps its vowel and tone marks).</summary>
+    private static string Initials(string name)
+    {
+        var letters = System.Globalization.StringInfo.GetTextElementEnumerator(name);
+        var text = "";
+        for (var i = 0; i < 2 && letters.MoveNext(); i++) text += letters.GetTextElement();
+        return text;
+    }
     private readonly HashSet<string> newPrograms = [];
 
     /// <summary>ADR 0005: the programs' short names, as on the sheet "จำนวนคนใช้ program", in chooser order.</summary>
@@ -150,7 +208,7 @@
     private Task CreateAsync() => RunAsync(
         s => s.CreateAsync(newUserName, newDisplayName, newPassword, newCanViewPay, newPrograms),
         $"เพิ่ม user {newUserName.Trim()} แล้ว",
-        () => { newUserName = newDisplayName = newPassword = ""; newCanViewPay = false; newPrograms.Clear(); });
+        () => { newUserName = newDisplayName = newPassword = ""; newCanViewPay = false; newPrograms.Clear(); adding = false; });
 
     private Task SetProgramAsync(UserSummary user, string key, bool allowed)
     {
