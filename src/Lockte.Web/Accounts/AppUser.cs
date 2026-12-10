@@ -6,7 +6,7 @@ namespace Lockte.Web.Accounts;
 /// <summary>
 /// ผู้ใช้ระบบ (#39): ชื่อ user ตั้งเอง + ชื่อที่แสดง ไม่ผูกทะเบียนพนักงาน ไม่มี role (มีเพียงธง "ดูข้อมูลค่าจ้างได้" ต่อ user, #277,
 /// และสิทธิ์เข้าโปรแกรมต่อ user, ADR 0005).
-/// Never deleted — deactivated instead so the change history still names the person.
+/// Deactivated, or deleted by the admin; the change history keeps the user name as text either way.
 /// </summary>
 public sealed class AppUser : IdentityUser, IAudited
 {

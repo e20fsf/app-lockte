@@ -3,6 +3,7 @@
 @using Lockte.SharedKernel.Persistence
 @inject ScopedServices Services
 @inject ISnackbar Snackbar
+@inject IDialogService Dialogs
 
 <PageTitle>จัดการ user — LOCKTE</PageTitle>
 <h1 class="mb-4">จัดการ user</h1>
@@ -96,6 +97,8 @@
                            OnClick="() => SetActiveAsync(context, !context.IsActive)" Disabled="busy">
                     @(context.IsActive ? "ปิดใช้งาน" : "เปิดใช้งาน")
                 </MudButton>
+                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete"
+                           OnClick="() => DeleteAsync(context)" Disabled="busy" aria-label="@($"ลบ {context.UserName} ออกจากระบบ")">ลบออกจากระบบ</MudButton>
             }
         </MudTd>
     </RowTemplate>
@@ -167,6 +170,17 @@
         s => s.SetActiveAsync(user.Id, active, user.RowVersion),
         active ? $"เปิดใช้งาน {user.UserName} แล้ว" : $"ปิดใช้งาน {user.UserName} แล้ว");
 
+    private async Task DeleteAsync(UserSummary user)
+    {
+        var yes = await Dialogs.ShowMessageBoxAsync("ลบ user ออกจากระบบ",
+            $"ลบ {user.UserName} ({user.DisplayName}) ออกจากระบบ? ลบแล้วกู้คืนไม่ได้ (ข้อมูลที่ user นี้บันทึกไว้และประวัติการแก้ไขยังอยู่) ถ้าต้องการห้ามเข้าระบบชั่วคราว ให้ใช้ \"ปิดใช้งาน\"",
+            yesText: "ลบ", cancelText: "ยกเลิก");
+        if (yes != true) return;
+        tempFor = null;
+        nameFor = null;
+        await RunAsync(s => s.DeleteAsync(user.Id, user.RowVersion), $"ลบ {user.UserName} ออกจากระบบแล้ว");
+    }
+
     private void StartName(UserSummary user)
     {
         nameFor = user;
@@ -181,7 +195,7 @@
 
     private Task SaveNameAsync() => RunAsync(
         s => s.SetDisplayNameAsync(nameFor!.Id, newName, nameFor.RowVersion),
-        $"แก้ชื่อที่แสดงของ {nameFor!.UserName} เป็น {newName.Trim()} แล้ว (แถบหัวเปลี่ยนเมื่อเข้าระบบใหม่)",
+        $"แก้ชื่อที่แสดงของ {nameFor!.UserName} เป็น {UserAdminService.NormalizeDisplayName(newName)} แล้ว (แถบหัวเปลี่ยนเมื่อเข้าระบบใหม่)",
         () => nameFor = null);
 
     private void StartTempPassword(UserSummary user)
