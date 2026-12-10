@@ -1,4 +1,4 @@
-@* RPT-10 ใบรายงานผลผลิตประจำวัน (P_REP<แผนก>2), ระดับ B on A4 นอน, one page per report: the head — "เลขที่ …", "แผนก …", "วัน…ที่ …", เครื่อง — then the table, the lines of one machine together (กะ, ชม., ที่, the two material lots with the labels of the department,
+@* RPT-10 ใบรายงานผลผลิตประจำวัน (P_REP<แผนก>2), ระดับ B on A4 นอน, one page per report: the head — "เลขที่ …", "แผนก …", "วัน…ที่ …", เครื่อง — then the table with a line round every cell (แก้ไขเว็ป4), the lines of one machine together (กะ, ชม., ที่, the two material lots with the labels of the department,
    รหัส, ชื่อผลผลิต, หน่วย, จำนวนดี, จำนวนเสีย, จำนวนทั้งหมด (1 decimal), รหัสพิมพ์, ล็อตการผลิต, พนักงาน), "รวม Σดี Σเสีย Σทั้งหมด เปอร์เซ็นต์เสีย" of the machine and "รวมทั้งหมด … เปอร์เซ็นต์เสียรวม  ผ่าน/ไม่ผ่าน ไม่เกิน <เป้า>"
    (the target of the department; none for บรรจุ). The legacy printed "ผ่านไม่เกิน" run together: here it is spaced. The sign line: ผู้รายงาน / หัวหน้าแผนก / หัวหน้าแผนกรับโอน / หัวหน้าแผนกประกันคุณภาพ / ผู้จัดการฝ่าย. *@
 @if (Report.Slips.Count == 0)
@@ -19,7 +19,7 @@ else
                     <td style="text-align:right"><b>เลขที่ @slip.ReportNo</b></td>
                 </tr>
             </table>
-            <table>
+            <table class="grid">
                 <colgroup>
                     <col style="width:4%" /><col style="width:4%" /><col style="width:3%" /><col style="width:10%" /><col style="width:10%" /><col style="width:7%" /><col style="width:19%" />
                     <col style="width:4%" /><col style="width:7%" /><col style="width:6%" /><col style="width:7%" /><col style="width:7%" /><col style="width:8%" /><col style="width:4%" />
@@ -70,7 +70,6 @@ else
                         <td class="num"><b>@slip.Total.ToString("#,##0.0")</b></td>
                         <td colspan="3"><b>เปอร์เซ็นต์เสียรวม @(slip.RejectPercent is { } q ? ReportText.Decimal2(q) : "-")@(slip.Passed is { } passed ? $"   {(passed ? "ผ่าน" : "ไม่ผ่าน")} ไม่เกิน {slip.Department.RejectTargetPercent:0.##}" : "")</b></td>
                     </tr>
-                    <tr><td colspan="14" class="end"></td></tr>
                 </tbody>
             </table>
             <Lockte.Web.Reports.Hr.SignatureBoxes Labels="@(["ผู้รายงาน", "หัวหน้าแผนก", "หัวหน้าแผนกรับโอน", "หัวหน้าแผนกประกันคุณภาพ", "ผู้จัดการฝ่าย"])" />

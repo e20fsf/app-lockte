@@ -52,7 +52,7 @@ else
     </MudPaper>
     <MudPaper Outlined="true" Class="pa-4 mb-3" Style="max-width:56rem">
         <MudText Typo="Typo.h6">คู่มือวิธีการที่ใช้เลขที่ (RPT-03 สอบเทียบภายใน)</MudText>
-        <MudText Typo="Typo.caption">พิมพ์ลงช่อง "คู่มือวิธีการที่ใช้เลขที่" ของบันทึกผลทุกใบของชนิดนั้น (JIG พิมพ์ WI-QA049 ตามแบบเดิม) — ถ้าเครื่องมือวัดตัวใดมีเลขของตัวเอง (ในหน้าแก้ไขเครื่องมือ) จะพิมพ์เลขของตัวนั้นแทน ว่าง = ไม่พิมพ์</MudText>
+        <MudText Typo="Typo.caption">พิมพ์ลงช่อง "คู่มือวิธีการที่ใช้เลขที่" ของบันทึกผลทุกใบของชนิดนั้น (JIG พิมพ์ WI-QA049 ตามแบบเดิม) — ถ้าเครื่องมือวัดตัวใดมีเลขของตัวเอง (ในหน้าแก้ไขเครื่องมือ) จะพิมพ์เลขของตัวนั้นแทน ว่าง = ไม่พิมพ์ · เพรสเซอร์เกจและตัวควบคุมอุณหภูมิมีใบเดียวสำหรับทุกเครื่อง: ถ้าเลขที่กรอกในเครื่องตรงกันจะพิมพ์เลขนั้น ถ้าต่างกันจะพิมพ์เลขในช่องนี้</MudText>
         <MudStack Row="true" Spacing="2" Class="mt-2" Wrap="Wrap.Wrap">
             <MudTextField @bind-Value="form.ManualCaliper" Label="เวอร์เนีย, ไฮเกจ, ไมโครมิเตอร์" MaxLength="CalibSettingsRegistry.ShortTextLength" Style="max-width:14rem" />
             <MudTextField @bind-Value="form.ManualScale" Label="เครื่องชั่ง" MaxLength="CalibSettingsRegistry.ShortTextLength" Style="max-width:14rem" />

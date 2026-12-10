@@ -2,6 +2,7 @@ using Lockte.Calib;
 using Lockte.SharedKernel.Persistence;
 using Lockte.Web.Audit;
 using Lockte.Web.Reports;
+using Microsoft.EntityFrameworkCore;
 
 namespace Lockte.Web.Tests;
 
@@ -116,6 +117,28 @@ public sealed class JigSheetTests(LocalDbFixture db)
         }
         Assert.Equal("WI-QA049-4/2550 ฉบับที่ 2", await AsQaAsync(s => s.Get<DocumentNumberService>().PrintedTextAsync("JIG-Z-4")));
         Assert.Equal("WI-QA049-35/2560 ฉบับที่ 2", await AsQaAsync(s => s.Get<DocumentNumberService>().PrintedTextAsync("JIG-G-35")));
+    }
+
+    [Fact] // a database upgraded through #478 had only P1 on grinding 068 and 168: the repair adds P2 and P3 once, and leaves any other sheet alone
+    public async Task Grinding_068_and_168_left_with_only_P1_get_P2_and_P3_back()
+    {
+        await using var scope = db.Scope();
+        var calib = scope.Get<Lockte.Calib.Data.CalibDbContext>().Database;
+        await calib.ExecuteSqlRawAsync("""
+            DELETE p FROM calib.JigInspectionPoints p JOIN calib.JigInspectionSheets s ON s.Id = p.SheetId
+            WHERE s.[Type] = N'Grinding' AND s.ModelKey IN (N'068', N'168') AND p.Label <> N'P1';
+            """);
+        Assert.Single((await SheetAsync(JigSheetType.Grinding, "068")).Points);
+
+        await calib.ExecuteSqlRawAsync(Lockte.Calib.Data.Migrations.JigGrindingPoints068168.RepairSql);
+        await calib.ExecuteSqlRawAsync(Lockte.Calib.Data.Migrations.JigGrindingPoints068168.RepairSql);
+
+        foreach (var model in new[] { "068", "168", "ATTILA" })
+        {
+            var seed = JigInspectionSeed.Sheets.Single(s => s.Type == JigSheetType.Grinding && s.ModelKey == model);
+            Assert.Equal(seed.Points.Select(p => (p.Label, p.Kind, p.Value, p.Tolerance, p.ToleranceValue)),
+                (await SheetAsync(JigSheetType.Grinding, model)).Points.Select(p => (p.Label, p.Kind, p.Value, p.Tolerance, p.ToleranceValue)));
+        }
     }
 
     [Fact]

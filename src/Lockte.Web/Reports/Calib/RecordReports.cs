@@ -13,11 +13,17 @@ public static class RecordReports
 
     /// <summary>
     /// The one sheet of เพรสเซอร์เกจ / ตัวควบคุมอุณหภูมิ: the name, the range and the limit are what the settings hold (the legacy printed <c>50 - 150 Kg/cm²</c> and <c>190 - 210 °C</c> for every
-    /// instrument whatever its own range — Q-13), หมายเลข "ทุกเครื่อง", and the calibrator and company boxes empty.
+    /// instrument whatever its own range — Q-13), หมายเลข "ทุกเครื่อง", and the calibrator and company boxes empty. The manual number is the one typed on the
+    /// instruments of the kind (<paramref name="ownManuals"/>) when they agree, else the one of the settings, else every number typed.
     /// </summary>
-    public static RecordHead FixedHead(InstrumentKind kind, CalibSettingsDto settings) => kind == InstrumentKind.PressureGauge
-        ? new RecordHead(settings.PressureGaugeName, AllMachines, settings.PressureGaugeRange, settings.PressureGaugeLimit, null, null, null, false, RecordForm.Manual(null, settings.ManualPressureGauge))
-        : new RecordHead(settings.TempControlName, AllMachines, settings.TempControlRange, settings.TempControlLimit, null, null, null, false, RecordForm.Manual(null, settings.ManualTempControl));
+    public static RecordHead FixedHead(InstrumentKind kind, CalibSettingsDto settings, IEnumerable<string?>? ownManuals = null)
+    {
+        var own = (ownManuals ?? []).Where(m => !string.IsNullOrWhiteSpace(m)).Select(m => m!.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
+        var manual = RecordForm.Manual(own.Count == 1 ? own[0] : null, KindManual(kind, settings)) ?? RecordForm.Manual(string.Join(", ", own), null);
+        return kind == InstrumentKind.PressureGauge
+            ? new RecordHead(settings.PressureGaugeName, AllMachines, settings.PressureGaugeRange, settings.PressureGaugeLimit, null, null, null, false, manual)
+            : new RecordHead(settings.TempControlName, AllMachines, settings.TempControlRange, settings.TempControlLimit, null, null, null, false, manual);
+    }
 
     /// <summary>The manual number the settings hold for the internal kinds printed from the register (#476).</summary>
     public static string? KindManual(InstrumentKind kind, CalibSettingsDto settings) => kind switch
@@ -39,7 +45,7 @@ public static class RecordReports
             if (InstrumentKindInfo.Find(kind) is not { } info || !(IsPerInstrument(info.Kind) || IsFixed(info.Kind))) return Results.NotFound("ไม่พบชนิดเครื่องมือวัด");
             IReadOnlyList<RecordHead> heads;
             var calibSettings = await settings.GetAsync();
-            if (IsFixed(info.Kind)) heads = [FixedHead(info.Kind, calibSettings)];
+            if (IsFixed(info.Kind)) heads = [FixedHead(info.Kind, calibSettings, (await instruments.ListAsync(info.Kind)).Select(i => i.ManualNo))];
             else
             {
                 var rows = await instruments.ListAsync(info.Kind);
