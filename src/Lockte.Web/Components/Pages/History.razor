@@ -7,98 +7,206 @@
 @inject ScopedServices Services
 
 @* หน้าค้นประวัติ (#39, #43): admin only (the ประวัติการแก้ไข button is hidden from everyone else).
-   Read-only — history cannot be deleted. *@
+   Read-only — history cannot be deleted. One line per thing somebody did (HistoryStory), grouped by day. *@
 <PageTitle>ประวัติการแก้ไข — LOCKTE</PageTitle>
 <h1 class="mb-4">ประวัติการแก้ไข</h1>
 
-<MudPaper Class="pa-4 mb-4" Outlined="true">
+<MudPaper Class="pa-4 mb-3" Outlined="true">
     <MudGrid Spacing="2">
-        <MudItem xs="6" sm="2"><MudDatePicker @bind-Date="from" Label="ตั้งแต่วันที่" Culture="ThaiCulture" DateFormat="d/M/yyyy" Converter="ThaiDateConverter.Instance" Clearable="true" Error="DateRangeRule.IsInvalid(from, to)" ErrorText="@DateRangeRule.Message" /></MudItem>
-        <MudItem xs="6" sm="2"><MudDatePicker @bind-Date="to" Label="ถึงวันที่" Culture="ThaiCulture" DateFormat="d/M/yyyy" Converter="ThaiDateConverter.Instance" Clearable="true" Error="DateRangeRule.IsInvalid(from, to)" /></MudItem>
-        <MudItem xs="12" sm="2"><MudTextField @bind-Value="userName" Label="ผู้แก้ (ชื่อ user)" Clearable="true" /></MudItem>
-        <MudItem xs="12" sm="2">
-            <MudSelect T="string" @bind-Value="table" Label="ตาราง" Clearable="true">
-                @foreach (var t in tables)
+        <MudItem xs="12" sm="4">
+            <MudSelect T="string" Value="userName" ValueChanged="@(v => { userName = v; return SearchAsync(); })" Label="ผู้แก้ (เลือก user)" Placeholder="ทุกคน" Clearable="true">
+                @foreach (var (name, label) in editors)
                 {
-                    <MudSelectItem Value="t">@t</MudSelectItem>
+                    <MudSelectItem T="string" Value="@name">@label</MudSelectItem>
                 }
             </MudSelect>
         </MudItem>
-        <MudItem xs="12" sm="2"><MudTextField @bind-Value="rowKey" Label="รหัสรายการ" HelperText="เช่น รหัสพนักงาน" Clearable="true" /></MudItem>
-        <MudItem xs="12" sm="2" Class="d-flex align-center">
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SearchAsync" Disabled="busy || DateRangeRule.IsInvalid(from, to)" StartIcon="@Icons.Material.Filled.Search">ค้นหา</MudButton>
+        <MudItem xs="12" sm="4">
+            <MudSelect T="string" Value="table" ValueChanged="@(v => { table = v; return SearchAsync(); })" Label="ประเภทข้อมูล" Placeholder="ทั้งหมด" Clearable="true">
+                @foreach (var t in tables)
+                {
+                    <MudSelectItem T="string" Value="@t">@t</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <MudTextField T="string" Value="rowKey" ValueChanged="@(v => { rowKey = v; return SearchAsync(); })" Label="ค้นหารหัสรายการ" HelperText="เช่น รหัสพนักงาน เลขที่ใบสั่งซื้อ แล้วกด Enter" Clearable="true" />
         </MudItem>
     </MudGrid>
+    <div class="history-chips">
+        @foreach (var (value, label) in Kinds)
+        {
+            <button type="button" class="@($"history-chip {(logins == value ? "on" : "")}")" aria-pressed="@(logins == value ? "true" : "false")"
+                    @onclick="() => { logins = value; return SearchAsync(); }">@label</button>
+        }
+        <span class="history-gap"></span>
+        @foreach (var (days, label) in Periods)
+        {
+            <button type="button" class="@($"history-chip {(period == days ? "on" : "")}")" aria-pressed="@(period == days ? "true" : "false")"
+                    @onclick="() => SetPeriodAsync(days)">@label</button>
+        }
+    </div>
+    @if (period is null)
+    {
+        <MudGrid Spacing="2" Class="mt-1">
+            <MudItem xs="6" sm="3"><MudDatePicker Date="from" DateChanged="@(v => { from = v; return SearchAsync(); })" Label="ตั้งแต่วันที่" Culture="ThaiCulture" DateFormat="d/M/yyyy" Converter="ThaiDateConverter.Instance" Clearable="true" Error="DateRangeRule.IsInvalid(from, to)" ErrorText="@DateRangeRule.Message" /></MudItem>
+            <MudItem xs="6" sm="3"><MudDatePicker Date="to" DateChanged="@(v => { to = v; return SearchAsync(); })" Label="ถึงวันที่" Culture="ThaiCulture" DateFormat="d/M/yyyy" Converter="ThaiDateConverter.Instance" Clearable="true" Error="DateRangeRule.IsInvalid(from, to)" /></MudItem>
+        </MudGrid>
+    }
 </MudPaper>
 
-@if (rows is { Count: HistoryService.DefaultMax })
+@if (busy)
 {
-    <MudAlert Severity="Severity.Info" Class="mb-2">แสดง @HistoryService.DefaultMax รายการล่าสุด — กรองให้แคบลงเพื่อดูรายการที่เก่ากว่า</MudAlert>
+    <MudProgressLinear Indeterminate="true" Class="mb-2" />
 }
 
-<MudTable Items="rows" Dense="true" Hover="true" Loading="busy" Breakpoint="Breakpoint.Sm">
-    <HeaderContent>
-        <MudTh>เวลา</MudTh>
-        <MudTh>ผู้แก้</MudTh>
-        <MudTh>ตาราง</MudTh>
-        <MudTh>รหัสรายการ</MudTh>
-        <MudTh>การกระทำ</MudTh>
-        <MudTh>ช่อง</MudTh>
-        <MudTh>ค่าเดิม</MudTh>
-        <MudTh>ค่าใหม่ / รายละเอียด</MudTh>
-    </HeaderContent>
-    <RowTemplate>
-        <MudTd DataLabel="เวลา" Style="white-space:nowrap">@context.At.ToLocalTime().ToString("d/M/yyyy HH:mm:ss", ThaiCulture)</MudTd>
-        <MudTd DataLabel="ผู้แก้">@context.UserName</MudTd>
-        <MudTd DataLabel="ตาราง">@context.Table</MudTd>
-        <MudTd DataLabel="รหัสรายการ">@context.RowKey</MudTd>
-        <MudTd DataLabel="การกระทำ">@(context.Kind == HistoryKind.Event ? $"งาน: {context.Action}" : context.Action)</MudTd>
-        <MudTd DataLabel="ช่อง">@context.Column</MudTd>
-        <MudTd DataLabel="ค่าเดิม">@context.OldValue</MudTd>
-        <MudTd DataLabel="ค่าใหม่ / รายละเอียด">@NewOrDetail(context)</MudTd>
-    </RowTemplate>
-    <NoRecordsContent>
-        <MudText>ไม่พบประวัติตามเงื่อนไข</MudText>
-    </NoRecordsContent>
-</MudTable>
+@if (items is not null)
+{
+    <p class="history-summary">
+        @(userName is null ? "ทุกคน" : editors.FirstOrDefault(e => e.Name == userName).Label ?? userName) · @items.Count.ToString("N0") รายการ
+        @if (logins != true)
+        {
+            <text>(เพิ่ม @Count(HistoryTag.Added) · แก้ไข @Count(HistoryTag.Modified) · ลบ @Count(HistoryTag.Deleted))</text>
+        }
+    </p>
+
+    @if (truncated)
+    {
+        <MudAlert Severity="Severity.Info" Class="mb-2">แสดงเฉพาะรายการล่าสุด — เลือกช่วงวันที่หรือ user ให้แคบลงเพื่อดูรายการที่เก่ากว่า</MudAlert>
+    }
+
+    @if (items.Count == 0)
+    {
+        <MudPaper Class="pa-6 text-center" Outlined="true"><MudText>ไม่พบประวัติตามเงื่อนไข</MudText></MudPaper>
+    }
+
+    @foreach (var day in items.GroupBy(i => i.At.ToLocalTime().Date))
+    {
+        <h2 class="history-day">@DayName(day.Key)</h2>
+        <div class="history-list">
+            @foreach (var item in day)
+            {
+                var (css, label) = Tag(item.Tag);
+                @if (item.Details.Count == 0)
+                {
+                    <div class="history-line">
+                        <span class="history-time">@item.At.ToLocalTime().ToString("HH:mm", ThaiCulture)</span>
+                        <span class="@($"history-tag {css}")">@label</span>
+                        <span class="history-user" title="@item.UserName">@item.UserName</span>
+                        <span class="history-text">@item.Text</span>
+                    </div>
+                }
+                else
+                {
+                    <details @key="item">
+                        <summary class="history-line">
+                            <span class="history-time">@item.At.ToLocalTime().ToString("HH:mm", ThaiCulture)</span>
+                            <span class="@($"history-tag {css}")">@label</span>
+                            <span class="history-user" title="@item.UserName">@item.UserName</span>
+                            <span class="history-text">@item.Text</span>
+                            <span class="history-more">รายละเอียด ▾</span>
+                        </summary>
+                        <dl class="history-details">
+                            @foreach (var line in item.Details)
+                            {
+                                <dt>@line.Label</dt>
+                                <dd>@line.Value</dd>
+                            }
+                        </dl>
+                    </details>
+                }
+            }
+        </div>
+    }
+}
 
 @code {
-    private static readonly CultureInfo ThaiCulture = new("th-TH");
+    /// <summary>History rows read at a time; a save of one record takes one row per column.</summary>
+    private const int MaxRows = 2000;
 
+    private static readonly CultureInfo ThaiCulture = new("th-TH");
+    private static readonly (bool? Logins, string Label)[] Kinds = [(false, "การแก้ไขข้อมูล"), (true, "การเข้าระบบ"), (null, "ทั้งหมด")];
+    /// <summary>Days back from today; null = the user picks the dates.</summary>
+    private static readonly (int? Days, string Label)[] Periods = [(0, "วันนี้"), (7, "7 วัน"), (30, "30 วัน"), (null, "กำหนดเอง")];
+
+    private bool? logins = false;
+    private int? period = 7;
     private DateTime? from = DateTime.Today.AddDays(-7);
     private DateTime? to = DateTime.Today;
     private string? userName, table, rowKey;
     private IReadOnlyList<string> tables = [];
-    private IReadOnlyList<HistoryRow>? rows;
+    private IReadOnlyList<(string Name, string Label)> editors = [];
+    private IReadOnlyList<HistoryItem>? items;
+    private bool truncated;
     private bool busy;
+    private int searchNo;
 
     protected override async Task OnInitializedAsync()
     {
-        tables = await Services.RunAsync<HistoryService, IReadOnlyList<string>>(h => h.TablesAsync());
+        tables = (await Services.RunAsync<HistoryService, IReadOnlyList<string>>(h => h.TablesAsync()))
+            .Where(t => t != HistoryService.LoginTable).ToList();
+
+        // Accounts first with their ชื่อที่แสดง, then whoever else is in the history (deleted users).
+        var accounts = await Services.RunAsync<UserAdminService, IReadOnlyList<UserSummary>>(s => s.ListAsync());
+        var others = (await Services.RunAsync<HistoryService, IReadOnlyList<string>>(h => h.EditorsAsync()))
+            .Except(accounts.Select(a => a.UserName), StringComparer.OrdinalIgnoreCase);
+        editors = accounts.Select(a => (a.UserName, $"{a.DisplayName} ({a.UserName})"))
+            .Concat(others.Select(n => (n, n))).ToList();
+
         await SearchAsync();
+    }
+
+    private Task SetPeriodAsync(int? days)
+    {
+        period = days;
+        if (days is { } d)
+        {
+            from = DateTime.Today.AddDays(-d);
+            to = DateTime.Today;
+        }
+        return SearchAsync();
     }
 
     private async Task SearchAsync()
     {
+        if (DateRangeRule.IsInvalid(from, to)) return;
+        // Filters search as they change, so an older search can finish after a newer one: only the newest is shown.
+        var mine = ++searchNo;
         busy = true;
         try
         {
             var filter = new HistoryFilter(
                 from is { } f ? DateOnly.FromDateTime(f) : null,
                 to is { } t ? DateOnly.FromDateTime(t) : null,
-                userName, table, rowKey);
-            rows = await Services.RunAsync<HistoryService, IReadOnlyList<HistoryRow>>(h => h.SearchAsync(filter));
+                userName, table, rowKey, MaxRows, logins);
+            var rows = await Services.RunAsync<HistoryService, IReadOnlyList<HistoryRow>>(h => h.SearchAsync(filter));
+            if (mine != searchNo) return;
+            var found = HistoryStory.Tell(rows);
+            truncated = rows.Count == MaxRows;
+            // the oldest entry of a cut-off result may be missing some of its columns
+            items = truncated && found.Count > 1 ? found.Take(found.Count - 1).ToList() : found;
         }
         finally
         {
-            busy = false;
+            if (mine == searchNo) busy = false;
         }
     }
 
-    private static string? NewOrDetail(HistoryRow row) => row.Kind switch
+    private int Count(HistoryTag tag) => items!.Count(i => i.Tag == tag);
+
+    private static string DayName(DateTime day)
     {
-        HistoryKind.Change => row.NewValue,
-        _ when row.RowCount is { } n => $"{row.Detail} ({n:N0} แถว)",
-        _ => row.Detail,
+        var date = day.ToString("d MMMM yyyy", ThaiCulture);
+        return day == DateTime.Today ? $"วันนี้ {date}" : day == DateTime.Today.AddDays(-1) ? $"เมื่อวาน {date}" : date;
+    }
+
+    private static (string Css, string Label) Tag(HistoryTag tag) => tag switch
+    {
+        HistoryTag.Added => ("added", "เพิ่ม"),
+        HistoryTag.Modified => ("modified", "แก้ไข"),
+        HistoryTag.Deleted => ("deleted", "ลบ"),
+        HistoryTag.Job => ("job", "งาน"),
+        HistoryTag.Login => ("job", "เข้าระบบ"),
+        _ => ("deleted", "ไม่สำเร็จ"),
     };
 }

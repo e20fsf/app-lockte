@@ -18,6 +18,33 @@ public sealed class HistoryTests(LocalDbFixture db)
     private static string NewCode() => "W" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
 
     [Fact]
+    public async Task Logins_can_be_left_out_or_shown_alone_and_the_editor_list_keeps_deleted_users()
+    {
+        var userName = Users.NewName();
+        await using (var admin = db.Scope(AppUser.AdminUserName))
+            await admin.Get<UserAdminService>().CreateAsync(userName, "สมชาย", "temp1234");
+        await using (var self = db.Scope(userName))
+        {
+            var accounts = self.Get<AccountService>();
+            var login = await accounts.CheckLoginAsync(userName, "temp1234");
+            await accounts.ChangePasswordAsync(login.UserId!, "temp1234", "my own pass");
+            await self.Get<HistoryService>().RecordLoginAsync(userName, true, "test");
+        }
+        await using (var admin = db.Scope(AppUser.AdminUserName))
+        {
+            var service = admin.Get<UserAdminService>();
+            var user = await Users.FindAsync(service, userName);
+            await service.DeleteAsync(user.Id, user.RowVersion);
+        }
+
+        Assert.All(await SearchAsync(new(RowKey: userName, Logins: true)), r => Assert.Equal(HistoryKind.Login, r.Kind));
+        Assert.NotEmpty(await SearchAsync(new(RowKey: userName, Logins: true)));
+        Assert.DoesNotContain(await SearchAsync(new(RowKey: userName, Logins: false)), r => r.Kind == HistoryKind.Login);
+        await using var scope = db.Scope();
+        Assert.Contains(userName, await scope.Get<HistoryService>().EditorsAsync());
+    }
+
+    [Fact]
     public async Task Adding_a_user_records_each_value_with_who_did_it()
     {
         var userName = Users.NewName();
