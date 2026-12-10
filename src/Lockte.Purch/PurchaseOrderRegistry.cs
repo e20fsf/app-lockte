@@ -377,7 +377,8 @@ public sealed class PurchaseOrderDirectory(PurchDbContext db)
     {
         var term = text?.Trim();
         return await db.PurchaseOrders.AsNoTracking().Where(o => string.IsNullOrEmpty(term) || o.OrderNo.Contains(term))
-            .OrderByDescending(o => o.OrderNo.Length).ThenByDescending(o => o.OrderNo).Take(max)
+            // by the length of the number itself: a split order's "-2" must not lift it above every newer number
+            .OrderByDescending(o => (o.OrderNo + "-").IndexOf("-")).ThenByDescending(o => o.OrderNo).Take(max)
             .Select(o => new PurchaseOrderSummary(o.Id, o.OrderNo, o.OrderDate, o.SupplierName, o.Lines.Count, o.Total)).ToListAsync();
     }
 

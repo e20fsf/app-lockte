@@ -18,7 +18,7 @@ else
             {
                 var r = Report.Rows[i];
                 <tr>
-                    <td class="num">@(i + 1)</td><td>@ReportText.Date(r.ReceiveDate)</td><td>@r.SupplierName</td><td>@r.OrderNo</td>
+                    <td class="num">@(i + 1)</td><td>@ReportText.Date(r.ReceiveDate)</td><td>@r.SupplierName</td><td>@PurchaseOrderNo.Shown(r.OrderNo)</td>
                     <td class="num">@ReportText.Decimal2(r.Quantity)</td><td>@r.Unit</td><td class="num">@ReportText.Decimal2(r.UnitPrice)</td><td class="num">@ReportText.Decimal2(r.Amount)</td>
                 </tr>
             }

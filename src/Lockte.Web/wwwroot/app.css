@@ -194,3 +194,8 @@ a.program-card:hover { border-color: var(--lk-hover-line); box-shadow: var(--lk-
 .reconnect-box .reconnect-actions { margin-top: 1rem; }
 .reconnect-box button { font: inherit; cursor: pointer; margin: 0 .35rem; padding: .35rem 1.1rem; border-radius: 8px; border: 1px solid var(--lk-primary); background: #fff; color: var(--lk-primary-dark); }
 .reconnect-box #components-reconnect-button { background: var(--lk-primary); color: #fff; }
+
+/* QA รับวัตถุดิบ: the browser's own drop-down (works from the keyboard), drawn like the underlined boxes beside it */
+.qa-select { width: 100%; font: inherit; color: inherit; background: transparent; border: 0; border-bottom: 1px solid var(--mud-palette-lines-inputs); padding: 4px 0; }
+.qa-select:focus { outline: 0; border-bottom: 2px solid var(--mud-palette-primary); }
+.qa-select option { color: #000; background: #fff; }

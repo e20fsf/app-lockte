@@ -1,12 +1,16 @@
 @using Lockte.Purch
 @inject ScopedServices Services
 
-@* ช่องเลือกผู้ขาย (#212): searches the register by code or name and lists รหัส ชื่อ ที่อยู่ โทร เครดิต VAT; used by the order screens. *@
+@* ช่องเลือกผู้ขาย (#212): searches the register by code or name. The list shows รหัส ชื่อ only (แก้ไขครั้งที่ 4: the print screens do not want the address);
+   the order and receipt screens ask for ที่อยู่ โทร เครดิต VAT too (ShowDetails). *@
 <MudAutocomplete T="SupplierDto" Value="Value" ValueChanged="ValueChanged" SearchFunc="SearchAsync" Label="@Label" Dense="Dense" Margin="Margin.Dense"
                  ToStringFunc="@(s => s is null ? "" : $"{s.Code}  {s.Name}")" Clearable="true" ResetValueOnEmptyText="true" MaxItems="null" CoerceText="false" SelectValueOnTab="true">
     <ItemTemplate Context="s">
         <span>@s.Code  @s.Name</span>
-        <span class="mud-text-secondary"> · @s.Address1 @s.Address2 · @s.Tel1 · เครดิต @(s.CreditText == "" ? "-" : s.CreditText) · VAT @(s.Vat ? "YES" : "NO")</span>
+        @if (ShowDetails)
+        {
+            <span class="mud-text-secondary"> · @s.Address1 @s.Address2 · @s.Tel1 · เครดิต @(s.CreditText == "" ? "-" : s.CreditText) · VAT @(s.Vat ? "YES" : "NO")</span>
+        }
     </ItemTemplate>
 </MudAutocomplete>
 
@@ -15,6 +19,9 @@
     [Parameter] public EventCallback<SupplierDto?> ValueChanged { get; set; }
     [Parameter] public string Label { get; set; } = "ผู้ขาย (รหัสหรือชื่อ)";
     [Parameter] public bool Dense { get; set; }
+
+    /// <summary>Also list ที่อยู่ โทร เครดิต VAT under each name.</summary>
+    [Parameter] public bool ShowDetails { get; set; }
 
     /// <summary>Only the suppliers marked ใช้ในการผลิต (the ones that are evaluated).</summary>
     [Parameter] public bool ProductionOnly { get; set; }

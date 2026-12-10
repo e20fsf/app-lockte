@@ -17,13 +17,13 @@
         </MudSelect>
         <MudStack Row="true" Spacing="2">
             <MudSelect T="int" @bind-Value="fromMonth" Label="ตั้งแต่เดือน" Style="max-width:12rem">
-                @for (var m = 1; m <= 12; m++)
+                @foreach (var m in Enumerable.Range(1, 12))
                 {
                     <MudSelectItem T="int" Value="m">@MonthName(m)</MudSelectItem>
                 }
             </MudSelect>
             <MudSelect T="int" @bind-Value="toMonth" Label="ถึงเดือน" Style="max-width:12rem">
-                @for (var m = 1; m <= 12; m++)
+                @foreach (var m in Enumerable.Range(1, 12))
                 {
                     <MudSelectItem T="int" Value="m">@MonthName(m)</MudSelectItem>
                 }

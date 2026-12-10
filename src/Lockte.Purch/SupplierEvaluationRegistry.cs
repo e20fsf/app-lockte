@@ -32,6 +32,9 @@ public sealed record SupplierScore(int Quality, int Certificate, int Delivery, i
         _ => "ห้ามสั่งซื้อ นอกจากได้รับคำสั่งจาก ผจก.จัดซื้อ",
     };
 
+    /// <summary>The service points the user can choose, best first.</summary>
+    public static readonly IReadOnlyList<int> Points5To1 = [5, 4, 3, 2, 1];
+
     /// <summary>คำอธิบายคะแนนการบริการ 1 (การรับฟัง-ตอบปัญหา): 5 สม่ำเสมอและแก้ไขปัญหา, 4 สม่ำเสมอ, 3 บางครั้ง, 2 น้อยครั้ง, อื่น ไม่สามารถ.</summary>
     public static string Service1Text(int point) => point switch { 5 => "สม่ำเสมอและแก้ไขปัญหา", 4 => "สม่ำเสมอ", 3 => "บางครั้ง", 2 => "น้อยครั้ง", _ => "ไม่สามารถ" };
 
