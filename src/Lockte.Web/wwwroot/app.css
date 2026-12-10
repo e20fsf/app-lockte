@@ -199,3 +199,36 @@ a.program-card:hover { border-color: var(--lk-hover-line); box-shadow: var(--lk-
 .qa-select { width: 100%; font: inherit; color: inherit; background: transparent; border: 0; border-bottom: 1px solid var(--mud-palette-lines-inputs); padding: 4px 0; }
 .qa-select:focus { outline: 0; border-bottom: 2px solid var(--mud-palette-primary); }
 .qa-select option { color: #000; background: #fff; }
+
+/* จัดการ user: หัวหน้าจอ, ตัวเลขสรุป, ค้นหา, ตาราง (ผู้ใช้ / สถานะ / สิทธิ์เป็นป้ายกด / ปุ่มต่อแถว) */
+.users-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.users-muted { color: var(--mud-palette-text-secondary); font-size: .8rem; }
+.users-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin-bottom: 1rem; }
+.users-stats > div { background: var(--mud-palette-surface); border: 1px solid var(--lk-line); border-radius: 10px; padding: .6rem 1rem; }
+.users-stats span { display: block; font-size: .8rem; color: var(--mud-palette-text-secondary); }
+.users-stats strong { font-size: 1.5rem; font-weight: 600; }
+.users-stats .waiting strong { color: var(--mud-palette-warning-darken); }
+.users-filter { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-bottom: .75rem; }
+.users-search { flex: 1 1 16rem; background: var(--mud-palette-surface); }
+.mud-container:has(.users-table) { max-width: 1360px; }
+.user-chip { font: inherit; font-size: .78rem; line-height: 1.4; padding: .15rem .65rem; border-radius: 999px; cursor: pointer; white-space: nowrap; background: transparent; color: var(--mud-palette-text-secondary); border: 1px dashed var(--mud-palette-lines-inputs); }
+.user-chip.on { background: color-mix(in srgb, var(--mud-palette-info) 14%, transparent); color: var(--mud-palette-info-darken); border: 1px solid color-mix(in srgb, var(--mud-palette-info) 55%, transparent); }
+.user-chip.pay.on { background: color-mix(in srgb, var(--mud-palette-success) 14%, transparent); color: var(--mud-palette-success-darken); border-color: color-mix(in srgb, var(--mud-palette-success) 55%, transparent); }
+.user-chip:hover:not(:disabled) { filter: brightness(.94); border-style: solid; }
+.user-chip:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 1px; }
+.user-chip:disabled { cursor: wait; opacity: .6; }
+.users-table .mud-table-cell { padding-left: 10px; padding-right: 10px; }
+.user-cell { display: flex; align-items: center; gap: .65rem; white-space: nowrap; }
+.user-cell.off { opacity: .55; }
+.user-avatar { flex: none; width: 2.25rem; height: 2.25rem; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: .78rem; font-weight: 600; background: color-mix(in srgb, var(--mud-palette-info) 14%, transparent); color: var(--mud-palette-info-darken); }
+.user-display { font-weight: 600; max-width: 12rem; overflow: hidden; text-overflow: ellipsis; }
+.user-rename { margin-left: auto; }
+.user-status { white-space: nowrap; }
+.user-perms { display: flex; flex-wrap: wrap; gap: .3rem; max-width: 31rem; }
+.row-actions { display: flex; gap: 8px; white-space: nowrap; }
+.row-actions .mud-button-root { white-space: nowrap; }
+.row-actions .row-toggle { min-width: 7.5rem; }
+.row-actions .mud-button-outlined-info { background: color-mix(in srgb, var(--mud-palette-info) 9%, transparent); }
+.row-actions .mud-button-outlined-warning { background: color-mix(in srgb, var(--mud-palette-warning) 10%, transparent); color: var(--mud-palette-warning-darken); }
+.row-actions .mud-button-outlined-success { background: color-mix(in srgb, var(--mud-palette-success) 10%, transparent); }
+.row-actions .mud-button-outlined-error { background: color-mix(in srgb, var(--mud-palette-error) 8%, transparent); }
