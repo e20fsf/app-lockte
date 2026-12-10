@@ -1,7 +1,7 @@
 @using Lockte.Purch
-@* RPT-07 แบบผลการประเมินติดตามผู้ขายประจำไตรมาส (PC-PU001-5/2547 ฉบับที่ 2), ระดับ B on A4 ตั้ง, one page: "วันที่ประเมิน … ไตรมาสที่ … ตั้งแต่วันที่ … ถึงวันที่ …",
-   1. รายละเอียดผู้จำหน่าย (รหัส ชื่อ ที่อยู่ โทร ประเภทผลิตภัณฑ์ ประเภทธุรกิจ ใบรับรองคุณภาพ), 2. the topics with the counts and the points, the total of 25, the percentage
-   (2 decimals), the grade and what it says, the grade key and the sign boxes. The counts are those of the receipts that have a LOT. *@
+@* RPT-07 แบบผลการประเมินติดตามผู้ขายประจำไตรมาส (PC-PU001-5/2547 ฉบับที่ 2), A4 ตั้ง, one page, drawn as the company's paper form (แก้ไขวัตถุดิบครั้งที่ 4): the date,
+   quarter and period on dotted-in blanks, 1. รายละเอียดผู้จำหน่าย as a ruled table, 2. the topics with the counts and the points, the total of 25, the percentage
+   (2 decimals) and the grade, then the grade key beside the three sign boxes. The counts are those of the receipts that have a LOT. *@
 @if (Report is null)
 {
     <NoData />
@@ -10,38 +10,96 @@ else
 {
     var s = Report.Supplier;
     var sc = Report.Score;
-    <p class="sub"><u>วันที่ประเมิน @ReportText.Date(Report.EvaluationDate)&emsp;ไตรมาสที่ @Report.Quarter&emsp;ตั้งแต่วันที่ @ReportText.Date(Report.From)&emsp;ถึงวันที่ @ReportText.Date(Report.To)</u></p>
-    <p><b>1. รายละเอียดผู้จำหน่ายปัจจัยการผลิต</b></p>
-    <table>
-        <colgroup><col style="width:30%" /><col style="width:70%" /></colgroup>
-        <tbody>
-            <tr><td>รหัส</td><td>@s.Code</td></tr>
-            <tr><td>ชื่อ</td><td>@s.Name</td></tr>
-            <tr><td>ที่อยู่</td><td>@s.Address1 @s.Address2</td></tr>
-            <tr><td>เบอร์โทรติดต่อ</td><td>@s.Tel1</td></tr>
-            <tr><td>ประเภทผลิตภัณฑ์</td><td>@s.ProductType</td></tr>
-            <tr><td>ประเภทธุรกิจ</td><td>@s.BusinessType</td></tr>
-            <tr><td>ใบรับรองคุณภาพ</td><td>@(s.Certificate ? "มี" : "ไม่มี")</td></tr>
-        </tbody>
-    </table>
-    <p style="margin-top:4mm"><b>2. หัวเรื่องการประเมิน</b></p>
-    <table>
-        <colgroup><col style="width:20%" /><col style="width:45%" /><col style="width:35%" /></colgroup>
-        <thead><tr><th>ระบบคุณภาพ</th><th>รายละเอียดการประเมิน</th><th>ผลการประเมิน</th></tr></thead>
-        <tbody>
-            <tr><td rowspan="2">การควบคุมคุณภาพ</td><td>1. รายละเอียดสินค้าตรงตามความต้องการ (ดูจากใบ NCR)</td><td>มีใบ (NCR) @Report.Counts.Failed ใบ คะแนนเต็ม 5 ได้ @sc.Quality คะแนน</td></tr>
-            <tr><td>2. การรับรองคุณภาพ (ดูจากใบ Certificate)</td><td>ไม่มีใบรับรองมา @Report.Counts.WithoutCertificate ครั้ง คะแนนเต็ม 5 ได้ @sc.Certificate คะแนน</td></tr>
-            <tr><td>การจัดส่ง</td><td>ความรวดเร็ว (ดูจากวันที่ส่ง)</td><td>ล้าช้า @Report.Counts.Late ครั้ง คะแนนเต็ม 5 ได้ @sc.Delivery คะแนน</td></tr>
-            <tr><td rowspan="2">การบริการ</td><td>1. การรับฟัง-ตอบปัญหา</td><td>@sc.Service1 คะแนน — @SupplierScore.Service1Text(sc.Service1)</td></tr>
-            <tr><td>2. การตอบสนองข้อร้องเรียน</td><td>@sc.Service2 คะแนน — @SupplierScore.Service2Text(sc.Service2)</td></tr>
-            <tr class="total"><td colspan="2"><b>คะแนนที่ได้รับรวม (เต็ม @SupplierScore.Maximum)</b></td><td><b>@sc.Total คะแนน</b></td></tr>
-            <tr class="total"><td colspan="2"><b>คิดเป็นเปอร์เซ็นต์</b></td><td><b>@ReportText.Decimal2(sc.Percent) %</b></td></tr>
-            <tr class="total"><td colspan="2"><b>ผลการประเมิน</b></td><td><b>เกรด @sc.Grade — @sc.Result</b></td></tr>
-        </tbody>
-    </table>
-    <p style="margin-top:4mm"><b>Comments</b></p>
-    <p>เกรด A (80% ขึ้นไป) ผู้ขายชั้นดี · B (70–79%) ควรสอบถามข้อมูลให้แน่ชัดก่อนสั่งซื้อ · C (60–69%) ระมัดระวังในการสั่งซื้อ สั่งซื้อเท่าที่จำเป็น · D ห้ามสั่งซื้อ นอกจากได้รับคำสั่งจาก ผจก.จัดซื้อ</p>
-    <Lockte.Web.Reports.Hr.SignatureBoxes Labels="@(["Prepared by", "Reviewed by", "Approved by"])" />
+    <style>
+        .ev { font-size: 15pt; }
+        .ev table { table-layout: fixed; }
+        .ev th, .ev td { border: 0.75pt solid #000; white-space: normal; padding: 1.5pt 6pt; vertical-align: top; }
+        .ev th { text-align: center; vertical-align: middle; height: 11mm; }
+        .ev h3 { font-size: 16pt; margin: 3mm 0 1mm; }
+        .ev .when { display: flex; align-items: flex-end; gap: 1.5mm; white-space: nowrap; }
+        .ev .blank { border-bottom: 0.75pt solid #000; flex: 1; padding: 0 1mm; margin-right: 2mm; }
+        .ev .blank.short { flex: 0 0 12mm; text-align: center; }
+        .ev .topic td { height: 14mm; }
+        .ev .topic .detail { padding-left: 11pt; }
+        .ev .score { display: flex; gap: 2mm; white-space: nowrap; }
+        .ev .score .of { margin-left: auto; }
+        .ev .sum { display: flex; justify-content: space-between; }
+        .ev .key td { height: 8mm; vertical-align: middle; }
+        .ev .key th { height: 9mm; font-weight: normal; }
+        .ev .key th:first-child { text-align: left; vertical-align: top; }
+        .ev .key td:first-child { white-space: nowrap; font-size: 13.5pt; }
+    </style>
+    <div class="ev">
+        <div class="when">
+            <span>วันที่ประเมิน</span><span class="blank">@ReportText.Date(Report.EvaluationDate)</span>
+            <span>ไตรมาสที่</span><span class="blank short">@Report.Quarter</span>
+            <span>ตั้งแต่วันที่</span><span class="blank">@ReportText.Date(Report.From)</span>
+            <span>ถึงวันที่</span><span class="blank">@ReportText.Date(Report.To)</span>
+        </div>
+
+        <h3>1. รายละเอียดผู้จำหน่ายปัจจัยการผลิต</h3>
+        <table>
+            <colgroup><col style="width:28%" /><col style="width:72%" /></colgroup>
+            <tbody>
+                <tr><td>รหัสผู้จำหน่ายปัจจัยการผลิต</td><td>@s.Code</td></tr>
+                <tr><td>ชื่อผู้จำหน่ายปัจจัยการผลิต</td><td>@s.Name</td></tr>
+                <tr><td>ที่อยู่</td><td>@s.Address1 @s.Address2</td></tr>
+                <tr><td>เบอร์โทรติดต่อ</td><td>@s.Tel1</td></tr>
+                <tr><td>ประเภทผลิตภัณฑ์</td><td>@s.ProductType</td></tr>
+                <tr><td>ประเภทธุรกิจ</td><td>@s.BusinessType</td></tr>
+                <tr><td>ใบรับรองคุณภาพ</td><td>@(s.Certificate ? "มี" : "ไม่มี")</td></tr>
+            </tbody>
+        </table>
+
+        <h3>2. หัวเรื่องการประเมิน</h3>
+        <table class="topic">
+            <colgroup><col style="width:19%" /><col style="width:37%" /><col style="width:44%" /></colgroup>
+            <thead><tr><th>ระบบคุณภาพ</th><th>รายละเอียดการประเมิน</th><th>ผลการประเมิน</th></tr></thead>
+            <tbody>
+                <tr>
+                    <td rowspan="2">การควบคุมคุณภาพ</td>
+                    <td>1. รายละเอียดสินค้าตรงตามความต้องการ<div class="detail">(ดูจากใบ NCR)</div></td>
+                    <td><div class="score"><span>มีใบ (NCR)</span> <span>@Report.Counts.Failed ใบ</span> <span class="of">คะแนนเต็ม 5 ได้ @sc.Quality คะแนน</span></div></td>
+                </tr>
+                <tr>
+                    <td>2. การรับรองคุณภาพ<div class="detail">(ดูจากใบ Certificate ที่แนบมาพร้อมสินค้า)</div></td>
+                    <td><div class="score"><span>ไม่มีใบรับรองมา</span> <span>@Report.Counts.WithoutCertificate ครั้ง</span> <span class="of">คะแนนเต็ม 5 ได้ @sc.Certificate คะแนน</span></div></td>
+                </tr>
+                <tr>
+                    <td>การจัดส่ง</td>
+                    <td>1. ความรวดเร็วในการจัดส่งสินค้า<div class="detail">(ดูจากบันทึกการรับของ)</div></td>
+                    <td><div class="score"><span>ล้าช้า</span> <span>@Report.Counts.Late ครั้ง</span> <span class="of">คะแนนเต็ม 5 ได้ @sc.Delivery คะแนน</span></div></td>
+                </tr>
+                <tr>
+                    <td rowspan="2">การบริการ</td>
+                    <td>1. ความสามารถในการฟัง-ตอบปัญหา<div class="detail">การให้ข้อมูลและคำแนะนำ</div></td>
+                    <td><div class="score"><span>@SupplierScore.Service1Text(sc.Service1)</span> <span class="of">คะแนนเต็ม 5 ได้ @sc.Service1 คะแนน</span></div></td>
+                </tr>
+                <tr>
+                    <td>2. การตอบสนองต่อข้อร้องเรียน</td>
+                    <td><div class="score"><span>@SupplierScore.Service2Text(sc.Service2)</span> <span class="of">คะแนนเต็ม 5 ได้ @sc.Service2 คะแนน</span></div></td>
+                </tr>
+            </tbody>
+        </table>
+        <table>
+            <tbody>
+                <tr><td style="border-top:0"><div class="sum"><span>คะแนนที่ได้รับรวมทั้งหมด (คะแนนเต็ม @SupplierScore.Maximum)</span> <span>@sc.Total คะแนน</span></div></td></tr>
+                <tr><td><div class="sum"><span>คิดเป็นเปอร์เซ็นต์</span> <span>@ReportText.Decimal2(sc.Percent)</span></div></td></tr>
+                <tr><td><div class="sum"><span>ผลการประเมิน</span> <span>@sc.Result</span> <span>ได้เกรด&emsp;@sc.Grade</span></div></td></tr>
+            </tbody>
+        </table>
+
+        <table class="key" style="margin-top:4mm;break-inside:avoid">
+            <colgroup><col style="width:55%" /><col style="width:15%" /><col style="width:15%" /><col style="width:15%" /></colgroup>
+            <thead><tr><th>Comments :</th><th>Prepared by</th><th>Reviewed by</th><th>Approved by</th></tr></thead>
+            <tbody>
+                <tr><td>คะแนน 80 % ขึ้นไป ได้เกรด A (ผู้ขายชั้นดี)</td><td rowspan="3"></td><td rowspan="3"></td><td rowspan="3"></td></tr>
+                <tr><td>คะแนน 70-79 % ได้เกรด B (ควรสอบถามข้อมูลให้แน่ชัดก่อนสั่งซื้อ)</td></tr>
+                <tr><td>คะแนน 60-69 % ได้เกรด C (ระมัดระวังในการสั่ง,สั่งซื้อเท่าที่จำเป็น)</td></tr>
+                <tr><td>คะแนน 55-59 % ได้เกรด D (ห้ามสั่งซื้อนอกจากได้รับคำสั่งจากผจก.จัดซื้อ)</td><td></td><td></td><td></td></tr>
+            </tbody>
+        </table>
+    </div>
 }
 
 @code {

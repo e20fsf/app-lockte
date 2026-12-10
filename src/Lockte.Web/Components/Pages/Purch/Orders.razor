@@ -24,7 +24,7 @@
               OnRowClick="@((TableRowClickEventArgs<PurchaseOrderSummary> e) => OpenAsync(e.Item!.Id))">
         <HeaderContent><MudTh>เลขที่</MudTh><MudTh>วันที่สั่งซื้อ</MudTh><MudTh>ผู้ขาย</MudTh><MudTh>รายการ</MudTh><MudTh>รวมทั้งสิ้น</MudTh></HeaderContent>
         <RowTemplate>
-            <MudTd>@context.OrderNo</MudTd>
+            <MudTd>@PurchaseOrderNo.Shown(context.OrderNo)</MudTd>
             <MudTd>@ThaiDate.Format(context.OrderDate)</MudTd>
             <MudTd>@context.SupplierName</MudTd>
             <MudTd>@context.LineCount</MudTd>
@@ -55,7 +55,7 @@
                     <MudSelectItem T="bool" Value="false">NO</MudSelectItem>
                 </MudSelect>
             </MudItem>
-            <MudItem xs="12" sm="6"><SupplierPicker Value="form.Supplier" ValueChanged="PickSupplier" Label="รหัสผู้ขาย (เปลี่ยนแล้วเติมชื่อ ที่อยู่ เครดิต)" /></MudItem>
+            <MudItem xs="12" sm="6"><SupplierPicker ShowDetails="true" Value="form.Supplier" ValueChanged="PickSupplier" Label="รหัสผู้ขาย (เปลี่ยนแล้วเติมชื่อ ที่อยู่ เครดิต)" /></MudItem>
             <MudItem xs="12" sm="6"><MudTextField @bind-Value="form.SupplierName" Label="ชื่อผู้ขาย (ในใบสั่งซื้อ)" MaxLength="SupplierRegistry.TextLength" /></MudItem>
             <MudItem xs="12" sm="4"><MudTextField @bind-Value="form.Address1" Label="ที่อยู่" MaxLength="SupplierRegistry.TextLength" /></MudItem>
             <MudItem xs="12" sm="4"><MudTextField @bind-Value="form.Address2" Label="เขต(อำเภอ)และจังหวัด" MaxLength="SupplierRegistry.TextLength" /></MudItem>
@@ -124,7 +124,7 @@
         var supplier = await Services.RunAsync<SupplierDirectory, SupplierDto?>(d => d.GetAsync(order.SupplierId));
         form = new OrderForm
         {
-            Id = order.Id, OriginalNo = order.OrderNo, No = order.OrderNo, Date = order.OrderDate.ToDateTime(TimeOnly.MinValue), Supplier = supplier, SupplierName = order.SupplierName,
+            Id = order.Id, StoredNo = order.OrderNo, OriginalNo = PurchaseOrderNo.Shown(order.OrderNo), No = PurchaseOrderNo.Shown(order.OrderNo), Date = order.OrderDate.ToDateTime(TimeOnly.MinValue), Supplier = supplier, SupplierName = order.SupplierName,
             Address1 = order.SupplierAddress1, Address2 = order.SupplierAddress2, Tel = order.SupplierTel, Fax = order.SupplierFax, Credit = order.CreditDays, Vat = order.ChargesVat,
             Location = order.PurchasingLocation, Reason = order.Reason, Note = order.Note, RowVersion = order.RowVersion,
             Lines = order.Lines.Select(l => new LineForm
@@ -156,7 +156,7 @@
         busy = true;
         try
         {
-            var input = new PurchaseOrderUpdate(form.Id, form.RowVersion, form.No, DateOnly.FromDateTime(form.Date ?? DateTime.Today), form.Supplier.Id, form.SupplierName ?? "",
+            var input = new PurchaseOrderUpdate(form.Id, form.RowVersion, PurchaseOrderNo.ToStore(form.No, form.StoredNo), DateOnly.FromDateTime(form.Date ?? DateTime.Today), form.Supplier.Id, form.SupplierName ?? "",
                 form.Address1, form.Address2, form.Tel, form.Fax, form.Credit, form.Vat, form.Location ?? "", form.Reason, form.Note,
                 form.Lines.Select(l => new PurchaseOrderLineUpdate(l.Id, l.RowVersion, l.Quantity, l.Price, l.LineNo, l.Name, l.Unit)).ToList());
             var result = await Services.RunAsync<PurchaseOrderRegistry, ServiceResult>(r => r.UpdateAsync(input));
@@ -216,6 +216,7 @@
     private sealed class OrderForm
     {
         public int Id { get; set; }
+        public string StoredNo { get; set; } = "";
         public string OriginalNo { get; set; } = "";
         public string No { get; set; } = "";
         public DateTime? Date { get; set; }

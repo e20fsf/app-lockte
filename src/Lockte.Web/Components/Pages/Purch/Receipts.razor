@@ -19,7 +19,7 @@
     <MudSelect T="int?" @bind-Value="orderId" @bind-Value:after="LoadAsync" Label="เลือกเลขที่ใบสั่งซื้อที่ต้องการแก้ไข" Style="max-width:30rem">
         @foreach (var o in orders)
         {
-            <MudSelectItem T="int?" Value="@((int?)o.OrderId)">@o.OrderNo — @o.SupplierName</MudSelectItem>
+            <MudSelectItem T="int?" Value="@((int?)o.OrderId)">@PurchaseOrderNo.Shown(o.OrderNo) — @o.SupplierName</MudSelectItem>
         }
     </MudSelect>
 </MudPaper>
@@ -40,7 +40,7 @@
             <div style="width:26rem"><MaterialPicker Value="row.Material" ValueChanged="@(m => PickMaterial(row, m))" Dense="true" Label="รหัสวัตถุดิบ" /></div>
             <MudTextField @bind-Value="row.MaterialName" Label="ชื่อวัตถุดิบ" Margin="Margin.Dense" Style="width:18rem" MaxLength="MaterialRegistry.NameLength" />
             <MudTextField @bind-Value="row.Unit" Label="หน่วย" Margin="Margin.Dense" Style="width:6rem" MaxLength="MaterialRegistry.UnitLength" />
-            <div style="width:22rem"><SupplierPicker Value="row.Supplier" ValueChanged="@(s => row.Supplier = s)" Dense="true" Label="ผู้ขาย" /></div>
+            <div style="width:22rem"><SupplierPicker ShowDetails="true" Value="row.Supplier" ValueChanged="@(s => row.Supplier = s)" Dense="true" Label="ผู้ขาย" /></div>
             <MudTextField @bind-Value="row.ReturnNote" Label="อื่น ๆ (ส่งคืน)" Margin="Margin.Dense" Style="width:12rem" MaxLength="StockLedger.TextLength" />
             <MudCheckBox T="bool" @bind-Value="row.Failed" Label="ผลตรวจไม่ผ่าน" Color="Color.Error" />
             <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => SaveAsync(row))" Disabled="busy">บันทึก</MudButton>
@@ -110,7 +110,7 @@
     private async Task DeleteAsync(Row row)
     {
         var confirmed = await Dialogs.ShowMessageBoxAsync("ลบรายการรับของ",
-            $"ลบการรับ {row.Source.MaterialCode} จำนวน {row.Quantity:#,0.####} ของใบสั่งซื้อ {row.Source.OrderNo}? สต็อกจะไม่ถูกหักคืน และใบสั่งซื้อจะไม่กลับไปค้างรับ", yesText: "ลบ", cancelText: "ยกเลิก");
+            $"ลบการรับ {row.Source.MaterialCode} จำนวน {row.Quantity:#,0.####} ของใบสั่งซื้อ {PurchaseOrderNo.Shown(row.Source.OrderNo)}? สต็อกจะไม่ถูกหักคืน และใบสั่งซื้อจะไม่กลับไปค้างรับ", yesText: "ลบ", cancelText: "ยกเลิก");
         if (confirmed != true) return;
         busy = true;
         try

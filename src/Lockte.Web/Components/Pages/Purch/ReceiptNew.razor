@@ -18,7 +18,7 @@
     <MudSelect T="int?" @bind-Value="orderId" @bind-Value:after="LoadAsync" Label="เลือกเลขที่ใบสั่งซื้อที่ต้องการ" Style="max-width:30rem">
         @foreach (var o in orders)
         {
-            <MudSelectItem T="int?" Value="@((int?)o.OrderId)">@o.OrderNo — @o.SupplierName (ค้างรับ @o.OutstandingLines รายการ)</MudSelectItem>
+            <MudSelectItem T="int?" Value="@((int?)o.OrderId)">@PurchaseOrderNo.Shown(o.OrderNo) — @o.SupplierName (ค้างรับ @o.OutstandingLines รายการ)</MudSelectItem>
         }
     </MudSelect>
 </MudPaper>
@@ -34,10 +34,12 @@
                 <MudText Style="width:13rem">สั่ง @row.Line.Ordered.ToString("#,0.####") รับแล้ว @row.Line.Received.ToString("#,0.####") ค้างรับ @row.Line.Outstanding.ToString("#,0.####")</MudText>
                 <MudText Style="width:10rem">ต้องการ @(row.Line.DesiredDate is { } d ? ThaiDate.Format(d) : "-")</MudText>
                 <MudDatePicker Editable="true" @bind-Date="row.Date" Label="วันที่รับ" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Margin="Margin.Dense" Style="width:11rem" />
-                <MudNumericField T="decimal?" @bind-Value="row.Quantity" Label="จำนวนรับ" Min="0" Margin="Margin.Dense" Style="width:9rem" />
+                @* แก้ไขครั้งที่ 4: the second line starts here, so จำนวนรับ sits under the item, next to ราคา/หน่วย *@
+                <div style="flex-basis:100%;height:0"></div>
                 <MudTextField @bind-Value="row.InvoiceNo" Label="เลขที่ใบส่งสินค้า" Margin="Margin.Dense" Style="width:10rem" MaxLength="StockLedger.TextLength" />
                 <MudTextField @bind-Value="row.InvoiceLineNo" Label="ลำดับ" Margin="Margin.Dense" Style="width:5rem" MaxLength="StockLedger.TextLength" />
                 <MudNumericField T="decimal?" @bind-Value="row.Price" Label="ราคา/หน่วย" Min="0" Margin="Margin.Dense" Style="width:9rem" />
+                <MudNumericField T="decimal?" @bind-Value="row.Quantity" Label="จำนวนรับ" Min="0" Margin="Margin.Dense" Style="width:9rem" />
                 <MudText Style="width:13rem">@row.Result</MudText>
                 <MudTextField @bind-Value="row.ReturnNote" Label="อื่น ๆ (ส่งคืน)" Margin="Margin.Dense" Style="width:11rem" MaxLength="StockLedger.TextLength" />
                 <MudSelect T="bool" @bind-Value="row.Failed" Label="ผลตรวจ" Margin="Margin.Dense" Style="width:8rem">
@@ -101,7 +103,7 @@ else if (orderId is not null)
     private async Task CancelAsync(Row row)
     {
         var confirmed = await Dialogs.ShowMessageBoxAsync("ลบรายการค้างรับ",
-            $"ผู้ขายยกเลิกการส่ง {row.Line.MaterialCode} ของใบสั่งซื้อ {row.Line.OrderNo}? รายการจะหายจากยอดค้างรับ (เลขที่ใบสั่งซื้อไม่ถูกแตะ)", yesText: "ลบ", cancelText: "ยกเลิก");
+            $"ผู้ขายยกเลิกการส่ง {row.Line.MaterialCode} ของใบสั่งซื้อ {PurchaseOrderNo.Shown(row.Line.OrderNo)}? รายการจะหายจากยอดค้างรับ (เลขที่ใบสั่งซื้อไม่ถูกแตะ)", yesText: "ลบ", cancelText: "ยกเลิก");
         if (confirmed != true) return;
         try
         {

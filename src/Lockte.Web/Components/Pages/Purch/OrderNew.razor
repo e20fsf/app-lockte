@@ -47,7 +47,7 @@
                     <MudSelectItem T="bool" Value="false">NO</MudSelectItem>
                 </MudSelect>
             </MudItem>
-            <MudItem xs="12" sm="6"><SupplierPicker Value="supplier" ValueChanged="PickSupplier" Label="รหัสผู้ขาย" /></MudItem>
+            <MudItem xs="12" sm="6"><SupplierPicker ShowDetails="true" Value="supplier" ValueChanged="PickSupplier" Label="รหัสผู้ขาย" /></MudItem>
             <MudItem xs="12" sm="6"><MudTextField @bind-Value="head.SupplierName" Label="ชื่อผู้ขาย (ในใบสั่งซื้อ)" MaxLength="SupplierRegistry.TextLength" /></MudItem>
             <MudItem xs="12" sm="4"><MudTextField @bind-Value="head.Address1" Label="ที่อยู่" MaxLength="SupplierRegistry.TextLength" /></MudItem>
             <MudItem xs="12" sm="4"><MudTextField @bind-Value="head.Address2" Label="เขต(อำเภอ)และจังหวัด" MaxLength="SupplierRegistry.TextLength" /></MudItem>

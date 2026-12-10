@@ -6,7 +6,8 @@
 @inject ScopedServices Services
 @inject ISnackbar Snackbar
 
-@* กลุ่มรหัสวัตถุดิบ (T-รหัสตัวแรกของวัตถุดิบ, #215): the code prefixes the list of materials can be filtered and printed by (RPT-28). *@
+@* กลุ่มรหัสวัตถุดิบ (T-รหัสตัวแรกของวัตถุดิบ, #215): the code prefixes the list of materials can be filtered and printed by (RPT-28). แก้ไขครั้งที่ 4: clicking a prefix
+   prints the materials of that prefix alone, in code order; the × beside it takes the prefix off the list (kept when บันทึก is pressed). *@
 <PageTitle>กลุ่มรหัสวัตถุดิบ — LOCKTE</PageTitle>
 <h1 class="mb-4">กลุ่มรหัสวัตถุดิบ</h1>
 
@@ -17,11 +18,14 @@
 else
 {
     <MudPaper Outlined="true" Class="pa-4 mb-3" Style="max-width:40rem">
-        <MudText Typo="Typo.caption">รหัสขึ้นต้น เช่น E0 = รหัสที่ขึ้นต้นด้วย E0</MudText>
+        <MudText Typo="Typo.caption">รหัสขึ้นต้น เช่น E0 = รหัสที่ขึ้นต้นด้วย E0 · คลิกที่รหัสเพื่อพิมพ์รายชื่อวัตถุดิบเรียงตามรหัส</MudText>
         <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2" Class="mt-2">
             @foreach (var p in prefixes)
             {
-                <MudChip T="string" OnClose="@(() => prefixes.Remove(p))">@p</MudChip>
+                <div class="d-flex align-center">
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" Href="@Materials.PrintByCodeHref(p)" Target="_blank" StartIcon="@Icons.Material.Filled.Print">@p</MudButton>
+                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="@(() => prefixes.Remove(p))" aria-label="@($"เอารหัส {p} ออก")" />
+                </div>
             }
         </MudStack>
         <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mt-2">

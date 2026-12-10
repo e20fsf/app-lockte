@@ -6,7 +6,8 @@
 }
 else
 {
-    <table>
+    @* แก้ไขครั้งที่ 4: a line round every cell, so the eye can follow one item across the page *@
+    <table class="grid">
         <thead>
             <tr><th>วันที่สั่งซื้อ</th><th>เลขที่ใบสั่งซื้อ</th><th class="num">ที่</th><th>ชื่อวัตถุดิบ</th><th class="num">ยอดค้างรับ</th><th>หน่วย</th><th>วันที่ต้องการ</th><th>ชื่อผู้ขาย / โทรฯ</th></tr>
         </thead>
@@ -15,7 +16,7 @@ else
             {
                 <tr>
                     <td>@ReportText.Date(line.OrderDate)</td>
-                    <td>@line.OrderNo</td>
+                    <td>@PurchaseOrderNo.Shown(line.OrderNo)</td>
                     <td class="num">@line.LineNo</td>
                     <td>@line.MaterialName</td>
                     <td class="num">@ReportText.Decimal2(line.Outstanding)</td>
@@ -24,7 +25,6 @@ else
                     <td>@line.SupplierName@(string.IsNullOrWhiteSpace(line.SupplierTel) ? "" : " · " + line.SupplierTel)</td>
                 </tr>
             }
-            <tr><td colspan="8" class="end"></td></tr>
         </tbody>
     </table>
 }

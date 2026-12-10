@@ -22,7 +22,8 @@
         <MudStack Row="true" Spacing="2">
             <MudDatePicker Editable="true" @bind-Date="evaluationDate" @bind-Date:after="RememberAsync" Label="วันที่ประเมิน" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:16rem" />
             <MudSelect T="int" @bind-Value="quarter" @bind-Value:after="RememberAsync" Label="ไตรมาสที่" Style="max-width:10rem">
-                @for (var q = 1; q <= 4; q++)
+                @* foreach, not for: an option's text is drawn later, and a for variable would by then be past the last value *@
+                @foreach (var q in Enumerable.Range(1, 4))
                 {
                     <MudSelectItem T="int" Value="q">@q</MudSelectItem>
                 }
@@ -30,13 +31,13 @@
         </MudStack>
         <MudStack Row="true" Spacing="2">
             <MudSelect T="int" @bind-Value="point1" @bind-Value:after="RememberAsync" Label="คะแนนบริการ 1 (รับฟัง-ตอบปัญหา)" Style="max-width:22rem">
-                @for (var p = 5; p >= 1; p--)
+                @foreach (var p in SupplierScore.Points5To1)
                 {
                     <MudSelectItem T="int" Value="p">@p — @SupplierScore.Service1Text(p)</MudSelectItem>
                 }
             </MudSelect>
             <MudSelect T="int" @bind-Value="point2" @bind-Value:after="RememberAsync" Label="คะแนนบริการ 2 (ตอบสนองข้อร้องเรียน)" Style="max-width:22rem">
-                @for (var p = 5; p >= 1; p--)
+                @foreach (var p in SupplierScore.Points5To1)
                 {
                     <MudSelectItem T="int" Value="p">@p — @SupplierScore.Service2Text(p)</MudSelectItem>
                 }

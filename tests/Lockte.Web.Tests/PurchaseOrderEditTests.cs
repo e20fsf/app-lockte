@@ -55,6 +55,19 @@ public sealed class PurchaseOrderEditTests(LocalDbFixture db)
 
     private Task<PurchaseOrderDto> ReadAsync(int id) => AsBuyerAsync(async s => (await s.Get<PurchaseOrderDirectory>().GetAsync(id))!);
 
+    [Fact] // แก้ไขวัตถุดิบ "แก้ไขครั้งที่ 4": an order split by the migration ("…-2") must not sit above every newer number
+    public async Task A_split_orders_suffix_does_not_lift_it_above_newer_numbers()
+    {
+        var stem = Random.Shared.Next(1_000_000, 9_999_999).ToString();
+        foreach (var no in new[] { stem + "1-2", stem + "2" })
+        {
+            var (order, _) = await NewOrderAsync(await SupplierAsync());
+            Assert.True((await AsBuyerAsync(s => s.Get<PurchaseOrderRegistry>().UpdateAsync(Update(order, no: no)))).Succeeded);
+        }
+        var found = await AsBuyerAsync(s => s.Get<PurchaseOrderDirectory>().SearchAsync(stem));
+        Assert.Equal([stem + "2", stem + "1-2"], found.Select(o => o.OrderNo));
+    }
+
     [Fact]
     public async Task Editing_the_price_recomputes_the_stored_totals_BR_024_1_and_the_order_is_found_by_number()
     {
