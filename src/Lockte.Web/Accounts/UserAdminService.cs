@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Lockte.Web.Accounts;
 
 /// <summary>
-/// หน้าจัดการ user ของบัญชี admin (#39): เพิ่ม, ปิดใช้งาน (ไม่ลบ), ตั้งรหัสชั่วคราว — plus the server-side admin reset.
+/// หน้าจัดการ user ของบัญชี admin (#39): เพิ่ม, ปิดใช้งาน, ลบออกจากระบบ, ตั้งรหัสชั่วคราว — plus the server-side admin reset.
 /// Changes that came from a list the admin loaded carry its rowversion; a newer save by someone else
 /// throws <see cref="ConcurrencyConflictException"/>.
 /// </summary>
@@ -13,6 +13,9 @@ public sealed class UserAdminService(UserManager<AppUser> users, AccountsDbConte
 {
     public const string AdminDisplayName = "ผู้ดูแลระบบ";
     public const int DisplayNameLength = 100;
+
+    /// <summary>ชื่อที่แสดง as it is kept: trimmed, English letters in capitals (Thai has none).</summary>
+    public static string NormalizeDisplayName(string displayName) => displayName.Trim().ToUpperInvariant();
 
     public async Task<IReadOnlyList<UserSummary>> ListAsync()
     {
@@ -33,7 +36,7 @@ public sealed class UserAdminService(UserManager<AppUser> users, AccountsDbConte
         IEnumerable<string>? programs = null)
     {
         userName = userName.Trim();
-        displayName = displayName.Trim();
+        displayName = NormalizeDisplayName(displayName);
         if (userName.Length == 0) return AccountResult.Fail("กรุณากรอกชื่อ user");
         if (displayName.Length == 0) return AccountResult.Fail("กรุณากรอกชื่อที่แสดง");
         if (string.Equals(userName, AppUser.AdminUserName, StringComparison.OrdinalIgnoreCase))
@@ -83,17 +86,27 @@ public sealed class UserAdminService(UserManager<AppUser> users, AccountsDbConte
     }
 
     /// <summary>
-    /// #277 ดูข้อมูลค่าจ้างได้. The change is in the change history like any other edit; the new security stamp ends the
-    /// user's open sessions so the next login carries the new right (the login cookie holds it as a claim).
-    /// The admin account has no such right whatever is stored.
+    /// ลบออกจากระบบ: the account and its preferences are gone and its open sessions end at the next revalidation. What the user
+    /// recorded, and the change history (which keeps the user name as text, the deletion included), stay. The admin account cannot
+    /// be deleted. Deleting a user already gone succeeds.
     /// </summary>
+    public async Task<AccountResult> DeleteAsync(string userId, byte[] loadedRowVersion)
+    {
+        var user = await users.FindByIdAsync(userId);
+        if (user is null) return AccountResult.Ok;
+        if (user.IsAdmin) return AccountResult.Fail("ลบบัญชี admin ไม่ได้");
+
+        user.ExpectRowVersion(loadedRowVersion);
+        return AccountResult.From(await users.DeleteAsync(user));
+    }
+
     /// <summary>
     /// แก้ชื่อที่แสดง (UAT 2026-11-24, e.g. the spare users สำรอง given to a person). In the change history; the user's open
     /// sessions are not ended — the app bar shows the new name from the next login.
     /// </summary>
     public async Task<AccountResult> SetDisplayNameAsync(string userId, string displayName, byte[] loadedRowVersion)
     {
-        displayName = displayName.Trim();
+        displayName = NormalizeDisplayName(displayName);
         if (displayName.Length == 0) return AccountResult.Fail("กรุณากรอกชื่อที่แสดง");
         if (displayName.Length > DisplayNameLength) return AccountResult.Fail($"ชื่อที่แสดงยาวได้ไม่เกิน {DisplayNameLength} ตัว");
         var user = await users.FindByIdAsync(userId);
@@ -105,6 +118,11 @@ public sealed class UserAdminService(UserManager<AppUser> users, AccountsDbConte
         return AccountResult.From(await users.UpdateAsync(user));
     }
 
+    /// <summary>
+    /// #277 ดูข้อมูลค่าจ้างได้. The change is in the change history like any other edit; the new security stamp ends the
+    /// user's open sessions so the next login carries the new right (the login cookie holds it as a claim).
+    /// The admin account has no such right whatever is stored.
+    /// </summary>
     public async Task<AccountResult> SetCanViewPayAsync(string userId, bool canViewPay, byte[] loadedRowVersion)
     {
         var user = await users.FindByIdAsync(userId);
