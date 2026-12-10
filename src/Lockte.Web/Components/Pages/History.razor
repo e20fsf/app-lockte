@@ -90,7 +90,7 @@
                 @if (item.Details.Count == 0)
                 {
                     <div class="history-line">
-                        <span class="history-time">@item.At.ToLocalTime().ToString("HH:mm", ThaiCulture)</span>
+                        <span class="history-time">@item.At.ToLocalTime().ToString("HH:mm:ss", ThaiCulture)</span>
                         <span class="@($"history-tag {css}")">@label</span>
                         <span class="history-user" title="@item.UserName">@item.UserName</span>
                         <span class="history-text">@item.Text</span>
@@ -100,7 +100,7 @@
                 {
                     <details @key="item">
                         <summary class="history-line">
-                            <span class="history-time">@item.At.ToLocalTime().ToString("HH:mm", ThaiCulture)</span>
+                            <span class="history-time">@item.At.ToLocalTime().ToString("HH:mm:ss", ThaiCulture)</span>
                             <span class="@($"history-tag {css}")">@label</span>
                             <span class="history-user" title="@item.UserName">@item.UserName</span>
                             <span class="history-text">@item.Text</span>
