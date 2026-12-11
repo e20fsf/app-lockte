@@ -2,7 +2,7 @@
 
 เอกสารสำหรับผู้ดูแลระบบ ใช้ทั้งการติดตั้งครั้งแรกและการอัปเดต อ้างอิง [ADR 0001](../docs/adr/0001-stack-aspnet-blazor-sqlserver-iis.md)
 
-แพ็กเกจ `lockte-<วันที่>-<commit>.zip` มีแอปที่ publish แล้วและ Chromium สำหรับพิมพ์ PDF อยู่ข้างใน เครื่อง server จึงไม่ต้องต่ออินเทอร์เน็ต และไม่ต้องติดตั้ง .NET SDK หรือ Playwright
+แพ็กเกจ `lockte-<วันที่>-<ชั่วโมงนาที>-<วินาทีมิลลิวินาที>.zip` มีแอปที่ publish แล้วและ Chromium สำหรับพิมพ์ PDF อยู่ข้างใน เครื่อง server จึงไม่ต้องต่ออินเทอร์เน็ต และไม่ต้องติดตั้ง .NET SDK หรือ Playwright
 
 ## เครื่องที่ต้องมี
 
@@ -23,7 +23,9 @@
 .\deploy\Build-Package.ps1 -HostingBundle C:\Downloads\dotnet-hosting-10.0.x-win.exe   # ใส่ Hosting Bundle ไปด้วย
 ```
 
-เลขเวอร์ชัน (`yyyyMMdd-<commit>` ต่อท้าย `-dirty` ถ้ามีไฟล์ที่ยังไม่ commit, `-app-only` ถ้าใช้ `-AppOnly`) เป็นเลขเดียวกับชื่อ zip และ `version.txt` และถูกฝังใน `Lockte.Web.dll` (InformationalVersion) — ดูได้ที่ด้านล่างของหน้า login เป็นข้อความเล็ก ("Version …") โดยแสดงเลขเฉพาะ `yyyyMMdd-<commit>` ไม่แสดง `-dirty` / `-app-only`; เครื่องพัฒนาที่ไม่ได้ build ผ่านสคริปต์นี้จะแสดง `dev`
+**เลขเวอร์ชัน** อ่านจากหัวข้อ `## vX.Y.Z` อันแรกของ [CHANGELOG.md](../CHANGELOG.md) ส่วนชื่อ zip เป็นเวลาที่สร้าง (`lockte-yyyyMMdd-HHmm-ssfff.zip`) `version.txt` และ `Lockte.Web.dll` (InformationalVersion) เก็บทั้งสองอย่าง (`v1.0.0-20261211-0930-12345`) และด้านล่างหน้า login แสดง "Version v1.0.0 (20261211-093012345)"; เครื่องพัฒนาที่ไม่ได้ build ผ่านสคริปต์นี้จะแสดง `dev`
+
+ออกรุ่นใหม่: 1) เพิ่มหัวข้อรุ่นใหม่บนสุดของ CHANGELOG.md 2) merge แล้วสร้างแพ็กเกจ 3) ติด tag ที่ commit นั้น `git tag v1.1.0` แล้ว `git push origin v1.1.0`
 
 ## 2. ติดตั้งครั้งแรก (บน server)
 
@@ -71,6 +73,7 @@
   ```json
   "PurchLetterhead": { "Line1": "97 ... โทร. ... แฟกซ์ ... (โรงงาน) โทร. ... แฟกซ์ ...", "Line2": "97 ... Tel. ... Fax ... (Factory) Tel. ... Fax ..." }
   ```
+  หรือสร้างแพ็กเกจด้วย `Build-Package.ps1 -Letterhead <ไฟล์ json ที่มี Line1/Line2>` แล้ว `Install-Lockte.ps1` จะเขียนค่านี้ลงไฟล์ตั้งค่าให้ (สำรองไฟล์เดิมก่อน)
 - **ผู้ลงนามสลิป** (แผนกบุคคล, ผู้จัดการโรงงาน) ตั้งในหน้าจอของระบบ ไม่ได้อยู่ในไฟล์นี้
 - แก้ไฟล์แล้ว ให้รัน `.\Install-Lockte.ps1` อีกครั้ง สคริปต์จะคัดลอกค่าเข้าแอปและเริ่มแอปใหม่ หรือจะคัดลอกไฟล์ไปที่ `C:\Lockte\app\` เองแล้ว `Restart-WebAppPool Lockte` ก็ได้
 - **ห้าม** commit ไฟล์นี้หรือส่งต่อทางแชต/อีเมล

@@ -15,6 +15,8 @@ public sealed class AppVersionTests
     [InlineData("20261114-420537a-dirty-app-only", "20261114-420537a")]
     [InlineData("20261114-420537a-app-only", "20261114-420537a")]
     [InlineData("20261114-420537a-dirty", "20261114-420537a")]
+    [InlineData("v1.0.0-20261211-0930-12345", "v1.0.0 (20261211-093012345)")]
+    [InlineData("v2.13.4-20270105-2359-00001+420537af0c1d", "v2.13.4 (20270105-235900001)")]
     [InlineData("1.0.0", "dev")]
     [InlineData("1.0.0+420537af0c1d", "dev")]
     [InlineData("", "dev")]
@@ -31,11 +33,24 @@ public sealed class AppVersionTests
         Assert.Contains("Version 20261114-420537a", await Render());
 
     [Fact]
-    public void Login_layout_has_the_label_and_the_main_layout_does_not()
+    public void The_changelog_starts_with_a_release_heading_the_build_script_can_read()
+    {
+        var first = File.ReadLines(Path.Combine(Repo().FullName, "CHANGELOG.md")).First(line => line.StartsWith("## "));
+
+        Assert.Matches(@"^## v\d+\.\d+\.\d+ — \d{1,2}/\d{1,2}/25\d\d$", first);
+    }
+
+    private static DirectoryInfo Repo()
     {
         var repo = new DirectoryInfo(AppContext.BaseDirectory);
         while (!File.Exists(Path.Combine(repo.FullName, "Lockte.slnx"))) repo = repo.Parent!;
-        string Layout(string name) => File.ReadAllText(Path.Combine(repo.FullName, "src", "Lockte.Web", "Components", "Layout", name));
+        return repo;
+    }
+
+    [Fact]
+    public void Login_layout_has_the_label_and_the_main_layout_does_not()
+    {
+        string Layout(string name) => File.ReadAllText(Path.Combine(Repo().FullName, "src", "Lockte.Web", "Components", "Layout", name));
 
         Assert.Contains("<AppVersionLabel", Layout("AccountLayout.razor"));
         Assert.DoesNotContain("AppVersion", Layout("MainLayout.razor"));

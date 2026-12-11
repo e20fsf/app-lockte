@@ -1,13 +1,15 @@
 using System.Reflection;
+using System.Text.RegularExpressions;
 
 namespace Lockte.Web;
 
 /// <summary>
-/// The version of the deployed package (#453). deploy/Build-Package.ps1 passes the same string as version.txt
-/// (yyyyMMdd-commit[-dirty][-app-only]) as the assembly's InformationalVersion; a build that did not come from it
-/// (dev PC, tests) has only the SDK default (1.0.0, maybe +commit) and shows "dev". The page shows just yyyyMMdd-commit: the -dirty / -app-only flags stay in version.txt and the dll.
+/// The version of the deployed package (#453). deploy/Build-Package.ps1 passes the same string as version.txt —
+/// vX.Y.Z-yyyyMMdd-HHmm-ssfff, the number from CHANGELOG.md and when it was built — as the assembly's InformationalVersion,
+/// and the page shows it as "vX.Y.Z (yyyyMMdd-HHmmssfff)". A build that did not come from the script (dev PC, tests) has only the
+/// SDK default (1.0.0, maybe +commit) and shows "dev". Anything else is shown as it is.
 /// </summary>
-public sealed class AppVersion(string? informationalVersion)
+public sealed partial class AppVersion(string? informationalVersion)
 {
     public const string Dev = "dev";
 
@@ -25,6 +27,11 @@ public sealed class AppVersion(string? informationalVersion)
         v = v.Trim();
         foreach (var suffix in new[] { "-app-only", "-dirty" }) // build flags of version.txt: not part of the number shown
             v = v.Replace(suffix, "");
-        return v.Length == 0 || v == "1.0.0" ? Dev : v;
+        if (v.Length == 0 || v == "1.0.0") return Dev;
+        var release = Release().Match(v);
+        return release.Success ? $"{release.Groups[1].Value} ({release.Groups[2].Value}-{release.Groups[3].Value}{release.Groups[4].Value})" : v;
     }
+
+    [GeneratedRegex(@"^(v\d+\.\d+\.\d+)-(\d{8})-(\d{4})-(\d{5})$")]
+    private static partial Regex Release();
 }

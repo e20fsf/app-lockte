@@ -92,6 +92,18 @@ try {
         $settings | ConvertTo-Json -Depth 5 | Set-Content $settingsFile -Encoding UTF8
         Write-Host "written $settingsFile (edit it for Employer:* names and addresses, then run this script again)"
     } else { Write-Host "kept $settingsFile" }
+    # A package built with -Letterhead carries the head of the purchasing documents (not in git: public repo).
+    $letterhead = Join-Path $PSScriptRoot 'letterhead.json'
+    if (Test-Path $letterhead) {
+        $head = Get-Content $letterhead -Raw -Encoding UTF8 | ConvertFrom-Json
+        $json = Get-Content $settingsFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ((ConvertTo-Json $json.PurchLetterhead -Compress) -ne (ConvertTo-Json $head -Compress)) {
+            Copy-Item $settingsFile "$settingsFile.bak-$stamp"
+            $json | Add-Member -NotePropertyName PurchLetterhead -NotePropertyValue $head -Force
+            $json | ConvertTo-Json -Depth 20 | Set-Content $settingsFile -Encoding UTF8
+            Write-Host "PurchLetterhead updated from the package (old settings: $settingsFile.bak-$stamp)"
+        }
+    }
     # Which database the app will use (never the password): an old settings file wins over the parameters.
     $db = New-Object System.Data.SqlClient.SqlConnectionStringBuilder ((Get-Content $settingsFile -Raw | ConvertFrom-Json).ConnectionStrings.Lockte)
     $windowsAuth = [bool]$db['Integrated Security']
