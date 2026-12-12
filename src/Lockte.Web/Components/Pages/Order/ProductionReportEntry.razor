@@ -39,7 +39,8 @@ else
                 <MudTh>จำนวนดี</MudTh><MudTh>เสีย</MudTh><MudTh>จำนวนรวม</MudTh><MudTh>พนักงาน</MudTh><MudTh>รหัสพิมพ์</MudTh><MudTh>ล๊อตการผลิต</MudTh>
             </HeaderContent>
             <RowTemplate>
-                <MudTd>@context.No</MudTd>
+                @* เลื่อนขึ้นลง: เลขที่บรรทัดสลับตามไปด้วย (แก้ไข 12/12/2569) *@
+                <MudTd Style="white-space:nowrap">@context.No <LineMoveButtons TLine="Row" Lines="rows" Line="context" Swap="@((a, b) => { (a.No, b.No) = (b.No, a.No); })" Moved="@(() => { })" /></MudTd>
                 <MudTd Style="min-width:12rem">
                     <MudSelect T="int?" @bind-Value="context.MachineId" Margin="Margin.Dense" Clearable="true">
                         @foreach (var m in machines)

@@ -7,6 +7,7 @@
 @inject ScopedServices Services
 @inject ISnackbar Snackbar
 @inject IDialogService Dialogs
+@inject NavigationManager Navigation
 
 @* SCR-06 แก้ไข, ลบ ORDER (เมนู 9): ODD2 / ODD4 / ODD6 find an order by number, date or customer and edit its ค้างส่ง values; ODD8
    "แก้ไข ORDER ที่เซลรับมาทั้งหมด" edits the รับ values (the history). Editing one side never changes the other (Q-32 ⚠ kept); the
@@ -21,13 +22,16 @@
         @switch (Mode)
         {
             case "date":
-                <MudDatePicker Editable="true" @bind-Date="searchDate" Label="วันที่ ORDER" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:14rem" />
+                <MudDatePicker Editable="true" Date="searchDate" DateChanged="@(async d => { searchDate = d; await FindAsync(); })" Label="วันที่ ORDER" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:14rem" />
                 break;
             case "customer":
-                <CustomerPicker @bind-Value="searchCustomer" Clearable="true" Style="min-width:22rem" />
+                <CustomerPicker Value="searchCustomer" ValueChanged="@(async (CustomerDto? c) => { searchCustomer = c; await FindAsync(); })" Clearable="true" Style="min-width:22rem" />
                 break;
             default:
-                <MudTextField @bind-Value="searchNumber" Label="เลขที่ ORDER (บางส่วนก็ได้)" Style="max-width:18rem" Clearable="true" />
+                @* ค้นหาทันทีที่พิมพ์ (หน่วง 0.4 วินาที) หรือกด Enter — เดิมต้องกดปุ่มค้นหาเท่านั้น (แก้ไข 12/12/2569) *@
+                <MudTextField @bind-Value="searchNumber" Label="เลขที่ ORDER (บางส่วนก็ได้)" Style="max-width:18rem" Clearable="true"
+                              Immediate="true" DebounceInterval="400" OnDebounceIntervalElapsed="@(_ => FindAsync())"
+                              OnKeyDown="@(e => e.Key == "Enter" ? FindAsync() : Task.CompletedTask)" OnClearButtonClick="@(_ => FindAsync())" />
                 break;
         }
         <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="FindAsync" StartIcon="@Icons.Material.Filled.Search">ค้นหา</MudButton>
@@ -88,7 +92,9 @@
                 <MudTd Style="min-width:8rem"><MudNumericField T="decimal?" @bind-Value="context.Quantity" HideSpinButtons="true" Margin="Margin.Dense" Min="0m" /></MudTd>
                 <MudTd Style="min-width:8rem"><MudNumericField T="decimal?" @bind-Value="context.Price" HideSpinButtons="true" Margin="Margin.Dense" Min="0m" /></MudTd>
                 <MudTd Style="text-align:right">@(SalesOrderRules.Amount(context.Quantity, context.Price)?.ToString("N2"))</MudTd>
-                <MudTd>
+                <MudTd Style="white-space:nowrap">
+                    @* เลื่อนขึ้นลง: ลำดับที่แสดงสลับตามไปด้วย และบันทึกตามลำดับบนจอ (แก้ไข 12/12/2569) *@
+                    <LineMoveButtons TLine="LineForm" Lines="lines" Line="context" Disabled="locked" Swap="SwapNumbers" Moved="@(() => { })" />
                     @if (context.Id is not null)
                     {
                         <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteLineAsync(context))" aria-label="ลบบรรทัด" />
@@ -108,6 +114,8 @@
         </MudStack>
         <MudStack Row="true" Spacing="2" Class="mt-3" Wrap="Wrap.Wrap">
             <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="busy || locked">บันทึก</MudButton>
+            @* พิมพ์: บันทึกก่อนแล้วไปหน้าพิมพ์ใบ sale order ของใบนี้ (ยอดค้างส่ง) เหมือนปุ่มพิมพ์ของ ORDER ใหม่ (แก้ไข 12/12/2569) *@
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="PrintAsync" Disabled="busy || locked" StartIcon="@Icons.Material.Filled.Print">พิมพ์</MudButton>
             <MudSpacer />
             <MudButton Color="Color.Error" OnClick="DeleteOrderAsync" Disabled="busy || locked" StartIcon="@Icons.Material.Filled.DeleteForever">ลบ ORDER ใบนี้ทั้งใบ</MudButton>
         </MudStack>
@@ -207,6 +215,12 @@
 
     private void AddLine() => lines.Add(new LineForm());
 
+    /// <summary>Two saved lines trade their ลำดับ as they trade places (a new line has none until saved).</summary>
+    private static void SwapNumbers(LineForm a, LineForm b)
+    {
+        if (a.LineNo is not null && b.LineNo is not null) (a.LineNo, b.LineNo) = (b.LineNo, a.LineNo);
+    }
+
     private async Task CustomerChangedAsync(CustomerDto? chosen)
     {
         customer = chosen;
@@ -227,15 +241,23 @@
         line.Unit = product.Unit ?? "";
     }
 
-    private async Task SaveAsync()
+    private Task SaveAsync() => SaveOrderAsync();
+
+    private async Task PrintAsync()
     {
-        if (order is null) return;
+        if (await SaveOrderAsync() is { } id) Navigation.NavigateTo($"order/orders/print?id={id}");
+    }
+
+    /// <summary>Saves the order on this side; its id when saved, null when refused.</summary>
+    private async Task<int?> SaveOrderAsync()
+    {
+        if (order is null) return null;
         busy = true;
         try
         {
             // the box may show a customer whose choice was lost (แก้ไข Au/1): take the customer its text names
             customer ??= await customerPicker.ResolveAsync(notify: false);
-            if (customer is null) { Snackbar.Add("กรุณาเลือกลูกค้า", Severity.Error); return; }
+            if (customer is null) { Snackbar.Add("กรุณาเลือกลูกค้า", Severity.Error); return null; }
             var head = new SalesOrderHeadEdit(DateOnly.FromDateTime(orderDate ?? DateTime.Today), customer.Id, customerName, territoryId,
                 deliveryDate is { } d ? DateOnly.FromDateTime(d) : null, paymentTerms, remark);
             var edits = lines.Where(l => l.Product is not null)
@@ -243,14 +265,16 @@
             var (id, rowVersion, orderSide) = (order.Id, order.RowVersion, side);
             var result = await Services.RunAsync<SalesOrderEditor, ServiceResult>(r => r.SaveAsync(id, rowVersion, orderSide, head, edits));
             foreach (var error in result.Errors) Snackbar.Add(error, Severity.Error);
-            if (!result.Succeeded) return;
+            if (!result.Succeeded) return null;
             Snackbar.Add("บันทึกแล้ว", Severity.Success);
             await OpenAsync(id);
+            return id;
         }
         catch (ConcurrencyConflictException ex)
         {
             Snackbar.Add(ex.Message, Severity.Warning);
             await OpenAsync(order.Id);
+            return null;
         }
         finally
         {

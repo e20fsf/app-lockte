@@ -31,6 +31,7 @@
                     <div style="width:30rem"><MaterialPicker Value="line.Material" ValueChanged="@(m => line.Material = m)" Dense="true" Label="รหัสวัตถุดิบ" /></div>
                     <MudNumericField T="decimal?" @bind-Value="line.Quantity" Label="จำนวน" Margin="Margin.Dense" Style="width:9rem" />
                     <MudText>@line.Material?.Unit</MudText>
+                    <LineMoveButtons TLine="Line" Lines="lines" Line="line" Swap="@((a, b) => { (a.LineNo, b.LineNo) = (b.LineNo, a.LineNo); })" Moved="@(() => { })" />
                     <MudIconButton Icon="@Icons.Material.Filled.Delete" OnClick="@(() => lines.Remove(line))" aria-label="ลบบรรทัด" />
                 </MudStack>
             }
@@ -60,6 +61,8 @@
                     <MudTextField @bind-Value="row.EmployeeCode" Label="รหัสพนักงาน" Margin="Margin.Dense" Style="width:8rem" />
                     <MudTextField @bind-Value="row.Note" Label="หมายเหตุ" Margin="Margin.Dense" Style="width:14rem" MaxLength="StockLedger.TextLength" />
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => UpdateAsync(row))" Disabled="busy">บันทึก</MudButton>
+                    @* เลื่อนขึ้นลง: สลับลำดับกับบรรทัดข้าง ๆ แล้วบันทึกทั้งสองบรรทัดทันที (แก้ไข 12/12/2569) *@
+                    <LineMoveButtons TLine="Row" Lines="rows" Line="row" Disabled="busy" Swap="@((a, b) => { (a.LineNo, b.LineNo) = (b.LineNo, a.LineNo); })" Moved="@((Row other) => SaveSwapAsync(row, other))" />
                     <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="@(() => DeleteAsync(row))" aria-label="ลบบรรทัด" />
                 </MudStack>
             }
@@ -126,6 +129,32 @@
             var result = await Services.RunAsync<StockIssueRegistry, ServiceResult>(r => r.UpdateLineAsync(input));
             foreach (var e in result.Errors) Snackbar.Add(e, Severity.Error);
             if (result.Succeeded) Snackbar.Add("บันทึกแล้ว", Severity.Success);
+        }
+        catch (ConcurrencyConflictException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        finally
+        {
+            busy = false;
+            await OpenDocumentAsync();
+        }
+    }
+
+    /// <summary>After a move the row and its neighbour have traded ลำดับ: save both, then reload the document.</summary>
+    private async Task SaveSwapAsync(Row moved, Row other)
+    {
+        busy = true;
+        try
+        {
+            foreach (var row in new[] { moved, other })
+            {
+                var input = new StockIssueLineUpdate(row.Source.Id, row.Source.RowVersion, DateOnly.FromDateTime(row.Date ?? DateTime.Today), row.LineNo, row.Quantity, row.EmployeeCode, row.Note);
+                var result = await Services.RunAsync<StockIssueRegistry, ServiceResult>(r => r.UpdateLineAsync(input));
+                foreach (var e in result.Errors) Snackbar.Add(e, Severity.Error);
+                if (!result.Succeeded) return;
+            }
+            Snackbar.Add("เลื่อนบรรทัดแล้ว", Severity.Success);
         }
         catch (ConcurrencyConflictException ex)
         {

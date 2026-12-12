@@ -55,7 +55,7 @@
     <MudPaper Class="pa-4 mt-4" Outlined="true">
         <MudSimpleTable Dense="true" Style="overflow-x:auto">
             <thead>
-                <tr><th style="width:5rem">ลำดับที่</th><th>รายการ</th><th style="width:7rem">จำนวน</th><th style="width:6rem">หน่วย</th><th style="width:7rem">ราคา</th><th style="width:8rem">จำนวนเงิน</th><th style="width:3rem"></th></tr>
+                <tr><th style="width:5rem">ลำดับที่</th><th>รายการ</th><th style="width:7rem">จำนวน</th><th style="width:6rem">หน่วย</th><th style="width:7rem">ราคา</th><th style="width:8rem">จำนวนเงิน</th><th style="width:6rem"></th></tr>
             </thead>
             <tbody>
                 @foreach (var line in lines)
@@ -70,7 +70,8 @@
                         <td><MudTextField @bind-Value="line.Unit" Margin="Margin.Dense" MaxLength="ScrapReceiptRegistry.UnitLength" Disabled="receipt.IsCancelled" /></td>
                         <td><MudNumericField T="decimal?" Value="line.UnitPrice" ValueChanged="@((decimal? v) => { line.UnitPrice = v; Recalculate(line); })" Min="0m" HideSpinButtons="true" Margin="Margin.Dense" Disabled="receipt.IsCancelled" /></td>
                         <td><MudNumericField T="decimal?" @bind-Value="line.Amount" Min="0m" HideSpinButtons="true" Margin="Margin.Dense" Format="N2" Disabled="receipt.IsCancelled" /></td>
-                        <td><MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => Remove(line))" Disabled="receipt.IsCancelled" aria-label="ลบบรรทัด" /></td>
+                        <td style="white-space:nowrap"><LineMoveButtons TLine="LineModel" Lines="lines" Line="line" Disabled="receipt.IsCancelled" Swap="@((a, b) => { (a.Seq, b.Seq) = (b.Seq, a.Seq); })" Moved="@(() => { })" />
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => Remove(line))" Disabled="receipt.IsCancelled" aria-label="ลบบรรทัด" /></td>
                     </tr>
                 }
             </tbody>
