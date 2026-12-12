@@ -90,9 +90,10 @@
                 @if (item.Details.Count == 0)
                 {
                     <div class="history-line">
-                        <span class="history-time">@item.At.ToLocalTime().ToString("HH:mm:ss", ThaiCulture)</span>
+                        <span class="history-time">@item.At.ToLocalTime().ToString("d/M/yyyy HH:mm:ss", ThaiCulture)</span>
                         <span class="@($"history-tag {css}")">@label</span>
                         <span class="history-user" title="@item.UserName">@item.UserName</span>
+                        <span class="history-name" title="@NameOf(item.UserName)">@NameOf(item.UserName)</span>
                         <span class="history-text">@item.Text</span>
                     </div>
                 }
@@ -100,9 +101,10 @@
                 {
                     <details @key="item">
                         <summary class="history-line">
-                            <span class="history-time">@item.At.ToLocalTime().ToString("HH:mm:ss", ThaiCulture)</span>
+                            <span class="history-time">@item.At.ToLocalTime().ToString("d/M/yyyy HH:mm:ss", ThaiCulture)</span>
                             <span class="@($"history-tag {css}")">@label</span>
                             <span class="history-user" title="@item.UserName">@item.UserName</span>
+                            <span class="history-name" title="@NameOf(item.UserName)">@NameOf(item.UserName)</span>
                             <span class="history-text">@item.Text</span>
                             <span class="history-more">รายละเอียด ▾</span>
                         </summary>
@@ -136,6 +138,9 @@
     private string? userName, table, rowKey;
     private IReadOnlyList<string> tables = [];
     private IReadOnlyList<(string Name, string Label)> editors = [];
+
+    /// <summary>แก้ไข 12/12/2569: the ชื่อที่แสดง of each account, shown after its user on every line (blank for a deleted or unnamed user).</summary>
+    private Dictionary<string, string> displayNames = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<HistoryItem>? items;
     private bool truncated;
     private bool busy;
@@ -150,6 +155,8 @@
         var accounts = await Services.RunAsync<UserAdminService, IReadOnlyList<UserSummary>>(s => s.ListAsync());
         var others = (await Services.RunAsync<HistoryService, IReadOnlyList<string>>(h => h.EditorsAsync()))
             .Except(accounts.Select(a => a.UserName), StringComparer.OrdinalIgnoreCase);
+        displayNames = accounts.Where(a => !string.IsNullOrWhiteSpace(a.DisplayName))
+            .GroupBy(a => a.UserName, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().DisplayName, StringComparer.OrdinalIgnoreCase);
         editors = accounts.Select(a => (a.UserName, $"{a.DisplayName} ({a.UserName})"))
             .Concat(others.Select(n => (n, n))).ToList();
 
@@ -191,6 +198,8 @@
             if (mine == searchNo) busy = false;
         }
     }
+
+    private string NameOf(string? user) => user is not null && displayNames.TryGetValue(user, out var name) ? name : "";
 
     private int Count(HistoryTag tag) => items!.Count(i => i.Tag == tag);
 
