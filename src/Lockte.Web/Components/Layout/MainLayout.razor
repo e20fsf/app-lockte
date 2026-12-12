@@ -1,7 +1,8 @@
-@inherits LayoutComponentBase
+﻿@inherits LayoutComponentBase
 @using System.Security.Claims
 @inject NavigationManager Navigation
 @inject ScopedServices Services
+@inject IJSRuntime JS
 
 <MudThemeProvider Theme="theme.Theme" />
 @* the chosen theme's --lk-* variables for wwwroot/app.css, over the classic ones written there *@
@@ -23,16 +24,22 @@
         </AuthorizeView>
         <AuthorizeView Policy="@AuthPolicies.SignedIn"> @* not the default policy (Staff): the admin and a temporary password need the log out button too (UAT-2, #276) *@
             <Authorized>
-                <ThemeSelect @bind-Value="theme" />
-                <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" Class="mr-1" />
-                <span class="user-name">@AccountClaims.DisplayNameOf(context.User)</span>
-                <MudMenu Icon="@Icons.Material.Filled.ArrowDropDown" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" Dense="true">
-                    <MudMenuItem Href="Account/ChangePassword" ForceLoad="true">เปลี่ยนรหัสผ่าน</MudMenuItem>
+                @* เมนูชื่อผู้ใช้: เปลี่ยนรหัสผ่าน, ธีมสี (นาน ๆ ใช้ — ไม่ต้องอยู่บนแถบ) และออกจากระบบ (แก้ไข 12/12/2569) *@
+                <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" Dense="true" PopoverClass="user-menu" aria-label="เมนูผู้ใช้">
+                    <ActivatorContent Context="menu">
+                        <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Person" EndIcon="@Icons.Material.Filled.ArrowDropDown"
+                                   Class="user-menu-button" OnClick="@menu.ToggleAsync">@AccountClaims.DisplayNameOf(context.User)</MudButton>
+                    </ActivatorContent>
+                    <ChildContent>
+                        <MudMenuItem Href="Account/ChangePassword" ForceLoad="true" Icon="@Icons.Material.Filled.Key">เปลี่ยนรหัสผ่าน</MudMenuItem>
+                        <MudDivider Class="my-1" />
+                        <ThemeMenuItems @bind-Value="theme" />
+                        <MudDivider Class="my-1" />
+                        <MudMenuItem OnClick="LogOutAsync" Icon="@Icons.Material.Filled.Logout">ออกจากระบบ</MudMenuItem>
+                    </ChildContent>
                 </MudMenu>
-                <form action="Account/Logout" method="post" class="ml-2">
-                    <AntiforgeryToken />
-                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Logout">ออกจากระบบ</MudButton>
-                </form>
+                @* the POST the menu item submits (the antiforgery token needs a real form) *@
+                <form id="logout-form" action="Account/Logout" method="post" hidden><AntiforgeryToken /></form>
             </Authorized>
         </AuthorizeView>
     </MudAppBar>
@@ -61,6 +68,8 @@
 </div>
 
 @code {
+    private async Task LogOutAsync() => await JS.InvokeVoidAsync("lkSubmit", "logout-form");
+
     [CascadingParameter]
     private Task<AuthenticationState> AuthState { get; set; } = default!;
 
