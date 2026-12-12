@@ -61,6 +61,16 @@ public sealed class PayCalculationTests
             $"{example}: {pay.PayOvertime}/{pay.HolidayHours} ≠ {payOvertime}/{holidayHours}");
     }
 
+    [Theory] // แก้ไข 12/12/2569: รายเดือนมาไม่ครบ (15 − LNO) × เงินเดือน ÷ 30 เต็มทศนิยมแบบ Access ไม่ใช่ค่าแรง/วันที่ปัดเป็นบาท
+    [InlineData(13991, 466, 6529)] // 14 × 466.3667 = 6,529.13 (ค่าแรง/วันที่ปัดแล้วจะได้ 14 × 466 = 6,524)
+    [InlineData(19318, 644, 9015)] // 14 × 643.9333 = 9,015.07 (ปัดแล้ว 14 × 644 = 9,016)
+    public void A_monthly_short_period_uses_salary_over_30_with_its_satang(double salary, double storedDailyWage, decimal payNormal)
+        => Assert.Equal(payNormal, Pay(Time(w: 12, l: 1, lno: 1), Monthly(salary, storedDailyWage)).PayNormal);
+
+    [Fact] // OT ของรายเดือนก็ใช้ เงินเดือน ÷ 30: 8 ชม. × 466.3667 / 8 × 1.5 = 699.55 → 700 (ค่าที่ปัดแล้ว 466 → 699)
+    public void Monthly_overtime_uses_salary_over_30_with_its_satang()
+        => Assert.Equal(700m, Pay(Time(w: 14, o1: 8), Monthly(13991, 466)).PayOvertime);
+
     [Theory] // BR-004 ตัวคูณ: O1 1.5 · S 1/2/2 · O2 3 · H 1/1/2 · O3 3 (รายเดือน/รายวัน/CLAS 3), 8 ชม. at 800/วัน = 800 per 1×
     [InlineData(EmployeeTypes.Monthly, 1200, 800, 2400, 800, 2400)]
     [InlineData(EmployeeTypes.Daily, 1200, 1600, 2400, 800, 2400)]

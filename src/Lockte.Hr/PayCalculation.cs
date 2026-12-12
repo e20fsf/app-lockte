@@ -25,7 +25,7 @@ public static class PayCalculation
         double w = time.Normal, l = time.PaidLeave, unpaid = time.UnpaidLeave;
         double holi = time.PublicHolidays, sun = time.WeeklyHolidays, sunDay = time.WeeklyHolidaysToResign;
         var expr1 = w + l;
-        var saDay = employee.DailyWage;
+        var saDay = DailyWageOf(employee);
         var resign = employee.ResignDate;
         // [resign]>[dat]: Null when either is blank, and IIf takes Null as false.
         var resignAfterHoliday = resign is { } r && period.FirstPublicHoliday is { } dat && r > dat;
@@ -87,6 +87,15 @@ public static class PayCalculation
             time.PublicHolidays, period.WeeklyHolidays,
             new OvertimeParts((decimal)overtime, (decimal)sunday, (decimal)sundayOvertime, (decimal)holiday, (decimal)holidayOvertime));
     }
+
+    /// <summary>
+    /// SA_DAY as the pay formulas read it. รายเดือน: เงินเดือน ÷ 30 with its satang — the SA_DAY of every monthly employee in the
+    /// legacy, which the pay of a short period multiplies ((15 − LNO) × SA_DAY, OT): the stored ค่าแรง/วัน is whole baht (#354
+    /// UAT-18), and 14 × 466 is 5 baht short of Access's 14 × 466.37 (แก้ไข 12/12/2569: "แก้ให้ตรงกับ Access"). รายวัน: the
+    /// stored ค่าแรง/วัน, already whole baht in the legacy.
+    /// </summary>
+    public static double DailyWageOf(PayEmployee employee)
+        => employee.EmployeeType == EmployeeTypes.Monthly && employee.Salary > 0 ? employee.Salary / 30 : employee.DailyWage;
 }
 
 /// <summary>
