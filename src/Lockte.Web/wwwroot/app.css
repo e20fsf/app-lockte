@@ -315,3 +315,13 @@ summary.history-line:hover { background: color-mix(in srgb, var(--mud-palette-in
 
 /* A secondary action shown as a small grey link beside the main buttons (ฟอร์มเปล่า of SALE ORDER). */
 .quiet-link { color: var(--mud-palette-text-secondary) !important; display: inline-flex; align-items: center; gap: 4px; }
+
+/* SideField: label on the left of its field, as on the legacy Access forms (ORDER ใหม่, แก้ไข 12/12/2569). */
+.side-field { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); align-items: start; column-gap: .75rem; }
+.side-label { padding-top: .55rem; text-align: right; font-size: .875rem; color: var(--mud-palette-text-secondary); }
+.side-label.req { color: var(--mud-palette-error); }
+.side-input .mud-input-control { margin-top: 0; }
+@media (max-width: 599.98px) {
+    .side-field { grid-template-columns: minmax(0, 1fr); }
+    .side-label { padding-top: 0; text-align: left; font-size: .75rem; }
+}

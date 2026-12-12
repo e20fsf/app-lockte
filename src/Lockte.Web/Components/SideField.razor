@@ -1,0 +1,14 @@
+@* A field with its label on the left, as on the legacy Access forms (แก้ไข 12/12/2569: ORDER ใหม่ laid out like รับORDERลูกค้า).
+   The field inside has no label of its own. On a phone the label goes above the field. *@
+<div class="side-field">
+    <span class="@(Required ? "side-label req" : "side-label")">@Label</span>
+    <div class="side-input">@ChildContent</div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>The label in the error colour, as the legacy form showed the field that must be filled.</summary>
+    [Parameter] public bool Required { get; set; }
+}
