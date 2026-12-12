@@ -1,10 +1,15 @@
 @using Lockte.Sales
 @* The one รหัสลูกค้า (รหัส หรือ ชื่อ) pick-box of every screen (UAT-33, #414). Digits/dashes = the code starts with them (05 → 05-…,
    not 01-01-005); anything else searches the name. The list is not cut at a count (it scrolls) and is sorted by รหัส; each row shows the
-   seven columns of the legacy combo (CustomerPickerRow). With Candidates the same rule runs over that list instead of the register. *@
+   seven columns of the legacy combo (CustomerPickerRow). With Candidates the same rule runs over that list instead of the register.
+   แก้ไข Au/1: emptying the text resets the value (ResetValueOnEmptyText), and the text can come back without it (undo, typing the code
+   again and leaving without picking) — the box then shows a customer that is not chosen. On leaving the box, and on ResolveAsync (the
+   save buttons call it), a text that starts with a รหัสลูกค้า that exists is turned back into that customer. *@
 <MudAutocomplete T="CustomerDto" Value="Value" ValueChanged="ValueChanged" Label="@Label" SearchFunc="SearchAsync" Clearable="@Clearable"
+                 TextChanged="@(t => text = t)" OnBlur="OnBlurAsync"
                  ToStringFunc="@(c => c is null ? "" : $"{c.Code}  {c.Name}")" ResetValueOnEmptyText="true" MaxItems="@null" Style="@Style"
-                 CoerceText="false" Dense="true" ShowProgressIndicator="true" RelativeWidth="DropdownWidth.Adaptive">
+                 CoerceText="false" Dense="true" ShowProgressIndicator="true" RelativeWidth="DropdownWidth.Adaptive" PopoverClass="customer-pick-popover"
+                 AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
     <ItemTemplate Context="c"><CustomerPickerRow Customer="c" /></ItemTemplate>
 </MudAutocomplete>
 
@@ -19,8 +24,31 @@
     /// <summary>Pick from this list (same search rule) instead of the whole register.</summary>
     [Parameter] public IReadOnlyList<CustomerDto>? Candidates { get; set; }
 
-    private async Task<IEnumerable<CustomerDto>> SearchAsync(string? text, CancellationToken _)
+    private string? text;
+    /// <summary>The resolve started by leaving the box: a save button clicked straight from the box runs while it is still
+    /// looking up the customer, and the box's text is already reset by then — the save waits for it instead.</summary>
+    private Task<CustomerDto?>? leaving;
+
+    private async Task<IEnumerable<CustomerDto>> SearchAsync(string? search, CancellationToken _)
         => Candidates is { } list
-            ? CustomerSearch.Filter(list, text).ToList()
-            : await Services.RunAsync<CustomerDirectory, IReadOnlyList<CustomerDto>>(d => d.SearchAsync(text));
+            ? CustomerSearch.Filter(list, search).ToList()
+            : await Services.RunAsync<CustomerDirectory, IReadOnlyList<CustomerDto>>(d => d.SearchAsync(search));
+
+    /// <summary>
+    /// The chosen customer; when none is chosen but the text starts with an existing รหัส, that customer — chosen now through
+    /// ValueChanged, or with <paramref name="notify"/> false only returned (a save button that must not refill the form's fields).
+    /// </summary>
+    public async Task<CustomerDto?> ResolveAsync(bool notify = true)
+    {
+        if (leaving is { IsCompleted: false } pending && await pending is { } chosen) return chosen;
+        if (Value is not null || string.IsNullOrWhiteSpace(text)) return Value;
+        var typed = text;
+        var found = Candidates is { } list
+            ? CustomerSearch.Resolve(list, typed)
+            : await Services.RunAsync<CustomerDirectory, CustomerDto?>(d => d.ResolveTextAsync(typed));
+        if (found is not null && notify) await ValueChanged.InvokeAsync(found);
+        return found;
+    }
+
+    private Task OnBlurAsync(FocusEventArgs _) => leaving = ResolveAsync();
 }

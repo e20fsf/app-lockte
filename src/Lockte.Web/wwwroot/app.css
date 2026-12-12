@@ -265,3 +265,12 @@ summary.history-line:hover { background: color-mix(in srgb, var(--mud-palette-in
     .history-text { flex-basis: 100%; }
     .history-details { margin-left: .9rem; }
 }
+
+/* ช่องรหัสลูกค้า (CustomerPickerRow): each column cut to its width with … (full text on hover), so a long name or address
+   does not run over the next column — แก้ไข Au/1 */
+.customer-pick-row > span { overflow: hidden; text-overflow: ellipsis; }
+/* The list is as wide as its seven columns from the moment it opens (over MudBlazor's inline min-width = the box's width), and it
+   opens leftward from the box's right edge (CustomerPicker): opening rightward from a box in the right half it ran off a 1280px
+   screen. MudBlazor flips it back to the right when there is more room there (a box at the left of a page) — แก้ไข Au/1. */
+.customer-pick-popover { min-width: min(66rem, calc(100vw - 2rem)) !important; }
+.customer-pick-popover .mud-list { overflow-x: auto; }

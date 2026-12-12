@@ -35,7 +35,7 @@
             }
         </MudItem>
         <MudItem xs="12" sm="6">
-            <CustomerPicker Value="customer" ValueChanged="CustomerChangedAsync" Clearable="true" />
+            <CustomerPicker @ref="customerPicker" Value="customer" ValueChanged="CustomerChangedAsync" Clearable="true" />
         </MudItem>
         <MudItem xs="12" sm="6"><MudTextField @bind-Value="customerName" Label="ชื่อลูกค้า" MaxLength="CustomerRegistry.NameLength" /></MudItem>
         <MudItem xs="6" sm="3"><MudDatePicker Editable="true" @bind-Date="deliveryDate" Label="กำหนดวันที่ส่ง" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Clearable="true" /></MudItem>
@@ -130,6 +130,7 @@
     private IReadOnlyList<SalesTerritoryDto> territories = [];
     private readonly List<LineForm> lines = [];
     private CustomerDto? customer;
+    private CustomerPicker customerPicker = default!;
     private DateTime? orderDate = DateTime.Today;
     private DateTime? deliveryDate = DateTime.Today.AddDays(7);
     private string orderNo = "";
@@ -211,6 +212,8 @@
         busy = true;
         try
         {
+            // the box may show a customer whose choice was lost (แก้ไข Au/1): take the customer its text names
+            customer ??= await customerPicker.ResolveAsync(notify: false);
             if (customer is null) { Snackbar.Add("กรุณาเลือกลูกค้า", Severity.Error); return; }
             var input = new SalesOrderInput(own ? orderNo : "", DateOnly.FromDateTime(orderDate ?? DateTime.Today), customer.Id, customerName, territoryId,
                 deliveryDate is { } d ? DateOnly.FromDateTime(d) : null, paymentTerms, remark,

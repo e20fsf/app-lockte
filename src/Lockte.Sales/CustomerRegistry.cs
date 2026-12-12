@@ -193,6 +193,14 @@ public sealed class CustomerDirectory(SalesDbContext db)
         return (await query.OrderBy(c => c.Code).Take(max).ToListAsync()).Select(ToDto).ToList();
     }
 
+    /// <summary>
+    /// The customer whose รหัส the pick-box text starts with ("04-07-015  ชื่อ" or "04-07-015"), or null: the pick-box can be left
+    /// showing a customer's text without a chosen value (the text was emptied, which resets the value, and came back) — this turns
+    /// that text back into the customer instead of "กรุณาเลือกลูกค้า" (แก้ไข Au/1).
+    /// </summary>
+    public async Task<CustomerDto?> ResolveTextAsync(string? text)
+        => CustomerSearch.CodeOf(text) is { } code ? await FindByCodeAsync(code) : null;
+
     private IQueryable<Customer> Query() => db.Customers.AsNoTracking().Include(c => c.SalesTerritory);
 
     private static CustomerDto ToDto(Customer c) => new(
@@ -204,6 +212,17 @@ public sealed class CustomerDirectory(SalesDbContext db)
 public static class CustomerSearch
 {
     public static bool IsCodeTerm(string term) => term.Length > 0 && term.All(ch => ch is >= '0' and <= '9' or '-');
+
+    /// <summary>The รหัส at the start of a pick-box text ("04-07-015  ร้าน" → "04-07-015"), or null when the text does not start with one.</summary>
+    public static string? CodeOf(string? text)
+    {
+        var first = text?.Trim().Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        return first is not null && IsCodeTerm(first) && first.Any(char.IsDigit) ? first : null;
+    }
+
+    /// <summary>The same as <see cref="CustomerDirectory.ResolveTextAsync"/> over a list already in memory.</summary>
+    public static CustomerDto? Resolve(IEnumerable<CustomerDto> customers, string? text)
+        => CodeOf(text) is { } code ? customers.FirstOrDefault(c => string.Equals(c.Code, code, StringComparison.OrdinalIgnoreCase)) : null;
 
     /// <summary>The same rule for a list already in memory (the pick-box with its own candidates), by รหัส.</summary>
     public static IEnumerable<CustomerDto> Filter(IEnumerable<CustomerDto> customers, string? text)

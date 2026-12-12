@@ -58,4 +58,36 @@ public sealed class CustomerSearchTests(LocalDbFixture db)
         Assert.Equal(60, found.Count);
         Assert.Equal(found.OrderBy(c => c, StringComparer.Ordinal).ToList(), found);
     }
+
+    // ---------- แก้ไข Au/1: "กรุณาเลือกลูกค้า" while the box shows a customer ----------
+
+    private async Task<CustomerDto?> ResolveAsync(string? text)
+    {
+        await using var scope = db.Scope("sales1");
+        return await scope.Get<CustomerDirectory>().ResolveTextAsync(text);
+    }
+
+    [Fact] // the box lost its value (the text was emptied, then came back) but still shows "รหัส  ชื่อ": the text names the customer
+    public async Task The_text_a_pick_box_shows_turns_back_into_its_customer()
+    {
+        var p = Random.Shared.Next(10_000_000, 99_999_999).ToString();
+        var name = "ร้านทดสอบ " + Letters(8);
+        await AddAsync($"{p}-07-015", name);
+        await AddAsync($"{p}-07-0150", "ร้านทดสอบ " + Letters(8)); // a longer code with the same start is not it
+
+        var shown = await ResolveAsync($"{p}-07-015  {name}"); // the box's own text (ToStringFunc)
+        var typed = await ResolveAsync($" {p}-07-015 ");        // the code typed again and left without picking
+
+        Assert.Equal($"{p}-07-015", shown?.Code);
+        Assert.Equal($"{p}-07-015", typed?.Code);
+    }
+
+    [Theory] // a code that does not exist, a prefix only, or a name: nothing is chosen for the user
+    [InlineData("99999999-99-999  ร้านไม่มี")]
+    [InlineData("04")]
+    [InlineData("ร้านทดสอบ")]
+    [InlineData("")]
+    [InlineData(null)]
+    public async Task A_text_that_names_no_customer_by_code_resolves_to_nothing(string? text)
+        => Assert.Null(await ResolveAsync(text));
 }
