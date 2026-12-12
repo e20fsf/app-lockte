@@ -79,6 +79,20 @@ public sealed class SalesOrderEditTests(LocalDbFixture db)
         Assert.Empty(await AsAsync(s => s.Get<Lockte.Web.Audit.HistoryService>().ForOrderAsync("  ")));
     }
 
+    // ---------- ORDER เก่า: เลขที่ที่มีอยู่แล้วแสดงใบนั้น (แก้ไข 12/12/2569) ----------
+
+    [Fact]
+    public async Task A_number_already_used_finds_its_whole_order_and_a_new_or_partial_number_finds_none()
+    {
+        var f = await NewFixtureAsync();
+        var order = await NewOrderAsync(f);
+
+        var found = await AsAsync(s => s.Get<SalesOrderDirectory>().GetByNumberAsync($" {f.Number} "));
+        Assert.Equal((order.Id, 3), (found!.Id, found.Lines.Count));
+        Assert.Null(await AsAsync(s => s.Get<SalesOrderDirectory>().GetByNumberAsync(f.Number[..^1])));
+        Assert.Null(await AsAsync(s => s.Get<SalesOrderDirectory>().GetByNumberAsync("  ")));
+    }
+
     // ---------- เลื่อนบรรทัดขึ้นลง (แก้ไข 12/12/2569) ----------
 
     [Fact]

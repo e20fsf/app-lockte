@@ -124,6 +124,15 @@ public sealed class SalesOrderDirectory(SalesDbContext db, IProductLookup? produ
 
     public async Task<bool> NumberExistsAsync(string orderNo) => await db.SalesOrders.AnyAsync(o => o.OrderNo == orderNo.Trim());
 
+    /// <summary>The order with exactly this number, or null (ORDER เก่า: a number typed that is already used shows that order).</summary>
+    public async Task<SalesOrderDto?> GetByNumberAsync(string orderNo)
+    {
+        var number = orderNo.Trim();
+        if (number.Length == 0) return null;
+        var id = await db.SalesOrders.Where(o => o.OrderNo == number).Select(o => (int?)o.Id).FirstOrDefaultAsync();
+        return id is { } found ? await GetAsync(found) : null;
+    }
+
     /// <summary>
     /// What RPT-01 prints for an order: its ค้างส่ง lines (null when none is left — nothing to print, as before, ⚠ RPT-01).
     /// </summary>

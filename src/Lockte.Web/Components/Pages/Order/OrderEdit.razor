@@ -160,8 +160,18 @@
 
     private decimal total => lines.Sum(l => SalesOrderRules.Amount(l.Quantity, l.Price) ?? 0);
 
+    /// <summary>?no= (from "แก้ไขใบนี้" of ORDER เก่า): search that number and open the order when it is the only one found.</summary>
+    [SupplyParameterFromQuery(Name = "no")]
+    public string? Number { get; set; }
+
     protected override async Task OnInitializedAsync()
-        => territories = await Services.RunAsync<SalesTerritoryDirectory, IReadOnlyList<SalesTerritoryDto>>(d => d.GetAllAsync());
+    {
+        territories = await Services.RunAsync<SalesTerritoryDirectory, IReadOnlyList<SalesTerritoryDto>>(d => d.GetAllAsync());
+        if (string.IsNullOrWhiteSpace(Number) || Mode is "date" or "customer") return;
+        searchNumber = Number;
+        await FindAsync();
+        if (found?.FirstOrDefault(i => i.OrderNo == Number.Trim()) is { } exact) await OpenAsync(exact.Id);
+    }
 
     private async Task<IEnumerable<ProductListItem>> SearchProductAsync(string? text, CancellationToken _)
         => await Services.RunAsync<ProductDirectory, IReadOnlyList<ProductListItem>>(d => d.SearchAsync(text, null, 30));

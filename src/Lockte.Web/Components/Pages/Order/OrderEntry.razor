@@ -26,7 +26,10 @@
         <MudItem xs="6" sm="3">
             @if (own)
             {
-                <MudTextField @bind-Value="orderNo" Label="เลขที่ใบ ORDER" MaxLength="SalesOrderRegistry.OrderNoLength" Required="true" HelperText="พิมพ์เอง เช่น 24/2564" />
+                @* เลขที่ที่มีอยู่แล้ว: แสดงข้อมูลใบนั้นทั้งหมด (แก้ไข 12/12/2569) *@
+                <MudTextField @bind-Value="orderNo" Label="เลขที่ใบ ORDER" MaxLength="SalesOrderRegistry.OrderNoLength" Required="true" HelperText="พิมพ์เอง เช่น 24/2564"
+                              Immediate="true" DebounceInterval="500" OnDebounceIntervalElapsed="@(_ => LookUpNumberAsync())"
+                              OnKeyDown="@(e => e.Key == "Enter" ? LookUpNumberAsync() : Task.CompletedTask)" />
             }
             else
             {
@@ -52,7 +55,18 @@
     </MudGrid>
 </MudPaper>
 
-@if (customer is not null)
+@if (existing is not null)
+{
+    <MudAlert Severity="Severity.Info" Class="mt-4">
+        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+            <MudText>ใบ ORDER เลขที่ <b>@existing.OrderNo</b> มีอยู่แล้ว — ข้อมูลด้านล่างเป็นของใบนี้ (ดูอย่างเดียว) ถ้าจะแก้ให้กด "แก้ไขใบนี้"</MudText>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Href="@($"order/orders/print?id={existing.Id}")" StartIcon="@Icons.Material.Filled.Print">พิมพ์</MudButton>
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" Href="@EditHref(existing)" StartIcon="@Icons.Material.Filled.Edit">แก้ไขใบนี้</MudButton>
+        </MudStack>
+    </MudAlert>
+}
+
+@if (customer is not null && existing is null)
 {
     <MudPaper Class="pa-4 mt-4" Outlined="true">
         <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-2">
@@ -87,7 +101,7 @@
     </MudPaper>
 }
 
-<MudPaper Class="pa-4 mt-4" Outlined="true">
+<MudPaper Class="@("pa-4 mt-4" + (existing is not null ? " lk-readonly" : ""))" Outlined="true">
     <MudTable Items="lines" Dense="true" Breakpoint="Breakpoint.None" T="LineForm">
         <HeaderContent>
             <MudTh>#</MudTh><MudTh>รหัสสินค้า</MudTh><MudTh>ชื่อสินค้า</MudTh><MudTh>หน่วย</MudTh><MudTh>จำนวน</MudTh><MudTh>ราคา</MudTh><MudTh>มูลค่า</MudTh><MudTh></MudTh>
@@ -117,13 +131,18 @@
 </MudPaper>
 
 <MudStack Row="true" Spacing="2" Class="mt-4" Wrap="Wrap.Wrap">
-    @if (!own)
+    @if (existing is not null)
     {
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => SaveAsync(OrderEntryMode.Print))" Disabled="busy" StartIcon="@Icons.Material.Filled.Print">พิมพ์</MudButton>
-        <MudButton Variant="Variant.Outlined" Href="reports/order/sale-order/blank" Target="_blank" StartIcon="@Icons.Material.Filled.Print">พิมพ์ฟอร์มเปล่า</MudButton>
+        <MudButton Variant="Variant.Outlined" Href="@OrderMenu.HrefOf(17)" StartIcon="@Icons.Material.Filled.ArrowBack">กลับเมนูเดิม</MudButton>
     }
-    <MudButton Variant="Variant.Outlined" OnClick="@(() => SaveAsync(own ? OrderEntryMode.SaveToHistory : OrderEntryMode.Save))" Disabled="busy"
-               StartIcon="@Icons.Material.Filled.ArrowBack">กลับเมนูเดิม</MudButton>
+    else
+    {
+        @* ORDER เก่า มีปุ่มพิมพ์ด้วย (แก้ไข 12/12/2569): บันทึกเข้าประวัติแบบกลับเมนูเดิม แล้วไปหน้าพิมพ์ *@
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => SaveAsync(own ? OrderEntryMode.SaveToHistory : OrderEntryMode.Print, print: true))" Disabled="busy" StartIcon="@Icons.Material.Filled.Print">พิมพ์</MudButton>
+        <MudButton Variant="Variant.Outlined" Href="reports/order/sale-order/blank" Target="_blank" StartIcon="@Icons.Material.Filled.Print">พิมพ์ฟอร์มเปล่า</MudButton>
+        <MudButton Variant="Variant.Outlined" OnClick="@(() => SaveAsync(own ? OrderEntryMode.SaveToHistory : OrderEntryMode.Save, print: false))" Disabled="busy"
+                   StartIcon="@Icons.Material.Filled.ArrowBack">กลับเมนูเดิม</MudButton>
+    }
 </MudStack>
 
 @code {
@@ -210,7 +229,61 @@
         picked = [];
     }
 
-    private async Task SaveAsync(OrderEntryMode mode)
+    /// <summary>The order whose number was typed (ORDER เก่า), shown instead of a new one; null while the number is new.</summary>
+    private SalesOrderDto? existing;
+
+    private async Task LookUpNumberAsync()
+    {
+        if (!own) return;
+        var found = await Services.RunAsync<SalesOrderDirectory, SalesOrderDto?>(d => d.GetByNumberAsync(orderNo ?? ""));
+        if (found is null)
+        {
+            if (existing is not null) ClearForm(); // the number was changed away from a used one: back to a blank order
+            return;
+        }
+        if (found.Id == existing?.Id) return;
+        existing = found;
+        orderDate = found.OrderDate.ToDateTime(TimeOnly.MinValue);
+        deliveryDate = found.DeliveryDate?.ToDateTime(TimeOnly.MinValue);
+        customer = await Services.RunAsync<CustomerDirectory, CustomerDto?>(d => d.GetAsync(found.CustomerId));
+        customerName = found.CustomerName;
+        territoryId = found.SalesTerritoryId;
+        paymentTerms = found.PaymentTerms ?? "";
+        remark = found.Remark ?? "";
+        history = [];
+        picked = [];
+        lines.Clear();
+        foreach (var l in found.Lines.OrderBy(l => l.LineNo))
+        {
+            // the whole order: what was received (the history), or what is still owed when it never went to the history
+            var quantity = l.ReceivedQuantity ?? (l.OutstandingQuantity != 0 ? l.OutstandingQuantity : null);
+            lines.Add(new LineForm
+            {
+                Product = new ProductListItem(l.ProductId, l.ProductCode ?? "", l.ProductName, l.Unit),
+                Name = l.ProductName, Unit = l.Unit ?? "", Quantity = quantity / 1.0000000000000000000000000000m, Price = l.UnitPrice / 1.0000000000000000000000000000m,
+            });
+        }
+    }
+
+    /// <summary>แก้ไขใบนี้: the ค้างส่ง side while something is still owed, else the history (ODD8).</summary>
+    private static string EditHref(SalesOrderDto order)
+        => $"order/orders/edit/{(order.Lines.Any(l => l.OutstandingQuantity != 0) ? "number" : "history")}?no={Uri.EscapeDataString(order.OrderNo)}";
+
+    private void ClearForm()
+    {
+        existing = null;
+        customer = null;
+        customerName = paymentTerms = remark = "";
+        territoryId = null;
+        orderDate = DateTime.Today;
+        deliveryDate = DateTime.Today.AddDays(7);
+        history = [];
+        picked = [];
+        lines.Clear();
+        for (var i = 0; i < 5; i++) AddLine();
+    }
+
+    private async Task SaveAsync(OrderEntryMode mode, bool print)
     {
         busy = true;
         try
@@ -231,7 +304,7 @@
             }
             Snackbar.Add($"บันทึก ORDER เลขที่ {result.OrderNo} แล้ว", Severity.Success);
             // "พิมพ์" goes on to the form พิมพ์ใบ sale order with this order chosen (BR-002 step 8); the other buttons back to the menu.
-            Navigation.NavigateTo(mode == OrderEntryMode.Print ? $"order/orders/print?id={result.Id}" : OrderMenu.HrefOf(17));
+            Navigation.NavigateTo(print ? $"order/orders/print?id={result.Id}" : OrderMenu.HrefOf(17));
         }
         finally
         {
