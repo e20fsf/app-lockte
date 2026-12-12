@@ -51,6 +51,7 @@ else
                 <MudNumericField T="decimal?" @bind-Value="line.Quantity" Label="จำนวน" Min="0" Margin="Margin.Dense" Style="width:8rem" />
                 <MudTextField @bind-Value="line.Unit" Label="หน่วย" Margin="Margin.Dense" MaxLength="MaterialRegistry.UnitLength" Style="width:6rem" />
                 <MudNumericField T="decimal?" @bind-Value="line.TankWeight" Label="นน.ถัง" Min="0" Margin="Margin.Dense" Style="width:7rem" />
+                <LineMoveButtons TLine="Line" Lines="lines" Line="line" Swap="@((a, b) => { (a.LineNo, b.LineNo) = (b.LineNo, a.LineNo); })" Moved="@(() => { })" />
                 <MudIconButton Icon="@Icons.Material.Filled.Delete" OnClick="@(() => lines.Remove(line))" aria-label="ลบรายการ" />
             </MudStack>
         }

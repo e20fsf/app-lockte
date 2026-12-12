@@ -87,6 +87,21 @@ public sealed class CashScrapReceiptEditTests(LocalDbFixture db)
         Assert.Equal(2, (await GetAsync(receipt.Id)).Lines.Count);
     }
 
+    [Fact] // เลื่อนบรรทัดขึ้นลง (แก้ไข 12/12/2569): two lines trading ลำดับ used to trip the unique ลำดับ — now saved, history old → new
+    public async Task Two_lines_can_trade_their_sequence()
+    {
+        var receipt = await NewAsync(37, "37001");
+        await using (var scope = db.Scope("qa2"))
+        {
+            var result = await scope.Get<ScrapReceiptRegistry>().SaveAsync(Edit(receipt, [Same(receipt.Lines[1]) with { Seq = 1 }, Same(receipt.Lines[0]) with { Seq = 2 }]));
+            Assert.True(result.Succeeded, string.Join(", ", result.Errors));
+        }
+
+        var edited = await GetAsync(receipt.Id);
+        Assert.Equal(receipt.Lines.Select(l => l.ItemName).Reverse(), edited.Lines.Select(l => l.ItemName));
+        Assert.Equal([1, 2], edited.Lines.Select(l => l.Seq));
+    }
+
     [Fact]
     public async Task Two_people_editing_the_same_receipt_are_told()
     {

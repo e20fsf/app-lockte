@@ -275,3 +275,7 @@ summary.history-line:hover { background: color-mix(in srgb, var(--mud-palette-in
    screen. MudBlazor flips it back to the right when there is more room there (a box at the left of a page) — แก้ไข Au/1. */
 .customer-pick-popover { min-width: min(66rem, calc(100vw - 2rem)) !important; }
 .customer-pick-popover .mud-list { overflow-x: auto; }
+
+/* ปุ่มเลื่อนบรรทัดขึ้น/ลง (แก้ไข 12/12/2569) */
+.line-move { display: inline-flex; white-space: nowrap; }
+.line-move .mud-icon-button { padding: 2px; }

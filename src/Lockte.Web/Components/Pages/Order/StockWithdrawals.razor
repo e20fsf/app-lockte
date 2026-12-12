@@ -36,7 +36,8 @@
     <MudTable Items="rows" Dense="true" Breakpoint="Breakpoint.None" T="Row" Class="mt-3" Elevation="0">
         <HeaderContent><MudTh>ลำดับ</MudTh><MudTh>รหัสสินค้า</MudTh><MudTh>ชื่อสินค้า</MudTh><MudTh>จำนวน</MudTh></HeaderContent>
         <RowTemplate>
-            <MudTd>@context.LineNo</MudTd>
+            @* เลื่อนขึ้นลง: ลำดับสลับตามไปด้วย และบันทึกตามนั้น (แก้ไข 12/12/2569) *@
+            <MudTd Style="white-space:nowrap">@context.LineNo <LineMoveButtons TLine="Row" Lines="rows" Line="context" Swap="@((a, b) => { (a.LineNo, b.LineNo) = (b.LineNo, a.LineNo); })" Moved="@(() => { })" /></MudTd>
             <MudTd Style="min-width:14rem">
                 <MudAutocomplete T="ProductListItem" @bind-Value="context.Product" SearchFunc="SearchProductAsync" ToStringFunc="@(p => p is null ? "" : p.Code)"
                                  ResetValueOnEmptyText="true" MaxItems="30" Margin="Margin.Dense" />
