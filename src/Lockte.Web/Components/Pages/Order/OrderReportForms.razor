@@ -7,6 +7,7 @@
 @using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage
 @inject ScopedServices Services
 @inject ProtectedLocalStorage Storage
+@inject PickDialogs Picks
 
 @* The small forms that open the ORDER reports (#113, the part of SCR-21 they use): ยอดค้างส่ง (เมนู 13) and สรุปการรับ ORDER (เมนู 17). The legacy
    kept the last dates in a one-row table shared by everyone (BR-022); here what was typed last is remembered in this browser as the
@@ -42,7 +43,7 @@
         }
         @if (Info.Product)
         {
-            <MudAutocomplete T="ProductListItem" @bind-Value="product" @bind-Value:after="RememberAsync" SearchFunc="SearchProductAsync"
+            <MudAutocomplete T="ProductListItem" @bind-Value="product" @bind-Value:after="RememberAsync" SearchFunc="SearchProductAsync" AdornmentIcon="@PickDialogs.Icon" AdornmentAriaLabel="เปิดหน้าต่างเลือกสินค้า" OnAdornmentClick="@(async () => { if (await Picks.ProductAsync() is { } p) { product = p; await RememberAsync(); } })"
                              Label="สินค้า (ว่าง = ทุกสินค้า)" ToStringFunc="@(p => p is null ? "" : $"{p.Code}  {p.Name}")"
                              Clearable="true" ResetValueOnEmptyText="true" MaxItems="30" Style="max-width:30rem" />
         }

@@ -12,6 +12,7 @@ public static class SalesModule
     {
         services.AddModuleDbContext<SalesDbContext>(connectionString, SalesDbContext.Schema);
         services.AddScoped<CustomerDirectory>();
+        services.AddScoped<SalesUsage>();
         services.AddScoped<CustomerRegistry>();
         services.AddScoped<SalesTerritoryDirectory>();
         services.AddScoped<SalesTerritoryRegistry>();

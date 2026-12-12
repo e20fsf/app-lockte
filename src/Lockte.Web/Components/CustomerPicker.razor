@@ -9,12 +9,14 @@
                  TextChanged="@(t => text = t)" OnBlur="OnBlurAsync"
                  ToStringFunc="@(c => c is null ? "" : $"{c.Code}  {c.Name}")" ResetValueOnEmptyText="true" MaxItems="@null" Style="@Style"
                  CoerceText="false" Dense="true" ShowProgressIndicator="true" RelativeWidth="DropdownWidth.Adaptive" PopoverClass="customer-pick-popover"
-                 AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                 AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" AdornmentIcon="@PickDialogs.Icon" OnAdornmentClick="OpenWindowAsync"
+                 AdornmentAriaLabel="เปิดหน้าต่างเลือกลูกค้า">
     <ItemTemplate Context="c"><CustomerPickerRow Customer="c" /></ItemTemplate>
 </MudAutocomplete>
 
 @code {
     [Inject] private ScopedServices Services { get; set; } = default!;
+    [Inject] private PickDialogs Picks { get; set; } = default!;
 
     [Parameter] public CustomerDto? Value { get; set; }
     [Parameter] public EventCallback<CustomerDto?> ValueChanged { get; set; }
@@ -51,4 +53,10 @@
     }
 
     private Task OnBlurAsync(FocusEventArgs _) => leaving = ResolveAsync();
+
+    /// <summary>ปุ่มท้ายช่อง: หน้าต่างเลือกลูกค้า (ค้นหา + ใช้บ่อย/ล่าสุด/ปักหมุด/ทั้งหมด — แก้ไข 12/12/2569).</summary>
+    private async Task OpenWindowAsync()
+    {
+        if (await Picks.CustomerAsync(Candidates) is { } chosen) await ValueChanged.InvokeAsync(chosen);
+    }
 }

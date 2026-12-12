@@ -1,0 +1,35 @@
+using Lockte.SharedKernel;
+
+namespace Lockte.Web.Components.Pick;
+
+/// <summary>One row of the หน้าต่างเลือก: the item itself, what the row shows and searches, and how much it is used.</summary>
+public sealed record PickItem<T>(T Value, string Code, string Name, string? Detail, Usage? Usage)
+{
+    public int Uses => Usage?.Count ?? 0;
+    public DateOnly? Last => Usage?.Last;
+
+    /// <summary>Every word typed must be in the รหัส, the ชื่อ or the detail (โทร ที่อยู่ หน่วย …), in any case.</summary>
+    public bool Matches(IReadOnlyList<string> words)
+        => words.All(w => Code.Contains(w, StringComparison.OrdinalIgnoreCase) || Name.Contains(w, StringComparison.OrdinalIgnoreCase)
+                          || (Detail?.Contains(w, StringComparison.OrdinalIgnoreCase) ?? false));
+}
+
+/// <summary>The tabs of the หน้าต่างเลือก: how the list is sorted (and, for ปักหมุด, which rows it keeps).</summary>
+public enum PickSort { Frequent, Recent, Pinned, All }
+
+public static class PickList
+{
+    /// <summary>The rows to show for <paramref name="text"/> under <paramref name="sort"/>; ties and the ทั้งหมด tab go by รหัส.</summary>
+    public static IEnumerable<PickItem<T>> Arrange<T>(IEnumerable<PickItem<T>> items, string? text, PickSort sort, IReadOnlySet<string> pinned)
+    {
+        var words = (text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        var found = items.Where(i => i.Matches(words));
+        return sort switch
+        {
+            PickSort.Frequent => found.OrderByDescending(i => i.Uses).ThenByDescending(i => i.Last).ThenBy(i => i.Code, StringComparer.Ordinal),
+            PickSort.Recent => found.OrderByDescending(i => i.Last.HasValue).ThenByDescending(i => i.Last).ThenBy(i => i.Code, StringComparer.Ordinal),
+            PickSort.Pinned => found.Where(i => pinned.Contains(i.Code)).OrderBy(i => i.Code, StringComparer.Ordinal),
+            _ => found.OrderBy(i => i.Code, StringComparer.Ordinal),
+        };
+    }
+}

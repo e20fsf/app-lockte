@@ -36,6 +36,8 @@
     <script src="@Assets["_content/MudBlazor/MudBlazor.min.js"]"></script>
     <script src="@Assets["js/enter-next.js"]"></script>
     <script src="@Assets["js/theme-pick.js"]"></script>
+    <script src="@Assets["js/menu-keys.js"]"></script>
+    <script src="@Assets["js/pick.js"]"></script>
     @if (HttpContext.User.Identity?.IsAuthenticated == true)
     {
         <script src="@Assets["js/idle.js"]" data-timeout-minutes="@AuthOptions.Value.IdleTimeoutMinutes"></script>

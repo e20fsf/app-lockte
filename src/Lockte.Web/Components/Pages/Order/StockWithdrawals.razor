@@ -6,6 +6,7 @@
 @using Lockte.SharedKernel.Persistence
 @inject ScopedServices Services
 @inject ISnackbar Snackbar
+@inject PickDialogs Picks
 
 @* SCR-13 เบิกเพื่อผลิต (ฟอร์ม P_ST2 + P_ST1, BR-018): วันที่, เลขที่ (typed, no register), พนักงาน (from the HR register) and the lines — ลำดับ, สินค้า, จำนวน. The quantity is kept
    negative whatever sign is typed (ข้อสมมติ ข). "ใบต่อไป" drops the lines with no quantity and opens the next slip. "แก้ไข" chooses a slip by its number (P_ST4) and changes its
@@ -39,7 +40,7 @@
             @* เลื่อนขึ้นลง: ลำดับสลับตามไปด้วย และบันทึกตามนั้น (แก้ไข 12/12/2569) *@
             <MudTd Style="white-space:nowrap">@context.LineNo <LineMoveButtons TLine="Row" Lines="rows" Line="context" Swap="@((a, b) => { (a.LineNo, b.LineNo) = (b.LineNo, a.LineNo); })" Moved="@(() => { })" /></MudTd>
             <MudTd Style="min-width:14rem">
-                <MudAutocomplete T="ProductListItem" @bind-Value="context.Product" SearchFunc="SearchProductAsync" ToStringFunc="@(p => p is null ? "" : p.Code)"
+                <MudAutocomplete T="ProductListItem" @bind-Value="context.Product" SearchFunc="SearchProductAsync" AdornmentIcon="@PickDialogs.Icon" AdornmentAriaLabel="เปิดหน้าต่างเลือกสินค้า" OnAdornmentClick="@(async () => { if (await Picks.ProductAsync() is { } p) context.Product = p; })" ToStringFunc="@(p => p is null ? "" : p.Code)"
                                  ResetValueOnEmptyText="true" MaxItems="30" Margin="Margin.Dense" />
             </MudTd>
             <MudTd>@context.Product?.Name</MudTd>

@@ -1,4 +1,5 @@
-﻿using Lockte.Prod;
+﻿using Lockte.SharedKernel;
+using Lockte.Prod;
 using Lockte.Sales;
 using Lockte.SharedKernel.Persistence;
 using Lockte.Web.Audit;
@@ -91,6 +92,43 @@ public sealed class SalesOrderEditTests(LocalDbFixture db)
         Assert.Equal((order.Id, 3), (found!.Id, found.Lines.Count));
         Assert.Null(await AsAsync(s => s.Get<SalesOrderDirectory>().GetByNumberAsync(f.Number[..^1])));
         Assert.Null(await AsAsync(s => s.Get<SalesOrderDirectory>().GetByNumberAsync("  ")));
+    }
+
+    [Fact] // แก้ไข 12/12/2569: ระหว่างพิมพ์เลขที่ ขึ้นใบที่ตรง/ใกล้เคียง — ที่ขึ้นต้นด้วยที่พิมพ์มาก่อน
+    public async Task Part_of_a_number_suggests_the_orders_that_contain_it_those_starting_with_it_first()
+    {
+        var f = await NewFixtureAsync();
+        var order = await NewOrderAsync(f);
+        var other = await NewOrderAsync(f, number: "X" + f.Number);
+
+        var typed = f.Number[..^2]; // "SS-69-01"
+        var found = await AsAsync(s => s.Get<SalesOrderDirectory>().SuggestByNumberAsync(typed, 200));
+        var mine = found.Where(o => o.Id == order.Id || o.Id == other.Id).Select(o => o.OrderNo).ToList();
+        Assert.Equal([f.Number, "X" + f.Number], mine);
+        Assert.Equal((3, 1560m), (found.Single(o => o.Id == order.Id).Lines, found.Single(o => o.Id == order.Id).Amount));
+        Assert.Empty(await AsAsync(s => s.Get<SalesOrderDirectory>().SuggestByNumberAsync(" ", 20)));
+    }
+
+    [Fact] // แก้ไข 12/12/2569: หน้าต่างเลือกลูกค้า/สินค้า — ใช้บ่อย = จำนวนใบในรอบปี, ล่าสุด = วันที่ใบล่าสุด
+    public async Task A_customer_and_its_products_count_the_orders_they_are_on()
+    {
+        var f = await NewFixtureAsync();
+        await NewOrderAsync(f);
+        await NewOrderAsync(f, number: "X" + f.Number);
+
+        var customers = await AsAsync(s => s.Get<SalesUsage>().CustomersAsync());
+        var products = await AsAsync(s => s.Get<SalesUsage>().ProductsAsync());
+        Assert.Equal(new Usage(2, new DateOnly(2026, 10, 26)), customers[f.Customer]);
+        Assert.Equal(2, products[f.Product1].Count);
+        Assert.Equal(new DateOnly(2026, 10, 26), products[f.Product1].Last);
+    }
+
+    [Fact] // the same for ผู้ขาย/วัตถุดิบ: the queries run (counted from whatever ใบสั่งซื้อ the database holds)
+    public async Task Supplier_and_material_usage_can_be_counted()
+    {
+        var suppliers = await AsAsync(s => s.Get<Lockte.Purch.PurchUsage>().SuppliersAsync());
+        var materials = await AsAsync(s => s.Get<Lockte.Purch.PurchUsage>().MaterialsAsync());
+        Assert.All(suppliers.Values.Concat(materials.Values), u => Assert.True(u.Count >= 0 && u.Last is not null));
     }
 
     // ---------- เลื่อนบรรทัดขึ้นลง (แก้ไข 12/12/2569) ----------

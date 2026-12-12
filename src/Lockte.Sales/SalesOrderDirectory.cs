@@ -124,6 +124,20 @@ public sealed class SalesOrderDirectory(SalesDbContext db, IProductLookup? produ
 
     public async Task<bool> NumberExistsAsync(string orderNo) => await db.SalesOrders.AnyAsync(o => o.OrderNo == orderNo.Trim());
 
+    /// <summary>
+    /// ORDER เก่า (แก้ไข 12/12/2569): the orders whose number contains what was typed so far — the ones that start with it first —
+    /// so the user sees what is already there without typing the whole number. Every order, whichever side it is on.
+    /// </summary>
+    public async Task<IReadOnlyList<SalesOrderListItem>> SuggestByNumberAsync(string? text, int max = 20)
+    {
+        var typed = text?.Trim();
+        if (string.IsNullOrEmpty(typed)) return [];
+        return await db.SalesOrders.AsNoTracking().Where(o => o.OrderNo.Contains(typed))
+            .OrderBy(o => o.OrderNo.StartsWith(typed) ? 0 : 1).ThenByDescending(o => o.OrderNo).Take(max)
+            .Select(o => new SalesOrderListItem(o.Id, o.OrderNo, o.OrderDate, o.Customer.Code, o.CustomerName, o.Lines.Count,
+                o.Lines.Sum(l => l.ReceivedAmount ?? l.OutstandingAmount ?? 0))).ToListAsync();
+    }
+
     /// <summary>The order with exactly this number, or null (ORDER เก่า: a number typed that is already used shows that order).</summary>
     public async Task<SalesOrderDto?> GetByNumberAsync(string orderNo)
     {

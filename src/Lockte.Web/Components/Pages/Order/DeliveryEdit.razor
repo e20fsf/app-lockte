@@ -7,6 +7,7 @@
 @inject ScopedServices Services
 @inject ISnackbar Snackbar
 @inject IDialogService Dialogs
+@inject PickDialogs Picks
 
 @* SCR-09 แก้ไขรายการส่งของ (เมนู 10): find the deliveries of a เลขที่บิล, a เลขที่ ORDER or a วันที่ส่ง and change any field; the value
    follows the quantity and price. A delivery is deleted with its button (with a confirmation) instead of clearing a field (BR-021).
@@ -72,7 +73,7 @@
             </MudItem>
             <MudItem xs="12" sm="6"><MudTextField @bind-Value="form.CustomerName" Label="ชื่อลูกค้า" MaxLength="CustomerRegistry.NameLength" /></MudItem>
             <MudItem xs="12" sm="4">
-                <MudAutocomplete T="ProductListItem" @bind-Value="form.Product" Label="สินค้า" SearchFunc="SearchProductAsync"
+                <MudAutocomplete T="ProductListItem" @bind-Value="form.Product" Label="สินค้า" SearchFunc="SearchProductAsync" AdornmentIcon="@PickDialogs.Icon" AdornmentAriaLabel="เปิดหน้าต่างเลือกสินค้า" OnAdornmentClick="@(async () => { if (await Picks.ProductAsync() is { } p) form.Product = p; })"
                                  ToStringFunc="@(p => p is null ? "" : p.Code)" ResetValueOnEmptyText="true" MaxItems="30" />
             </MudItem>
             <MudItem xs="12" sm="5"><MudTextField @bind-Value="form.ProductName" Label="ชื่อสินค้า" /></MudItem>

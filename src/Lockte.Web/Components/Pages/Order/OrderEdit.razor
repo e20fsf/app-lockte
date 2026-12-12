@@ -8,6 +8,7 @@
 @inject ISnackbar Snackbar
 @inject IDialogService Dialogs
 @inject NavigationManager Navigation
+@inject PickDialogs Picks
 
 @* SCR-06 แก้ไข, ลบ ORDER (เมนู 9): ODD2 / ODD4 / ODD6 find an order by number, date or customer and edit its ค้างส่ง values; ODD8
    "แก้ไข ORDER ที่เซลรับมาทั้งหมด" edits the รับ values (the history). Editing one side never changes the other (Q-32 ⚠ kept); the
@@ -84,7 +85,7 @@
             <RowTemplate>
                 <MudTd>@(context.LineNo is { } n ? n.ToString() : "ใหม่")</MudTd>
                 <MudTd Style="min-width:14rem">
-                    <MudAutocomplete T="ProductListItem" Value="context.Product" ValueChanged="@(p => ProductChanged(context, p))" SearchFunc="SearchProductAsync"
+                    <MudAutocomplete T="ProductListItem" Value="context.Product" ValueChanged="@(p => ProductChanged(context, p))" SearchFunc="SearchProductAsync" AdornmentIcon="@PickDialogs.Icon" AdornmentAriaLabel="เปิดหน้าต่างเลือกสินค้า" OnAdornmentClick="@(async () => { if (await Picks.ProductAsync() is { } p) ProductChanged(context, p); })"
                                      ToStringFunc="@(p => p is null ? "" : p.Code)" ResetValueOnEmptyText="true" MaxItems="30" Margin="Margin.Dense" />
                 </MudTd>
                 <MudTd Style="min-width:16rem"><MudTextField @bind-Value="context.Name" Margin="Margin.Dense" /></MudTd>

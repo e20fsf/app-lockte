@@ -7,6 +7,7 @@
 @inject ScopedServices Services
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
+@inject PickDialogs Picks
 
 @* SCR-10 บันทึกใบรายงานผลผลิต (ฟอร์ม REF_NO<แผนก>2 + P_REP<แผนก>1/2): one screen for every แผนก, configured by ProductionDepartments (#116).
    Head: วันที่, เลขที่ (the next one is offered, BR-015). Lines: เครื่อง of each line (a new line starts with ตกแต่ง T01, ประกอบ A01, บรรจุ P01); pick the สินค้า → ชื่อ หน่วย
@@ -50,7 +51,7 @@ else
                     </MudSelect>
                 </MudTd>
                 <MudTd Style="min-width:12rem">
-                    <MudAutocomplete T="ProductListItem" Value="context.Product" ValueChanged="p => ChooseProductAsync(context, p)" SearchFunc="SearchProductAsync"
+                    <MudAutocomplete T="ProductListItem" Value="context.Product" ValueChanged="p => ChooseProductAsync(context, p)" SearchFunc="SearchProductAsync" AdornmentIcon="@PickDialogs.Icon" AdornmentAriaLabel="เปิดหน้าต่างเลือกสินค้า" OnAdornmentClick="@(async () => { if (await Picks.ProductAsync() is { } p) await ChooseProductAsync(context, p); })"
                                      ToStringFunc="@(p => p is null ? "" : p.Code)" ResetValueOnEmptyText="true" MaxItems="30" Margin="Margin.Dense" />
                 </MudTd>
                 <MudTd Style="min-width:12rem"><MudTextField @bind-Value="context.ProductName" Margin="Margin.Dense" /></MudTd>

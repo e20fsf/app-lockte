@@ -29,11 +29,13 @@ else
             }
             @if (menu.Back is { } back)
             {
-                <MudButton Href="@Program.HrefOf(back)" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack">
+                <MudButton Href="@Program.HrefOf(back)" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Class="menu-back">
                     กลับเมนูเดิม
                 </MudButton>
             }
         </MudStack>
+        @* js/menu-keys.js: กดตัวเลขเข้าเมนู (แก้ไข 12/12/2569) *@
+        <div class="menu-key-hint">กดตัวเลขบนคีย์บอร์ดเพื่อเข้าเมนูได้ทันที@(menu.Back is null ? "" : " · Backspace = กลับเมนูเดิม")</div>
     </div>
 }
 
