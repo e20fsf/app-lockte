@@ -1,7 +1,7 @@
 @using Lockte.Sales
-@* The one รหัสลูกค้า (รหัส หรือ ชื่อ) pick-box of every screen (UAT-33, #414). Digits/dashes = the code starts with them (05 → 05-…,
-   not 01-01-005); anything else searches the name. The list is not cut at a count (it scrolls) and is sorted by รหัส; each row shows the
-   seven columns of the legacy combo (CustomerPickerRow). With Candidates the same rule runs over that list instead of the register.
+@* The one รหัสลูกค้า (รหัส หรือ ชื่อ) pick-box of every screen (UAT-33, #414). The รหัส or the ชื่อ contains the text anywhere, any case
+   (แก้ไข 12/12/2569: 05 → 05-… and 01-01-005; codes that start with it first), and the text is bold red where it appears in a row.
+   The list is not cut at a count (it scrolls); each row shows the seven columns of the legacy combo (CustomerPickerRow). With Candidates the same rule runs over that list instead of the register.
    แก้ไข Au/1: emptying the text resets the value (ResetValueOnEmptyText), and the text can come back without it (undo, typing the code
    again and leaving without picking) — the box then shows a customer that is not chosen. On leaving the box, and on ResolveAsync (the
    save buttons call it), a text that starts with a รหัสลูกค้า that exists is turned back into that customer. *@
@@ -11,7 +11,7 @@
                  CoerceText="false" Dense="true" ShowProgressIndicator="true" RelativeWidth="DropdownWidth.Adaptive" PopoverClass="customer-pick-popover"
                  AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" AdornmentIcon="@PickDialogs.Icon" OnAdornmentClick="OpenWindowAsync"
                  AdornmentAriaLabel="เปิดหน้าต่างเลือกลูกค้า">
-    <ItemTemplate Context="c"><CustomerPickerRow Customer="c" /></ItemTemplate>
+    <ItemTemplate Context="c"><CustomerPickerRow Customer="c" Term="@searched" /></ItemTemplate>
 </MudAutocomplete>
 
 @code {
@@ -27,14 +27,19 @@
     [Parameter] public IReadOnlyList<CustomerDto>? Candidates { get; set; }
 
     private string? text;
+    /// <summary>The text of the last search, highlighted in the rows.</summary>
+    private string? searched;
     /// <summary>The resolve started by leaving the box: a save button clicked straight from the box runs while it is still
     /// looking up the customer, and the box's text is already reset by then — the save waits for it instead.</summary>
     private Task<CustomerDto?>? leaving;
 
     private async Task<IEnumerable<CustomerDto>> SearchAsync(string? search, CancellationToken _)
-        => Candidates is { } list
+    {
+        searched = search;
+        return Candidates is { } list
             ? CustomerSearch.Filter(list, search).ToList()
             : await Services.RunAsync<CustomerDirectory, IReadOnlyList<CustomerDto>>(d => d.SearchAsync(search));
+    }
 
     /// <summary>
     /// The chosen customer; when none is chosen but the text starts with an existing รหัส, that customer — chosen now through

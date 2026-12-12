@@ -4,7 +4,7 @@ using Lockte.Web.Reports;
 
 namespace Lockte.Web.Tests;
 
-/// <summary>UAT-33 (#414): the รหัสลูกค้า pick-box — a code search is a prefix, the list is complete and sorted, each row shows the seven columns.</summary>
+/// <summary>UAT-33 (#414), แก้ไข 12/12/2569: the รหัสลูกค้า pick-box — the code or name contains the text (prefixes first), the list is complete and sorted.</summary>
 [Collection(LocalDbCollection.Name)]
 public sealed class CustomerSearchTests(LocalDbFixture db)
 {
@@ -23,16 +23,31 @@ public sealed class CustomerSearchTests(LocalDbFixture db)
         return await scope.Get<CustomerDirectory>().SearchAsync(text);
     }
 
-    [Fact] // digits = the code STARTS with them: the same digits in the middle of another code do not match
-    public async Task A_code_search_is_a_prefix_not_a_contains()
+    [Fact] // แก้ไข 12/12/2569: the digits anywhere in the code (*05*), codes that start with them first, then the rest — each by รหัส
+    public async Task A_code_search_finds_the_digits_anywhere_with_prefixes_first()
     {
         var p = Random.Shared.Next(10_000_000, 99_999_999).ToString();
-        await AddAsync($"{p}-01-001", "ร้านทดสอบ " + Letters(8));
+        await AddAsync($"02-{p}-005", "ร้านทดสอบ " + Letters(8));
+        await AddAsync($"{p}-02-001", "ร้านทดสอบ " + Letters(8));
         await AddAsync($"01-{p}-005", "ร้านทดสอบ " + Letters(8));
+        await AddAsync($"{p}-01-001", "ร้านทดสอบ " + Letters(8));
 
         var found = (await SearchAsync(p)).Select(c => c.Code).ToList();
 
-        Assert.Equal([$"{p}-01-001"], found);
+        Assert.Equal([$"{p}-01-001", $"{p}-02-001", $"01-{p}-005", $"02-{p}-005"], found);
+    }
+
+    [Fact] // the name contains the text too, any case — a code that contains it and a name that contains it both come back
+    public async Task A_search_finds_the_name_or_the_code_in_any_case()
+    {
+        var tag = Letters(10);
+        var p = Random.Shared.Next(10_000_000, 99_999_999).ToString();
+        await AddAsync($"{p}-01-001", $"ร้าน {tag.ToUpperInvariant()} ยนต์");
+        await AddAsync($"{p}-01-002", "ร้านทดสอบ " + Letters(8));
+
+        var byName = (await SearchAsync(tag)).Select(c => c.Code).ToList();
+
+        Assert.Equal([$"{p}-01-001"], byName);
     }
 
     [Fact] // letters search the name (anywhere in it), not the code
