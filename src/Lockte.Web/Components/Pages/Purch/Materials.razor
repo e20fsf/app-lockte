@@ -8,6 +8,7 @@
 @inject ScopedServices Services
 @inject ISnackbar Snackbar
 @inject IDialogService Dialogs
+@inject PickDialogs Picks
 
 @* วัตถุดิบ (SCR-17, BR-001): เพิ่ม (ฟอร์ม MTR_NAME) and แก้ไข (MTR_NAME1/2) on one page — pick a row to edit it, "รายต่อไป" for a new one.
    The code cannot repeat (AC-31); a material is deleted with a button and a confirmation, not by clearing its name. The latest supplier is
@@ -34,7 +35,7 @@
         </MudItem>
         <MudItem xs="12" sm="4"><MudNumericField T="decimal" @bind-Value="form.BuyBackPrice" Label="ซื้อคืน กก.ละ" Min="0" HelperText="ใส่เฉพาะอลูมิเนียมหลอมคืน วัตถุดิบอื่นไม่ต้องใส่" /></MudItem>
         <MudItem xs="12" sm="4">
-            <MudAutocomplete T="ProductListItem" @bind-Value="form.Product" SearchFunc="SearchProductsAsync" Label="สินค้า (เฉพาะสินค้าซื้อมาขาย)"
+            <MudAutocomplete T="ProductListItem" @bind-Value="form.Product" SearchFunc="SearchProductsAsync" AdornmentIcon="@PickDialogs.Icon" AdornmentAriaLabel="เปิดหน้าต่างเลือกสินค้า" OnAdornmentClick="@(async () => { if (await Picks.ProductAsync() is { } p) form.Product = p; })" Label="สินค้า (เฉพาะสินค้าซื้อมาขาย)"
                              ToStringFunc="@(p => p is null ? "" : $"{p.Code}  {p.Name}")" Clearable="true" ResetValueOnEmptyText="true" MaxItems="50" />
         </MudItem>
         <MudItem xs="12" sm="4"><MudTextField Value="@form.LatestSupplier" Label="ผู้ขายล่าสุด" ReadOnly="true" HelperText="เติมจากการรับของ" /></MudItem>

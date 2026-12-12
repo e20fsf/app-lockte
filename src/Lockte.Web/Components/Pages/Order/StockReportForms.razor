@@ -4,6 +4,7 @@
 @using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage
 @inject ScopedServices Services
 @inject ProtectedLocalStorage Storage
+@inject PickDialogs Picks
 
 @* The forms that open the stock reports (#124): สต็อกสินค้าตามกลุ่มสินค้า (ฟอร์ม รหัสย่อ → RPT-11: choose a กลุ่มสินค้า) and สต็อกสินค้าตามรหัสสินค้า (ฟอร์ม รหัสสินค้า1 → RPT-12 STOCK CARD:
    choose a product). The last choice is remembered in this browser as the default of the next time, per screen (BR-022). "พิมพ์" opens the PDF in a new tab. *@
@@ -23,7 +24,7 @@
     }
     else
     {
-        <MudAutocomplete T="ProductListItem" @bind-Value="product" @bind-Value:after="RememberAsync" SearchFunc="SearchProductAsync" Label="สินค้า"
+        <MudAutocomplete T="ProductListItem" @bind-Value="product" @bind-Value:after="RememberAsync" SearchFunc="SearchProductAsync" AdornmentIcon="@PickDialogs.Icon" AdornmentAriaLabel="เปิดหน้าต่างเลือกสินค้า" OnAdornmentClick="@(async () => { if (await Picks.ProductAsync() is { } p) { product = p; await RememberAsync(); } })" Label="สินค้า"
                          ToStringFunc="@(p => p is null ? "" : $"{p.Code}  {p.Name}")" Clearable="true" ResetValueOnEmptyText="true" MaxItems="30" />
     }
     <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-4" Href="@Url" Target="_blank" Disabled="@(Url.Length == 0)" StartIcon="@Icons.Material.Filled.Print">พิมพ์</MudButton>

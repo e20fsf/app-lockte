@@ -7,6 +7,7 @@
 @inject ScopedServices Services
 @inject ISnackbar Snackbar
 @inject IDialogService Dialogs
+@inject PickDialogs Picks
 
 @* SCR-14 เพิ่มและแก้ไขสต็อก (ฟอร์ม แก้ไขSTOCK + เพิ่มSTOCK, BR-006): choose a product that has stock → every entry of it with the balance (Σ จำนวน), every field can be
    changed; "เพิ่มSTOCK" adds an entry — วันที่, เลขที่, ลำดับ, สินค้า, จำนวน (the user types the sign), พนักงาน, หมายเหตุ. The kind of an entry is a field of its own
@@ -61,7 +62,7 @@
             <MudItem xs="6" sm="3"><MudTextField @bind-Value="form.DocumentNo" Label="เลขที่" MaxLength="StockRegistry.DocumentNoLength" /></MudItem>
             <MudItem xs="6" sm="2"><MudNumericField T="int?" @bind-Value="form.LineNo" Label="ลำดับ" HideSpinButtons="true" /></MudItem>
             <MudItem xs="12" sm="4">
-                <MudAutocomplete T="ProductListItem" @bind-Value="form.Product" Label="สินค้า" SearchFunc="SearchProductAsync"
+                <MudAutocomplete T="ProductListItem" @bind-Value="form.Product" Label="สินค้า" SearchFunc="SearchProductAsync" AdornmentIcon="@PickDialogs.Icon" AdornmentAriaLabel="เปิดหน้าต่างเลือกสินค้า" OnAdornmentClick="@(async () => { if (await Picks.ProductAsync() is { } p) form.Product = p; })"
                                  ToStringFunc="@(p => p is null ? "" : $"{p.Code}  {p.Name}")" ResetValueOnEmptyText="true" MaxItems="30" />
             </MudItem>
             <MudItem xs="6" sm="3"><MudNumericField T="decimal" @bind-Value="form.Quantity" Label="จำนวน (ใส่เครื่องหมายเอง)" HideSpinButtons="true" /></MudItem>

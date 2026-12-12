@@ -1,10 +1,12 @@
 @using Lockte.Purch
 @inject ScopedServices Services
+@inject PickDialogs Picks
 
 @* ช่องเลือกผู้ขาย (#212): searches the register by code or name. The list shows รหัส ชื่อ only (แก้ไขครั้งที่ 4: the print screens do not want the address);
    the order and receipt screens ask for ที่อยู่ โทร เครดิต VAT too (ShowDetails). *@
 <MudAutocomplete T="SupplierDto" Value="Value" ValueChanged="ValueChanged" SearchFunc="SearchAsync" Label="@Label" Dense="Dense" Margin="Margin.Dense"
-                 ToStringFunc="@(s => s is null ? "" : $"{s.Code}  {s.Name}")" Clearable="true" ResetValueOnEmptyText="true" MaxItems="null" CoerceText="false" SelectValueOnTab="true">
+                 ToStringFunc="@(s => s is null ? "" : $"{s.Code}  {s.Name}")" Clearable="true" ResetValueOnEmptyText="true" MaxItems="null" CoerceText="false" SelectValueOnTab="true"
+                 AdornmentIcon="@PickDialogs.Icon" OnAdornmentClick="OpenWindowAsync" AdornmentAriaLabel="เปิดหน้าต่างเลือกผู้ขาย">
     <ItemTemplate Context="s">
         <span>@s.Code  @s.Name</span>
         @if (ShowDetails)
@@ -29,6 +31,12 @@
     /// <summary>UAT-4 (#449): the arrow opens the list too — the chosen item's own text in the box is not a search term.</summary>
     public static string? Term(string? text, SupplierDto? chosen)
         => chosen is not null && text == $"{chosen.Code}  {chosen.Name}" ? null : text;
+
+    /// <summary>ปุ่มท้ายช่อง: หน้าต่างเลือกผู้ขาย (แก้ไข 12/12/2569).</summary>
+    private async Task OpenWindowAsync()
+    {
+        if (await Picks.SupplierAsync(ProductionOnly) is { } chosen) await ValueChanged.InvokeAsync(chosen);
+    }
 
     private Task<IEnumerable<SupplierDto>> SearchAsync(string? text, CancellationToken token)
         => Services.RunAsync<SupplierDirectory, IEnumerable<SupplierDto>>(async d => await d.SearchAsync(Term(text, Value), null, ProductionOnly));

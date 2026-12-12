@@ -7,6 +7,7 @@
 @inject ScopedServices Services
 @inject ISnackbar Snackbar
 @inject IDialogService Dialogs
+@inject PickDialogs Picks
 
 @* SCR-11 แก้ไขผลผลิต (ฟอร์ม P_REP4 ตามเลขที่ใบ / P_REP6 ตามวันที่, BR-019): find a report by its number or its date → its lines, every field can be changed. It is the same row the
    department head keyed (one table, ข้อสมมติ ค) — and the stock is NOT changed until the range is transferred again (⚠ Q-54, the report says so: "เข้าสต็อกแล้ว"). The total is worked
@@ -73,7 +74,7 @@
                     </MudSelect>
                 </MudTd>
                 <MudTd Style="min-width:12rem">
-                    <MudAutocomplete T="ProductListItem" Value="context.Product" ValueChanged="p => ChooseProductAsync(context, p)" SearchFunc="SearchProductAsync"
+                    <MudAutocomplete T="ProductListItem" Value="context.Product" ValueChanged="p => ChooseProductAsync(context, p)" SearchFunc="SearchProductAsync" AdornmentIcon="@PickDialogs.Icon" AdornmentAriaLabel="เปิดหน้าต่างเลือกสินค้า" OnAdornmentClick="@(async () => { if (await Picks.ProductAsync() is { } p) await ChooseProductAsync(context, p); })"
                                      ToStringFunc="@(p => p is null ? "" : p.Code)" ResetValueOnEmptyText="true" MaxItems="30" Margin="Margin.Dense" />
                 </MudTd>
                 <MudTd Style="min-width:12rem"><MudTextField @bind-Value="context.ProductName" Margin="Margin.Dense" /></MudTd>

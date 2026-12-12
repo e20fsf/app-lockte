@@ -7,6 +7,7 @@
 @inject ScopedServices Services
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
+@inject PickDialogs Picks
 
 @* SCR-05 กรอก SALE ORDER: ODD1 (ใบใหม่, the number comes from SCR-04) and ODD11 (ใบเก่า / ใบสั่งของลูกค้า, the user types the number).
    Choosing the customer fills its name, เขตการขาย, เงื่อนไขการชำระเงิน and หมายเหตุ; the date sets กำหนดส่ง = วันที่ + 7; choosing a
@@ -26,10 +27,18 @@
         <MudItem xs="6" sm="3">
             @if (own)
             {
-                @* เลขที่ที่มีอยู่แล้ว: แสดงข้อมูลใบนั้นทั้งหมด (แก้ไข 12/12/2569) *@
-                <MudTextField @bind-Value="orderNo" Label="เลขที่ใบ ORDER" MaxLength="SalesOrderRegistry.OrderNoLength" Required="true" HelperText="พิมพ์เอง เช่น 24/2564"
-                              Immediate="true" DebounceInterval="500" OnDebounceIntervalElapsed="@(_ => LookUpNumberAsync())"
-                              OnKeyDown="@(e => e.Key == "Enter" ? LookUpNumberAsync() : Task.CompletedTask)" />
+                @* ระหว่างพิมพ์ขึ้นเลขที่ที่ตรง/ใกล้เคียงให้เลือก; เลขที่ที่มีอยู่แล้วแสดงข้อมูลใบนั้นทั้งหมด; เลขใหม่พิมพ์ต่อได้ตามปกติ (แก้ไข 12/12/2569) *@
+                <MudAutocomplete T="string" Value="orderNo" ValueChanged="NumberChangedAsync" SearchFunc="SuggestNumbersAsync" CoerceValue="true" CoerceText="false"
+                                 Label="เลขที่ใบ ORDER" MaxLength="SalesOrderRegistry.OrderNoLength" Required="true" HelperText="พิมพ์เอง เช่น 01-69-0155"
+                                 DebounceInterval="300" MaxItems="20" PopoverClass="order-no-popover">
+                    <ItemTemplate Context="no">
+                        @if (suggested.TryGetValue(no, out var s))
+                        {
+                            <span><b>@s.OrderNo</b> · @ThaiDate.Format(s.OrderDate) · @s.CustomerCode @s.CustomerName · @s.Amount.ToString("N2")</span>
+                        }
+                        else { <span>@no</span> }
+                    </ItemTemplate>
+                </MudAutocomplete>
             }
             else
             {
@@ -109,7 +118,7 @@
         <RowTemplate>
             <MudTd>@(lines.IndexOf(context) + 1)</MudTd>
             <MudTd Style="min-width:14rem">
-                <MudAutocomplete T="ProductListItem" Value="context.Product" ValueChanged="@(p => ProductChanged(context, p))" SearchFunc="SearchProductAsync"
+                <MudAutocomplete T="ProductListItem" Value="context.Product" ValueChanged="@(p => ProductChanged(context, p))" SearchFunc="SearchProductAsync" AdornmentIcon="@PickDialogs.Icon" AdornmentAriaLabel="เปิดหน้าต่างเลือกสินค้า" OnAdornmentClick="@(async () => { if (await Picks.ProductAsync() is { } p) ProductChanged(context, p); })"
                                  ToStringFunc="@(p => p is null ? "" : p.Code)" Clearable="true" ResetValueOnEmptyText="true" MaxItems="30" Margin="Margin.Dense" />
             </MudTd>
             <MudTd Style="min-width:16rem"><MudTextField @bind-Value="context.Name" Margin="Margin.Dense" /></MudTd>
@@ -231,6 +240,21 @@
 
     /// <summary>The order whose number was typed (ORDER เก่า), shown instead of a new one; null while the number is new.</summary>
     private SalesOrderDto? existing;
+
+    private Dictionary<string, SalesOrderListItem> suggested = [];
+
+    private async Task<IEnumerable<string>> SuggestNumbersAsync(string? text, CancellationToken _)
+    {
+        var found = await Services.RunAsync<SalesOrderDirectory, IReadOnlyList<SalesOrderListItem>>(d => d.SuggestByNumberAsync(text));
+        suggested = found.GroupBy(o => o.OrderNo).ToDictionary(g => g.Key, g => g.First());
+        return found.Select(o => o.OrderNo).Distinct();
+    }
+
+    private async Task NumberChangedAsync(string? value)
+    {
+        orderNo = value ?? "";
+        await LookUpNumberAsync();
+    }
 
     private async Task LookUpNumberAsync()
     {

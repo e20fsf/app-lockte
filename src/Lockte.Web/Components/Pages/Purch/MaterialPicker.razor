@@ -1,11 +1,13 @@
 @using Lockte.Purch
 @inject ScopedServices Services
+@inject PickDialogs Picks
 
 @* ช่องเลือกวัตถุดิบ (#212): searches the register by code or name. แก้ไขวัตถุดิบครั้งที่ 4 (#508): the list is a table with column headings, as the Access combo
    (รหัส | ชื่อ | หน่วย, plus ราคา and ผู้ขายล่าสุด when not Brief); a long name wraps inside its own column. *@
 <MudAutocomplete T="MaterialDto" Value="Value" ValueChanged="ValueChanged" SearchFunc="SearchAsync" Label="@Label" Dense="Dense" Margin="Margin.Dense"
                  ToStringFunc="@(m => Text(m, Brief))" Clearable="true" ResetValueOnEmptyText="true" MaxItems="50" CoerceText="false" SelectValueOnTab="true"
-                 RelativeWidth="DropdownWidth.Ignore" PopoverClass="material-picker-list">
+                 RelativeWidth="DropdownWidth.Ignore" PopoverClass="material-picker-list"
+                 AdornmentIcon="@PickDialogs.Icon" OnAdornmentClick="OpenWindowAsync" AdornmentAriaLabel="เปิดหน้าต่างเลือกวัตถุดิบ">
     <BeforeItemsTemplate>
         <div class="material-picker-row material-picker-head @(Brief ? "brief" : "")">
             <span>รหัส</span><span>ชื่อวัตถุดิบ</span><span>หน่วย</span>
@@ -44,6 +46,12 @@
 
     /// <summary>What the box shows for a chosen item: "รหัส  ชื่อ", or only the รหัส when <see cref="Brief"/>.</summary>
     public static string Text(MaterialDto? m, bool brief = false) => m is null ? "" : brief ? m.Code : $"{m.Code}  {m.Name}";
+
+    /// <summary>ปุ่มท้ายช่อง: หน้าต่างเลือกวัตถุดิบ (แก้ไข 12/12/2569).</summary>
+    private async Task OpenWindowAsync()
+    {
+        if (await Picks.MaterialAsync() is { } chosen) await ValueChanged.InvokeAsync(chosen);
+    }
 
     private Task<IEnumerable<MaterialDto>> SearchAsync(string? text, CancellationToken token)
         => Services.RunAsync<MaterialDirectory, IEnumerable<MaterialDto>>(async d => await d.SearchAsync(Term(text, Value, Brief)));

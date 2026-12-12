@@ -1,0 +1,121 @@
+@typeparam T
+@using Lockte.SharedKernel
+@inject IJSRuntime JS
+
+@* หน้าต่างเลือก ลูกค้า สินค้า ผู้ขาย วัตถุดิบ (แก้ไข 12/12/2569): ค้นหา + เรียงแบบ ใช้บ่อย / ล่าสุด / ★ ปักหมุด / ทั้งหมด.
+   ลูกศรขึ้นลงเลื่อนแถว, Enter = เลือก, Esc = ปิด; ★ ปักหมุดเก็บไว้ในเครื่องนี้ แยกตามผู้ใช้. *@
+<MudDialog Class="pick-dialog" ContentClass="pick-dialog-content">
+    <TitleContent>
+        <div class="pick-title"><span>@Title</span><span class="pick-esc">Esc ปิด</span></div>
+    </TitleContent>
+    <DialogContent>
+        <MudTextField T="string" Value="text" ValueChanged="TextChanged" Immediate="true" Placeholder="@Placeholder" Variant="Variant.Outlined"
+                      Margin="Margin.Dense" AutoFocus="true" OnKeyDown="KeyAsync" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                      Class="pick-search" />
+        <div class="pick-tabs">
+            <MudChip T="string" Class="@Tab(PickSort.Frequent)" OnClick="() => SortBy(PickSort.Frequent)">ใช้บ่อย</MudChip>
+            <MudChip T="string" Class="@Tab(PickSort.Recent)" OnClick="() => SortBy(PickSort.Recent)">ล่าสุด</MudChip>
+            <MudChip T="string" Class="@Tab(PickSort.Pinned)" OnClick="() => SortBy(PickSort.Pinned)">★ ปักหมุด (@pinned.Count)</MudChip>
+            <MudChip T="string" Class="@Tab(PickSort.All)" OnClick="() => SortBy(PickSort.All)">ทั้งหมด (@(items?.Count ?? 0))</MudChip>
+        </div>
+        <div class="pick-list">
+            @if (items is null)
+            {
+                <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+            }
+            else if (rows.Count == 0)
+            {
+                <div class="pick-empty">@(items.Count == 0 ? "ยังไม่มีข้อมูล" : sort == PickSort.Pinned && pinned.Count == 0 ? "ยังไม่มีที่ปักหมุด — กด ☆ หน้ารายการเพื่อปักหมุด" : "ไม่พบที่ตรงกับที่พิมพ์")</div>
+            }
+            else
+            {
+                @foreach (var (row, i) in rows.Select((r, i) => (r, i)))
+                {
+                    <div id="@($"{id}-{i}")" class="pick-row @(i == active ? "active" : "")" @onclick="() => Choose(row)" @onmouseenter="() => active = i">
+                        <button type="button" class="pick-pin @(pinned.Contains(row.Code) ? "on" : "")" title="ปักหมุด" @onclick="() => TogglePinAsync(row)"
+                                @onclick:stopPropagation="true">@(pinned.Contains(row.Code) ? "★" : "☆")</button>
+                        <span class="pick-code">@row.Code</span>
+                        <span class="pick-name">@row.Name @if (!string.IsNullOrEmpty(row.Detail)) { <small>@row.Detail</small> }</span>
+                        <span class="pick-meta">
+                            @if (sort == PickSort.Recent) { @(row.Last is { } d ? ThaiDate.Format(d) : "-") }
+                            else if (row.Uses > 0) { @($"{row.Uses:N0} ใบ/ปี") }
+                        </span>
+                    </div>
+                }
+                @if (shownOf > rows.Count)
+                {
+                    <div class="pick-more">แสดง @rows.Count.ToString("N0") จาก @shownOf.ToString("N0") รายการ — พิมพ์เพื่อค้นหาเพิ่ม</div>
+                }
+            }
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    private const int MaxRows = 200;
+
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string Placeholder { get; set; } = "พิมพ์รหัส หรือชื่อ";
+    /// <summary>Where this user's ★ are kept in the browser ("user:customer").</summary>
+    [Parameter] public string PinKey { get; set; } = "";
+    [Parameter] public Func<Task<IReadOnlyList<PickItem<T>>>> Load { get; set; } = default!;
+
+    private readonly string id = $"pick-{Guid.NewGuid():N}";
+    private IReadOnlyList<PickItem<T>>? items;
+    private List<PickItem<T>> rows = [];
+    private HashSet<string> pinned = [];
+    private PickSort sort = PickSort.Frequent;
+    private string? text;
+    private int active, shownOf;
+
+    protected override async Task OnInitializedAsync()
+    {
+        items = await Load();
+        Arrange();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        pinned = (await JS.InvokeAsync<string[]>("lkPick.pins", PinKey)).ToHashSet();
+        if (pinned.Count > 0) { Arrange(); StateHasChanged(); }
+    }
+
+    private string Tab(PickSort tab) => tab == sort ? "pick-tab on" : "pick-tab";
+
+    private void SortBy(PickSort tab) { sort = tab; Arrange(); }
+
+    private void TextChanged(string? value) { text = value; Arrange(); }
+
+    private void Arrange()
+    {
+        if (items is null) return;
+        var all = PickList.Arrange(items, text, sort, pinned).ToList();
+        shownOf = all.Count;
+        rows = all.Take(MaxRows).ToList();
+        active = 0;
+    }
+
+    private void Choose(PickItem<T> row) => Dialog.Close(DialogResult.Ok(row.Value));
+
+    private async Task TogglePinAsync(PickItem<T> row)
+    {
+        if (!pinned.Remove(row.Code)) pinned.Add(row.Code);
+        await JS.InvokeVoidAsync("lkPick.savePins", PinKey, pinned.Order(StringComparer.Ordinal).ToArray());
+        if (sort == PickSort.Pinned) Arrange();
+    }
+
+    private async Task KeyAsync(KeyboardEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case "ArrowDown" when active < rows.Count - 1: active++; break;
+            case "ArrowUp" when active > 0: active--; break;
+            case "Enter" when active < rows.Count: Choose(rows[active]); return;
+            default: return;
+        }
+        await JS.InvokeVoidAsync("lkPick.show", $"{id}-{active}");
+    }
+}

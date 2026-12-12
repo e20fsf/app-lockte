@@ -279,3 +279,25 @@ summary.history-line:hover { background: color-mix(in srgb, var(--mud-palette-in
 /* ปุ่มเลื่อนบรรทัดขึ้น/ลง (แก้ไข 12/12/2569) */
 .line-move { display: inline-flex; white-space: nowrap; }
 .line-move .mud-icon-button { padding: 2px; }
+
+/* กดตัวเลขเข้าเมนู (แก้ไข 12/12/2569): the item picked by the digits typed so far, and the hint under the menu */
+.menu-item.menu-key-picked.mud-button-root { border-color: var(--lk-primary); box-shadow: 0 0 0 2px var(--lk-primary); }
+.menu-page .menu-key-hint { margin-top: 1rem; font-size: .85rem; color: var(--lk-muted); }
+.order-no-popover { min-width: 34rem; }
+
+/* หน้าต่างเลือก ลูกค้า สินค้า ผู้ขาย วัตถุดิบ (แก้ไข 12/12/2569) */
+.pick-dialog .pick-title { display: flex; align-items: center; justify-content: space-between; padding-right: 2.5rem; font-weight: 600; }
+.pick-dialog .pick-esc { font-size: .8rem; font-weight: 400; color: var(--lk-muted); }
+.pick-dialog-content { padding-top: 0 !important; }
+.pick-tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin: .6rem 0 .5rem; }
+.pick-tabs .pick-tab.mud-chip { margin: 0; background: var(--lk-primary-tint); color: var(--lk-primary-dark); }
+.pick-tabs .pick-tab.on.mud-chip { background: var(--lk-primary); color: #fff; font-weight: 600; }
+.pick-list { height: min(60vh, 30rem); overflow-y: auto; border-top: 1px solid var(--lk-line); }
+.pick-row { display: grid; grid-template-columns: 2rem minmax(6rem, auto) 1fr auto; align-items: center; gap: .6rem; padding: .45rem .5rem; border-bottom: 1px solid var(--lk-line); cursor: pointer; }
+.pick-row.active { background: var(--lk-primary-tint); }
+.pick-row .pick-code { font-weight: 600; white-space: nowrap; }
+.pick-row .pick-name small { display: block; color: var(--lk-muted); }
+.pick-row .pick-meta { color: var(--lk-muted); font-size: .85rem; white-space: nowrap; }
+.pick-pin { border: 0; background: none; cursor: pointer; font-size: 1.15rem; color: var(--lk-muted); padding: 0; }
+.pick-pin.on { color: #e0a100; }
+.pick-empty, .pick-more { padding: 1rem .5rem; color: var(--lk-muted); text-align: center; }

@@ -14,6 +14,7 @@ public static class PurchModule
         services.AddScoped<PurchSettingsDirectory>();
         services.AddScoped<PurchSettingsRegistry>();
         services.AddScoped<SupplierDirectory>();
+        services.AddScoped<PurchUsage>();
         services.AddScoped<SupplierRegistry>();
         services.AddScoped<MaterialDirectory>();
         services.AddScoped<MaterialRegistry>();
