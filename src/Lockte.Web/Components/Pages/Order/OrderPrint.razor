@@ -6,7 +6,7 @@
 @inject NavigationManager Navigation
 
 @* ฟอร์ม พิมพ์ใบ sale order: choose the เลขที่ ORDER, then "พิมพ์" opens the ใบ SALE ORDER (RPT-01) as a PDF in a new tab. Only an order
-   with a line still ค้างส่ง can be printed — the legacy printed from T-ODD (⚠ RPT-01). "พิมพ์ฟอร์มเปล่า" prints the empty form. *@
+   with a line still ค้างส่ง can be printed — the legacy printed from T-ODD (⚠ RPT-01). "ฟอร์มเปล่า (ไว้เขียนมือ)", a quiet link, prints the empty form. *@
 <PageTitle>พิมพ์ใบ SALE ORDER — LOCKTE</PageTitle>
 <h1 class="mb-4">พิมพ์ใบ SALE ORDER</h1>
 
@@ -18,10 +18,10 @@
     {
         <MudText Class="mt-2">@ThaiDate.Format(chosen.OrderDate) · @chosen.CustomerCode @chosen.CustomerName · @chosen.Lines บรรทัด · @chosen.Amount.ToString("N2") บาท</MudText>
     }
-    <MudStack Row="true" Spacing="2" Class="mt-3" Wrap="Wrap.Wrap">
+    <MudStack Row="true" Spacing="2" Class="mt-3" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
         <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="@(chosen is null ? null : $"reports/order/sale-order/{chosen.Id}")" Target="_blank"
                    Disabled="chosen is null" StartIcon="@Icons.Material.Filled.Print">พิมพ์</MudButton>
-        <MudButton Variant="Variant.Outlined" Href="reports/order/sale-order/blank" Target="_blank" StartIcon="@Icons.Material.Filled.Print">พิมพ์ฟอร์มเปล่า</MudButton>
+        <BlankSaleOrderLink />
     </MudStack>
 </MudPaper>
 
