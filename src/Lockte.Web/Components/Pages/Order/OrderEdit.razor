@@ -43,7 +43,8 @@
                   OnRowClick="@((TableRowClickEventArgs<SalesOrderListItem> e) => OpenAsync(e.Item!.Id))">
             <HeaderContent><MudTh>เลขที่</MudTh><MudTh>วันที่</MudTh><MudTh>ลูกค้า</MudTh><MudTh Style="text-align:right">บรรทัด</MudTh><MudTh Style="text-align:right">มูลค่า</MudTh></HeaderContent>
             <RowTemplate>
-                <MudTd>@context.OrderNo</MudTd>
+                @* แก้ไข 12/12/2569: the text searched is bold red where it was found in the เลขที่ (only there: the search looks at nothing else). *@
+                <MudTd><HighlightText Text="@context.OrderNo" Term="@foundNumber" /></MudTd>
                 <MudTd>@ThaiDate.Format(context.OrderDate)</MudTd>
                 <MudTd>@context.CustomerCode @context.CustomerName</MudTd>
                 <MudTd Style="text-align:right">@context.Lines</MudTd>
@@ -134,6 +135,9 @@
     private SalesOrderDto? order;
     private readonly List<LineForm> lines = [];
     private string? searchNumber;
+
+    /// <summary>The เลขที่ text that gave <see cref="found"/> (null when found by date or customer), highlighted in the list.</summary>
+    private string? foundNumber;
     private DateTime? searchDate = DateTime.Today;
     private CustomerDto? searchCustomer;
     private CustomerDto? customer;
@@ -186,6 +190,7 @@
             _ => new SalesOrderSearch(side, OrderNo: searchNumber),
         };
         found = await Services.RunAsync<SalesOrderDirectory, IReadOnlyList<SalesOrderListItem>>(d => d.SearchAsync(search));
+        foundNumber = search.OrderNo;
         order = null;
     }
 
