@@ -19,48 +19,70 @@
 <PageTitle>@Title — LOCKTE</PageTitle>
 <h1 class="mb-4">@Title</h1>
 
+@* แก้ไข 12/12/2569: laid out like the legacy รับORDERลูกค้า — labels on the left; วันที่ / รหัสลูกค้า / กำหนดวันที่ส่ง / เงื่อนไข down the
+   left, เลขที่ beside the date and ชื่อลูกค้า beside the code; เขตการขาย and หมายเหตุ (not on the legacy form) at the right and the bottom. *@
 <MudPaper Class="pa-4" Outlined="true">
     <MudGrid Spacing="2">
-        <MudItem xs="6" sm="3">
-            <MudDatePicker Editable="true" Date="orderDate" DateChanged="DateChanged" Label="วันที่ในใบ ORDER" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" />
-        </MudItem>
-        <MudItem xs="6" sm="3">
-            @if (own)
-            {
-                @* ระหว่างพิมพ์ขึ้นเลขที่ที่ตรง/ใกล้เคียงให้เลือก; เลขที่ที่มีอยู่แล้วแสดงข้อมูลใบนั้นทั้งหมด; เลขใหม่พิมพ์ต่อได้ตามปกติ (แก้ไข 12/12/2569) *@
-                <MudAutocomplete T="string" Value="orderNo" ValueChanged="NumberChangedAsync" SearchFunc="SuggestNumbersAsync" CoerceValue="true" CoerceText="false"
-                                 Label="เลขที่ใบ ORDER" MaxLength="SalesOrderRegistry.OrderNoLength" Required="true" HelperText="พิมพ์เอง เช่น 01-69-0155"
-                                 DebounceInterval="300" MaxItems="20" PopoverClass="order-no-popover">
-                    <ItemTemplate Context="no">
-                        @if (suggested.TryGetValue(no, out var s))
-                        {
-                            <span><b>@s.OrderNo</b> · @ThaiDate.Format(s.OrderDate) · @s.CustomerCode @s.CustomerName · @s.Amount.ToString("N2")</span>
-                        }
-                        else { <span>@no</span> }
-                    </ItemTemplate>
-                </MudAutocomplete>
-            }
-            else
-            {
-                <MudTextField T="string" Value="@("ออกเลขอัตโนมัติเมื่อบันทึก")" Label="เลขที่ใบ ORDER" ReadOnly="true" Disabled="true"
-                              HelperText="@($"ได้เลขของเขต {TerritoryCode} ตอนกดพิมพ์หรือกลับเมนูเดิม")" />
-            }
+        <MudItem xs="12" sm="6">
+            <SideField Label="วันที่ในใบ ORDER">
+                <MudDatePicker Editable="true" Date="orderDate" DateChanged="DateChanged" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" />
+            </SideField>
         </MudItem>
         <MudItem xs="12" sm="6">
-            <CustomerPicker @ref="customerPicker" Value="customer" ValueChanged="CustomerChangedAsync" Clearable="true" />
-        </MudItem>
-        <MudItem xs="12" sm="6"><MudTextField @bind-Value="customerName" Label="ชื่อลูกค้า" MaxLength="CustomerRegistry.NameLength" /></MudItem>
-        <MudItem xs="6" sm="3"><MudDatePicker Editable="true" @bind-Date="deliveryDate" Label="กำหนดวันที่ส่ง" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Clearable="true" /></MudItem>
-        <MudItem xs="6" sm="3">
-            <MudSelect T="int?" @bind-Value="territoryId" Label="เขตการขาย" Clearable="true">
-                @foreach (var t in territories)
+            <SideField Label="เลขที่ใบ ORDER" Required="own">
+                @if (own)
                 {
-                    <MudSelectItem T="int?" Value="t.Id">@t.Code — @t.Name</MudSelectItem>
+                    @* ระหว่างพิมพ์ขึ้นเลขที่ที่ตรง/ใกล้เคียงให้เลือก; เลขที่ที่มีอยู่แล้วแสดงข้อมูลใบนั้นทั้งหมด; เลขใหม่พิมพ์ต่อได้ตามปกติ (แก้ไข 12/12/2569) *@
+                    <MudAutocomplete T="string" Value="orderNo" ValueChanged="NumberChangedAsync" SearchFunc="SuggestNumbersAsync" CoerceValue="true" CoerceText="false"
+                                     MaxLength="SalesOrderRegistry.OrderNoLength" Required="true" HelperText="พิมพ์เอง เช่น 01-69-0155"
+                                     DebounceInterval="300" MaxItems="20" PopoverClass="order-no-popover">
+                        <ItemTemplate Context="no">
+                            @if (suggested.TryGetValue(no, out var s))
+                            {
+                                <span><b>@s.OrderNo</b> · @ThaiDate.Format(s.OrderDate) · @s.CustomerCode @s.CustomerName · @s.Amount.ToString("N2")</span>
+                            }
+                            else { <span>@no</span> }
+                        </ItemTemplate>
+                    </MudAutocomplete>
                 }
-            </MudSelect>
+                else
+                {
+                    <MudTextField T="string" Value="@("ออกเลขอัตโนมัติเมื่อบันทึก")" ReadOnly="true" Disabled="true"
+                                  HelperText="@($"ได้เลขของเขต {TerritoryCode} ตอนกดพิมพ์หรือกลับเมนูเดิม")" />
+                }
+            </SideField>
         </MudItem>
-        <MudItem xs="12" sm="4"><MudTextField @bind-Value="paymentTerms" Label="เงื่อนไขการชำระเงิน" MaxLength="SalesOrderRegistry.TextLength" /></MudItem>
-        <MudItem xs="12" sm="8"><MudTextField @bind-Value="remark" Label="หมายเหตุ (ชื่อ + ที่อยู่สำหรับพิมพ์)" MaxLength="SalesOrderRegistry.TextLength" /></MudItem>
+        <MudItem xs="12" sm="6">
+            <SideField Label="รหัสลูกค้า" Required="true">
+                <CustomerPicker @ref="customerPicker" Value="customer" ValueChanged="CustomerChangedAsync" Clearable="true" Label="" />
+            </SideField>
+        </MudItem>
+        <MudItem xs="12" sm="6">
+            <SideField Label="ชื่อลูกค้า"><MudTextField @bind-Value="customerName" MaxLength="CustomerRegistry.NameLength" /></SideField>
+        </MudItem>
+        <MudItem xs="12" sm="6">
+            <SideField Label="กำหนดวันที่ส่ง">
+                <MudDatePicker Editable="true" @bind-Date="deliveryDate" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Clearable="true" />
+            </SideField>
+        </MudItem>
+        <MudItem xs="12" sm="6">
+            <SideField Label="เขตการขาย">
+                <MudSelect T="int?" @bind-Value="territoryId" Clearable="true">
+                    @foreach (var t in territories)
+                    {
+                        <MudSelectItem T="int?" Value="t.Id">@t.Code — @t.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            </SideField>
+        </MudItem>
+        <MudItem xs="12" sm="6">
+            <SideField Label="เงื่อนไขการชำระเงิน"><MudTextField @bind-Value="paymentTerms" MaxLength="SalesOrderRegistry.TextLength" /></SideField>
+        </MudItem>
+        <MudItem xs="12">
+            <SideField Label="หมายเหตุ">
+                <MudTextField @bind-Value="remark" Placeholder="ชื่อ + ที่อยู่สำหรับพิมพ์" MaxLength="SalesOrderRegistry.TextLength" />
+            </SideField>
+        </MudItem>
     </MudGrid>
 </MudPaper>
 
