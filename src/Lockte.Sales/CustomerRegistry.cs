@@ -179,18 +179,19 @@ public sealed class CustomerDirectory(SalesDbContext db)
     }
 
     /// <summary>
-    /// ลูกค้าที่ค้นได้จากช่อง "รหัส หรือ ชื่อ" (UAT-33): พิมพ์ตัวเลข/ขีดล้วน (เช่น 05) = รหัสที่ <b>ขึ้นต้น</b>ด้วยข้อความนั้น,
-    /// พิมพ์อย่างอื่น = ชื่อที่มีข้อความนั้น (หรือรหัสที่ขึ้นต้น). เรียงตามรหัส; <paramref name="max"/> เป็นเพดานกันพลาดเท่านั้น (ค่าตั้งต้นไม่ตัดรายการ).
+    /// ลูกค้าที่ค้นได้จากช่อง "รหัส หรือ ชื่อ" (แก้ไข 12/12/2569, เดิม UAT-33 = รหัสขึ้นต้น): รหัส<b>หรือ</b>ชื่อที่<b>มี</b>ข้อความนั้นอยู่ตรงไหนก็ได้
+    /// (05 → 05-01-001 และ 01-01-005) ไม่สนตัวพิมพ์เล็กใหญ่. รหัสที่ขึ้นต้นด้วยข้อความนั้นมาก่อน แล้วค่อยที่เหลือ แต่ละกลุ่มเรียงตามรหัส;
+    /// <paramref name="max"/> เป็นเพดานกันพลาดเท่านั้น (ค่าตั้งต้นไม่ตัดรายการ).
     /// </summary>
     public async Task<IReadOnlyList<CustomerDto>> SearchAsync(string? text, int max = int.MaxValue)
     {
         var term = text?.Trim();
         var query = Query();
-        if (!string.IsNullOrEmpty(term))
-            query = CustomerSearch.IsCodeTerm(term)
-                ? query.Where(c => c.Code.StartsWith(term))
-                : query.Where(c => c.Name.Contains(term) || c.Code.StartsWith(term));
-        return (await query.OrderBy(c => c.Code).Take(max).ToListAsync()).Select(ToDto).ToList();
+        if (string.IsNullOrEmpty(term))
+            return (await query.OrderBy(c => c.Code).Take(max).ToListAsync()).Select(ToDto).ToList();
+        var found = query.Where(c => c.Code.Contains(term) || c.Name.Contains(term))
+            .OrderBy(c => c.Code.StartsWith(term) ? 0 : 1).ThenBy(c => c.Code);
+        return (await found.Take(max).ToListAsync()).Select(ToDto).ToList();
     }
 
     /// <summary>
@@ -208,9 +209,16 @@ public sealed class CustomerDirectory(SalesDbContext db)
         c.TransportAddress, c.TransportPhone, c.Phone1, c.Phone2, c.SalesTerritoryId, c.SalesTerritory?.Code, c.Remark);
 }
 
-/// <summary>The one rule of the customer pick-box (UAT-33): digits and dashes only = a code prefix, anything else = a name.</summary>
+/// <summary>
+/// The one rule of the customer pick-box (แก้ไข 12/12/2569; UAT-33 was a code prefix): the รหัส or the ชื่อ contains the text, any case;
+/// a รหัส that starts with it comes first, then the rest, each by รหัส.
+/// </summary>
 public static class CustomerSearch
 {
+    /// <summary>Whether <paramref name="c"/> is found by <paramref name="term"/> (already trimmed, not empty).</summary>
+    public static bool Matches(CustomerDto c, string term)
+        => c.Code.Contains(term, StringComparison.OrdinalIgnoreCase) || c.Name.Contains(term, StringComparison.OrdinalIgnoreCase);
+
     public static bool IsCodeTerm(string term) => term.Length > 0 && term.All(ch => ch is >= '0' and <= '9' or '-');
 
     /// <summary>The รหัส at the start of a pick-box text ("04-07-015  ร้าน" → "04-07-015"), or null when the text does not start with one.</summary>
@@ -224,14 +232,13 @@ public static class CustomerSearch
     public static CustomerDto? Resolve(IEnumerable<CustomerDto> customers, string? text)
         => CodeOf(text) is { } code ? customers.FirstOrDefault(c => string.Equals(c.Code, code, StringComparison.OrdinalIgnoreCase)) : null;
 
-    /// <summary>The same rule for a list already in memory (the pick-box with its own candidates), by รหัส.</summary>
+    /// <summary>The same rule as <see cref="CustomerDirectory.SearchAsync"/> for a list already in memory (the pick-box with its own candidates).</summary>
     public static IEnumerable<CustomerDto> Filter(IEnumerable<CustomerDto> customers, string? text)
     {
         var term = text?.Trim();
-        var ordered = customers.OrderBy(c => c.Code, StringComparer.Ordinal);
-        if (string.IsNullOrEmpty(term)) return ordered;
-        return IsCodeTerm(term)
-            ? ordered.Where(c => c.Code.StartsWith(term, StringComparison.OrdinalIgnoreCase))
-            : ordered.Where(c => c.Name.Contains(term, StringComparison.OrdinalIgnoreCase) || c.Code.StartsWith(term, StringComparison.OrdinalIgnoreCase));
+        if (string.IsNullOrEmpty(term)) return customers.OrderBy(c => c.Code, StringComparer.Ordinal);
+        return customers.Where(c => Matches(c, term))
+            .OrderBy(c => c.Code.StartsWith(term, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+            .ThenBy(c => c.Code, StringComparer.Ordinal);
     }
 }

@@ -23,9 +23,37 @@ public sealed class CustomerPickerTests
     {
         var list = new[] { Customer("05-02-001", "ข"), Customer("01-01-005", "ร้านห้า"), Customer("05-01-001", "ก") };
 
-        Assert.Equal(["05-01-001", "05-02-001"], CustomerSearch.Filter(list, "05").Select(c => c.Code));
+        Assert.Equal(["05-01-001", "05-02-001", "01-01-005"], CustomerSearch.Filter(list, "05").Select(c => c.Code)); // *05*, prefixes first
         Assert.Equal(["01-01-005"], CustomerSearch.Filter(list, "ร้านห้า").Select(c => c.Code));
+        Assert.Equal(["01-01-005"], CustomerSearch.Filter(list, "1-01-0").Select(c => c.Code));
         Assert.Equal(3, CustomerSearch.Filter(list, "").Count());
+    }
+
+    [Fact] // any case: abc finds ABC in the name
+    public void Filtering_ignores_case()
+        => Assert.Equal(["01-01-001"], CustomerSearch.Filter([Customer("01-01-001", "SKR Service"), Customer("01-01-002", "ร้าน")], "skr").Select(c => c.Code));
+
+    [Theory] // แก้ไข 12/12/2569: the typed text is split out of a cell, every occurrence, any case
+    [InlineData("01-01-005", "05", "01-01-0|[05]")]
+    [InlineData("05-05-001", "05", "[05]|-|[05]|-001")]
+    [InlineData("S.K.R.Service", "k.r", "S.|[K.R]|.Service")]
+    [InlineData("ร้านทดสอบ", "", "ร้านทดสอบ")]
+    [InlineData("ร้านทดสอบ", "  ", "ร้านทดสอบ")]
+    [InlineData("ร้านทดสอบ", "xyz", "ร้านทดสอบ")]
+    [InlineData("ร้านทดสอบ", " ทดสอบ ", "ร้าน|[ทดสอบ]")]
+    public void Highlight_splits_the_text_at_every_occurrence(string text, string term, string expected)
+        => Assert.Equal(expected, string.Join("|", HighlightText.Split(text, term).Select(p => p.Hit ? $"[{p.Part}]" : p.Part)));
+
+    [Fact] // the found text is bold red in every cell that has it; a cell's own markup characters stay text
+    public async Task A_row_highlights_the_typed_text_in_every_cell_safely()
+    {
+        var customer = Customer("01-01-005", "<i>05</i> ร้าน") with { Remark = "โทร 05" };
+        var html = await ReportBody.RenderAsync<CustomerPickerRow>(new() { [nameof(CustomerPickerRow.Customer)] = customer, [nameof(CustomerPickerRow.Term)] = "05" });
+
+        Assert.Contains("<b style=\"color:red\">05</b>", html);
+        Assert.Equal(4, System.Text.RegularExpressions.Regex.Matches(html, "<b style=\"color:red\">05</b>").Count); // code, name, sale, remark
+        Assert.DoesNotContain("<i>", html);
+        Assert.Contains("&lt;i&gt;", html);
     }
 
     [Fact] // the seven columns of the legacy combo, in order, each a single line

@@ -1,0 +1,38 @@
+@* Text with every place that contains Term (any case) in bold red — the pick-box lists show where the typed text was found
+   (แก้ไข 12/12/2569). HTML-safe: the text is split into parts and each part is rendered as text, never as markup. *@
+@foreach (var (part, hit) in Split(Text, Term))
+{
+    if (hit)
+    {
+        <b style="color:red">@part</b>
+    }
+    else
+    {
+        @part
+    }
+}
+
+@code {
+    [Parameter] public string? Text { get; set; }
+    [Parameter] public string? Term { get; set; }
+
+    /// <summary>The parts of <paramref name="text"/> in order, each marked whether it is an occurrence of <paramref name="term"/> (trimmed, any case).</summary>
+    public static IReadOnlyList<(string Part, bool Hit)> Split(string? text, string? term)
+    {
+        if (string.IsNullOrEmpty(text)) return [];
+        var t = term?.Trim();
+        if (string.IsNullOrEmpty(t)) return [(text, false)];
+        var parts = new List<(string, bool)>();
+        var at = 0;
+        while (at < text.Length)
+        {
+            var hit = text.IndexOf(t, at, StringComparison.OrdinalIgnoreCase);
+            if (hit < 0) break;
+            if (hit > at) parts.Add((text[at..hit], false));
+            parts.Add((text.Substring(hit, t.Length), true));
+            at = hit + t.Length;
+        }
+        if (at < text.Length) parts.Add((text[at..], false));
+        return parts;
+    }
+}

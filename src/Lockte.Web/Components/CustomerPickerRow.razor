@@ -1,18 +1,21 @@
 @* One customer in the pick-box list (UAT-33), the columns of the legacy combo: รหัสลูกค้า // ชื่อลูกค้า // ที่อยู่ // รหัสเซล // เครดิต //
    จังหวัด // หมายเหตุ. Every cell is one line (ellipsis, full text on hover); the widths are fixed so the rows line up like a table, and add up to
-   about 64rem so all seven fit a 1280px-wide screen (a 1600px screen at 125%) — แก้ไข Au/1: the wider row ran off the screen there. *@
+   about 64rem so all seven fit a 1280px-wide screen (a 1600px screen at 125%) — แก้ไข Au/1: the wider row ran off the screen there.
+   แก้ไข 12/12/2569: the text typed in the box (Term) is bold red in every cell that contains it, so the user sees what was found. *@
 <div class="customer-pick-row" style="@RowStyle">
-    <span class="cp-code" title="@Customer.Code">@Customer.Code</span>
-    <span class="cp-name" title="@Customer.Name">@Customer.Name</span>
-    <span class="cp-addr" title="@Customer.Address">@Customer.Address</span>
-    <span class="cp-sale" title="@Customer.SalesTerritoryCode">@Customer.SalesTerritoryCode</span>
-    <span class="cp-credit" title="@Customer.CreditText">@Customer.CreditText</span>
-    <span class="cp-prov" title="@Customer.Province">@Customer.Province</span>
-    <span class="cp-remark" title="@Customer.Remark">@Customer.Remark</span>
+    <span class="cp-code" title="@Customer.Code"><HighlightText Text="@Customer.Code" Term="@Term" /></span>
+    <span class="cp-name" title="@Customer.Name"><HighlightText Text="@Customer.Name" Term="@Term" /></span>
+    <span class="cp-addr" title="@Customer.Address"><HighlightText Text="@Customer.Address" Term="@Term" /></span>
+    <span class="cp-sale" title="@Customer.SalesTerritoryCode"><HighlightText Text="@Customer.SalesTerritoryCode" Term="@Term" /></span>
+    <span class="cp-credit" title="@Customer.CreditText"><HighlightText Text="@Customer.CreditText" Term="@Term" /></span>
+    <span class="cp-prov" title="@Customer.Province"><HighlightText Text="@Customer.Province" Term="@Term" /></span>
+    <span class="cp-remark" title="@Customer.Remark"><HighlightText Text="@Customer.Remark" Term="@Term" /></span>
 </div>
 
 @code {
     public const string RowStyle = "display:grid;grid-template-columns:5.5rem 13rem 17rem 2.5rem 4.5rem 7rem 11rem;column-gap:.6rem;align-items:center;white-space:nowrap;min-width:max-content";
 
     [Parameter, EditorRequired] public Lockte.Sales.CustomerDto Customer { get; set; } = default!;
+    /// <summary>The text typed in the pick-box; every occurrence in a cell is highlighted.</summary>
+    [Parameter] public string? Term { get; set; }
 }
