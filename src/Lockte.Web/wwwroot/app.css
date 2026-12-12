@@ -301,3 +301,6 @@ summary.history-line:hover { background: color-mix(in srgb, var(--mud-palette-in
 .pick-pin { border: 0; background: none; cursor: pointer; font-size: 1.15rem; color: var(--lk-muted); padding: 0; }
 .pick-pin.on { color: #e0a100; }
 .pick-empty, .pick-more { padding: 1rem .5rem; color: var(--lk-muted); text-align: center; }
+
+/* A secondary action shown as a small grey link beside the main buttons (ฟอร์มเปล่า of SALE ORDER). */
+.quiet-link { color: var(--mud-palette-text-secondary) !important; display: inline-flex; align-items: center; gap: 4px; }

@@ -139,7 +139,7 @@
     </MudStack>
 </MudPaper>
 
-<MudStack Row="true" Spacing="2" Class="mt-4" Wrap="Wrap.Wrap">
+<MudStack Row="true" Spacing="2" Class="mt-4" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
     @if (existing is not null)
     {
         <MudButton Variant="Variant.Outlined" Href="@OrderMenu.HrefOf(17)" StartIcon="@Icons.Material.Filled.ArrowBack">กลับเมนูเดิม</MudButton>
@@ -148,9 +148,9 @@
     {
         @* ORDER เก่า มีปุ่มพิมพ์ด้วย (แก้ไข 12/12/2569): บันทึกเข้าประวัติแบบกลับเมนูเดิม แล้วไปหน้าพิมพ์ *@
         <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => SaveAsync(own ? OrderEntryMode.SaveToHistory : OrderEntryMode.Print, print: true))" Disabled="busy" StartIcon="@Icons.Material.Filled.Print">พิมพ์</MudButton>
-        <MudButton Variant="Variant.Outlined" Href="reports/order/sale-order/blank" Target="_blank" StartIcon="@Icons.Material.Filled.Print">พิมพ์ฟอร์มเปล่า</MudButton>
         <MudButton Variant="Variant.Outlined" OnClick="@(() => SaveAsync(own ? OrderEntryMode.SaveToHistory : OrderEntryMode.Save, print: false))" Disabled="busy"
                    StartIcon="@Icons.Material.Filled.ArrowBack">กลับเมนูเดิม</MudButton>
+        <BlankSaleOrderLink />
     }
 </MudStack>
 
