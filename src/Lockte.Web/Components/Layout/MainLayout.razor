@@ -19,6 +19,10 @@
         </a>
         <MudSpacer />
         <AuthorizeView Policy="@AuthPolicies.Staff"><ProgramSwitcher /></AuthorizeView>
+        <AuthorizeView Policy="@AuthPolicies.SignedIn">
+            @* หน้าประวัติโปรแกรม: ทุกคนที่ล็อกอินดูได้ว่ารุ่นใหม่เปลี่ยนอะไร (CHANGELOG.md) *@
+            <MudButton Href="program-history" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Article" Class="mr-2 bar-link" aria-label="ประวัติโปรแกรม">ประวัติโปรแกรม</MudButton>
+        </AuthorizeView>
         <AuthorizeView Policy="@AuthPolicies.Admin">
             <MudButton Href="history" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.History" Class="mr-2">ประวัติการแก้ไข</MudButton>
         </AuthorizeView>

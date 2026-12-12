@@ -23,6 +23,8 @@
     <None Update="Reports\Fonts\*.ttf" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- The company logo on the forms that had one (docs/brand/README.md): the same file the web serves. -->
     <EmbeddedResource Include="wwwroot\brand\logo.svg" LogicalName="Lockte.Web.brand.logo.svg" />
+    <!-- หน้าประวัติโปรแกรม (ReleaseNotes): the CHANGELOG.md the package was built from. -->
+    <EmbeddedResource Include="..\..\CHANGELOG.md" LogicalName="Lockte.Web.CHANGELOG.md" />
   </ItemGroup>
 
   <ItemGroup>

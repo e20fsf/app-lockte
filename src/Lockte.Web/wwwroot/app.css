@@ -54,9 +54,19 @@ h1:focus { outline: none; }
 .user-menu .theme-check { margin-left: auto; color: var(--lk-primary); }
 /* จอแคบ: เหลือแค่ไอคอนคน */
 @media (max-width: 599.98px) {
+    .app-bar .bar-link .mud-button-label { font-size: 0; }
+    .app-bar .bar-link .mud-button-icon-start { margin: 0; font-size: 1.25rem; }
     .app-bar .user-menu-button .mud-button-label { font-size: 0; }
     .app-bar .user-menu-button .mud-button-icon-start, .app-bar .user-menu-button .mud-button-icon-end { font-size: 1.25rem; }
 }
+
+/* หน้าประวัติโปรแกรม */
+.program-history-lead { color: var(--lk-muted); }
+.program-release-version { font-size: 1.15rem; font-weight: 600; margin: 0; }
+.program-release-date { color: var(--lk-muted); font-size: .9rem; }
+.program-release-current { border-color: var(--lk-primary) !important; }
+.program-release-badge { font-size: .8rem; padding: .1rem .6rem; border-radius: 999px; background: #E6F4EA; color: #1E6B34; }
+.program-release-changes { margin: .4rem 0 0; padding-left: 1.4rem; line-height: 1.7; }
 
 /* กล่อง (MudPaper) ขอบเส้นบาง พื้นขาว ไม่มีเงา */
 .mud-paper { border-radius: var(--lk-radius); }

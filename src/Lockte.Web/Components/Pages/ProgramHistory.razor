@@ -1,0 +1,50 @@
+@page "/program-history"
+@attribute [Authorize(Policy = AuthPolicies.SignedIn)]
+@inject AppVersion Version
+
+@* หน้าประวัติโปรแกรม: what each version of the program changed, newest first, for everybody who signed in.
+   The text is CHANGELOG.md (ReleaseNotes) — write it for the people who use the program, not for programmers. *@
+<PageTitle>ประวัติโปรแกรม — LOCKTE</PageTitle>
+<h1 class="mb-1">ประวัติโปรแกรม</h1>
+<p class="mb-4 program-history-lead">
+    @if (running is not null)
+    {
+        <text>รุ่นที่ใช้อยู่ตอนนี้: @running · </text>
+    }
+    รุ่นใหม่อยู่บนสุด
+</p>
+
+@foreach (var release in releases)
+{
+    var current = release.Version == running;
+    <MudPaper Outlined="true" Class="@($"pa-4 mb-3 program-release{(current ? " program-release-current" : "")}")">
+        <div class="d-flex align-baseline flex-wrap gap-3">
+            <h2 class="program-release-version">@release.Version</h2>
+            <span class="program-release-date">@release.Date</span>
+            @if (current)
+            {
+                <span class="program-release-badge">รุ่นที่ใช้อยู่</span>
+            }
+        </div>
+        @foreach (var note in release.Notes)
+        {
+            <p class="mt-1 mb-0">@note</p>
+        }
+        @if (release.Changes.Count > 0)
+        {
+            <ul class="program-release-changes">
+                @foreach (var change in release.Changes)
+                {
+                    <li>@change</li>
+                }
+            </ul>
+        }
+    </MudPaper>
+}
+
+@code {
+    private readonly IReadOnlyList<ReleaseNotes.Release> releases = ReleaseNotes.All;
+    private string? running;
+
+    protected override void OnInitialized() => running = ReleaseNotes.Running(Version);
+}
