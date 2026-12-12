@@ -193,23 +193,40 @@ public sealed class ScrapReceiptRegistry(CashDbContext db, ICurrentUser user, Ti
         receipt.BuyerTel = tel;
         receipt.ScrapBuyerId = input.ScrapBuyerId;
         var saved = receipt.Lines.ToDictionary(l => l.Id);
+        // a line moved up or down trades its ลำดับ with another (แก้ไข 12/12/2569): a saved line keeps its number through the
+        // save and a new line that would clash waits on a stand-in; LineNumbers then writes the numbers in one statement
+        var held = lines.Where(l => l.Id is { } i && saved.ContainsKey(i)).Select(l => saved[l.Id!.Value].Seq).ToHashSet();
+        var renumber = new List<(ScrapReceiptLine Row, int Seq)>();
         var kept = new HashSet<int>();
+        var standIn = 0;
         foreach (var line in lines)
         {
-            if (line.Id is { } lineId && saved.TryGetValue(lineId, out var row)) kept.Add(lineId);
-            else receipt.Lines.Add(row = new ScrapReceiptLine());
-            (row.Seq, row.ItemName, row.ScrapItemId, row.Unit, row.Qty, row.UnitPrice, row.Amount) = (line.Seq, line.ItemName, line.ScrapItemId, line.Unit, line.Qty, line.UnitPrice, line.Amount);
+            var seq = line.Seq;
+            if (line.Id is { } lineId && saved.TryGetValue(lineId, out var row))
+            {
+                kept.Add(lineId);
+                if (row.Seq != line.Seq) { renumber.Add((row, line.Seq)); seq = row.Seq; }
+            }
+            else
+            {
+                receipt.Lines.Add(row = new ScrapReceiptLine());
+                if (held.Contains(line.Seq)) { renumber.Add((row, line.Seq)); seq = --standIn; }
+            }
+            (row.Seq, row.ItemName, row.ScrapItemId, row.Unit, row.Qty, row.UnitPrice, row.Amount) = (seq, line.ItemName, line.ScrapItemId, line.Unit, line.Qty, line.UnitPrice, line.Amount);
         }
         foreach (var gone in receipt.Lines.Where(l => l.Id != 0 && !kept.Contains(l.Id)).ToList()) db.ScrapReceiptLines.Remove(gone);
         db.Entry(receipt).State = EntityState.Modified; // the version of the head moves whatever was edited
         try
         {
+            await using var transaction = await db.Database.BeginTransactionAsync();
             await db.SaveChangesAsync();
+            await LineNumbers.SetAsync<ScrapReceiptLine>(db, nameof(ScrapReceiptLine.Seq), renumber.ToDictionary(r => r.Row.Id, r => r.Seq));
+            await transaction.CommitAsync();
         }
         catch (DbUpdateException)
         {
             db.ChangeTracker.Clear();
-            return new ScrapReceiptSaveResult(false, ["บันทึกไม่สำเร็จ ลำดับที่ของบรรทัดชนกัน — ลองแก้ลำดับทีละบรรทัด"]);
+            return new ScrapReceiptSaveResult(false, ["บันทึกไม่สำเร็จ ลำดับที่ของบรรทัดซ้ำกัน — แก้ให้ไม่ซ้ำ"]);
         }
         return new ScrapReceiptSaveResult(true, [], receipt.Id, receipt.No);
     }

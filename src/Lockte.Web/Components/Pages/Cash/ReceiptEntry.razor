@@ -30,7 +30,7 @@
 <MudPaper Class="pa-4 mt-4" Outlined="true">
     <MudSimpleTable Dense="true" Style="overflow-x:auto">
         <thead>
-            <tr><th style="width:5rem">ลำดับที่</th><th>รายการ</th><th style="width:7rem">จำนวน</th><th style="width:6rem">หน่วย</th><th style="width:7rem">ราคา</th><th style="width:8rem">จำนวนเงิน</th></tr>
+            <tr><th style="width:5rem">ลำดับที่</th><th>รายการ</th><th style="width:7rem">จำนวน</th><th style="width:6rem">หน่วย</th><th style="width:7rem">ราคา</th><th style="width:8rem">จำนวนเงิน</th><th style="width:4rem"></th></tr>
         </thead>
         <tbody>
             @foreach (var line in lines)
@@ -45,6 +45,8 @@
                     <td><MudTextField @bind-Value="line.Unit" Margin="Margin.Dense" MaxLength="ScrapReceiptRegistry.UnitLength" /></td>
                     <td><MudNumericField T="decimal?" Value="line.UnitPrice" ValueChanged="@((decimal? v) => { line.UnitPrice = v; Recalculate(line); })" Min="0m" HideSpinButtons="true" Margin="Margin.Dense" /></td>
                     <td><MudNumericField T="decimal?" @bind-Value="line.Amount" Min="0m" HideSpinButtons="true" Margin="Margin.Dense" Format="N2" /></td>
+                    @* เลื่อนขึ้นลง: ลำดับที่สลับตามไปด้วย (แก้ไข 12/12/2569) *@
+                    <td><LineMoveButtons TLine="LineModel" Lines="lines" Line="line" Swap="@((a, b) => { (a.Seq, b.Seq) = (b.Seq, a.Seq); })" Moved="@(() => { })" /></td>
                 </tr>
             }
         </tbody>

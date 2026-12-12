@@ -1,0 +1,30 @@
+@typeparam TLine
+@* ปุ่มเลื่อนบรรทัดขึ้น/ลง (แก้ไข 12/12/2569): swaps the line with its neighbour in Lines; Swap also swaps what the page keeps
+   as the ลำดับ (a typed number) when it has one. Moved gets the line it traded places with (and lets the page redraw). *@
+<span class="line-move">
+    <MudIconButton Icon="@Icons.Material.Filled.KeyboardArrowUp" Size="Size.Small" Disabled="@(Disabled || Index <= 0)"
+                   OnClick="@(() => MoveAsync(-1))" aria-label="เลื่อนขึ้น" title="เลื่อนขึ้น" />
+    <MudIconButton Icon="@Icons.Material.Filled.KeyboardArrowDown" Size="Size.Small" Disabled="@(Disabled || Index < 0 || Index >= Lines.Count - 1)"
+                   OnClick="@(() => MoveAsync(1))" aria-label="เลื่อนลง" title="เลื่อนลง" />
+</span>
+
+@code {
+    [Parameter, EditorRequired] public IList<TLine> Lines { get; set; } = default!;
+    [Parameter, EditorRequired] public TLine Line { get; set; } = default!;
+    [Parameter] public Action<TLine, TLine>? Swap { get; set; }
+    [Parameter] public EventCallback<TLine> Moved { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+
+    private int Index => Lines.IndexOf(Line);
+
+    private async Task MoveAsync(int step)
+    {
+        var at = Index;
+        var to = at + step;
+        if (at < 0 || to < 0 || to >= Lines.Count) return;
+        var other = Lines[to];
+        (Lines[at], Lines[to]) = (other, Line);
+        Swap?.Invoke(Line, other);
+        await Moved.InvokeAsync(other);
+    }
+}

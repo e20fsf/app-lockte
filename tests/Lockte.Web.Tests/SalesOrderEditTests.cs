@@ -1,4 +1,4 @@
-using Lockte.Prod;
+﻿using Lockte.Prod;
 using Lockte.Sales;
 using Lockte.SharedKernel.Persistence;
 using Lockte.Web.Audit;
@@ -77,6 +77,24 @@ public sealed class SalesOrderEditTests(LocalDbFixture db)
         Assert.Contains(edit.Changes, c => c.Column == "ยอดค้างส่ง" && decimal.Parse(c.OldValue!) == 100m && decimal.Parse(c.NewValue!) == 80m);
         Assert.DoesNotContain(entries, e => e.RowKey!.StartsWith(lookalike.OrderNo, StringComparison.Ordinal));
         Assert.Empty(await AsAsync(s => s.Get<Lockte.Web.Audit.HistoryService>().ForOrderAsync("  ")));
+    }
+
+    // ---------- เลื่อนบรรทัดขึ้นลง (แก้ไข 12/12/2569) ----------
+
+    [Fact]
+    public async Task Lines_take_their_numbers_in_the_order_the_page_lists_them_and_a_new_line_goes_where_it_was_put()
+    {
+        var f = await NewFixtureAsync();
+        var order = await NewOrderAsync(f); // #1 ก, #2 ข, #3 ค
+
+        // the page moved ค to the top, then ก down, and put a new line between them
+        Assert.True((await AsAsync(s => s.Get<SalesOrderEditor>().SaveAsync(order.Id, order.RowVersion, OrderSide.Outstanding, Head(order),
+            [Edit(order.Lines[2], 30, 2m), new SalesOrderLineEdit(null, f.Product1, 5, 1m), Edit(order.Lines[1], 100, 10m), Edit(order.Lines[0], 50, 10m)]))).Succeeded);
+
+        var after = await ReloadAsync(order.Id);
+        Assert.Equal([(1, f.Product3, 30m), (2, f.Product1, 5m), (3, f.Product2, 100m), (4, f.Product1, 50m)],
+            after.Lines.OrderBy(l => l.LineNo).Select(l => (l.LineNo, l.ProductId, l.OutstandingQuantity)));
+        Assert.Equal((50m, 30m), (after.Lines.Single(l => l.Id == order.Lines[0].Id).ReceivedQuantity, after.Lines.Single(l => l.Id == order.Lines[2].Id).ReceivedQuantity));
     }
 
     // ---------- แก้ (BR-012 #1) ----------

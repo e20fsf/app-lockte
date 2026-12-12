@@ -103,7 +103,10 @@
             <MudTd Style="min-width:8rem"><MudNumericField T="decimal?" @bind-Value="context.Quantity" HideSpinButtons="true" Margin="Margin.Dense" Min="0m" /></MudTd>
             <MudTd Style="min-width:8rem"><MudNumericField T="decimal?" @bind-Value="context.Price" HideSpinButtons="true" Margin="Margin.Dense" Min="0m" /></MudTd>
             <MudTd Style="text-align:right">@(SalesOrderRules.Amount(context.Quantity, context.Price)?.ToString("N2"))</MudTd>
-            <MudTd><MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="@(() => lines.Remove(context))" aria-label="ลบบรรทัด" /></MudTd>
+            <MudTd Style="white-space:nowrap">
+                <LineMoveButtons TLine="LineForm" Lines="lines" Line="context" Moved="@(() => { })" />
+                <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="@(() => lines.Remove(context))" aria-label="ลบบรรทัด" />
+            </MudTd>
         </RowTemplate>
     </MudTable>
     <MudStack Row="true" AlignItems="AlignItems.Center" Class="mt-2">

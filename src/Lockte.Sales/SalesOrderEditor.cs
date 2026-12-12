@@ -95,6 +95,7 @@ public sealed class SalesOrderEditor(SalesDbContext db, TimeProvider clock, IPro
         order.Remark = remark;
 
         var nextNo = order.Lines.Select(l => l.LineNo).DefaultIfEmpty(0).Max();
+        var placed = new List<SalesOrderLine>();
         foreach (var (existing, edit, product) in changes)
         {
             var line = existing;
@@ -103,6 +104,7 @@ public sealed class SalesOrderEditor(SalesDbContext db, TimeProvider clock, IPro
                 line = new SalesOrderLine { SalesOrder = order, LineNo = ++nextNo, ProductId = edit.ProductId };
                 order.Lines.Add(line);
             }
+            placed.Add(line);
             if (product is not null)
             {
                 line.ProductId = product.Id;
@@ -128,8 +130,23 @@ public sealed class SalesOrderEditor(SalesDbContext db, TimeProvider clock, IPro
             }
         }
         Settle(order);
+        await using var transaction = await db.Database.BeginTransactionAsync();
         await db.SaveChangesAsync();
+        await RenumberAsync(placed.Where(order.Lines.Contains).ToList());
+        await transaction.CommitAsync();
         return ServiceResult.Ok(order.Id);
+    }
+
+    /// <summary>
+    /// เลื่อนบรรทัดขึ้นลง (แก้ไข 12/12/2569): the lines saved from the page take the ลำดับ they had, sorted, in the order the page
+    /// lists them — a line not on this side keeps its own. One UPDATE, so swapping two numbers never trips the unique ลำดับ.
+    /// </summary>
+    private async Task RenumberAsync(IReadOnlyList<SalesOrderLine> inPageOrder)
+    {
+        var numbers = inPageOrder.Select(l => l.LineNo).Order().ToList();
+        var moves = inPageOrder.Select((line, i) => (line, no: numbers[i])).Where(m => m.line.LineNo != m.no).ToList();
+        if (moves.Count == 0) return;
+        await LineNumbers.SetAsync<SalesOrderLine>(db, nameof(SalesOrderLine.LineNo), moves.ToDictionary(m => m.line.Id, m => m.no));
     }
 
     /// <summary>

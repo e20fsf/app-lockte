@@ -103,6 +103,7 @@
                 <MudTextField @bind-Value="line.Unit" Label="หน่วย" Margin="Margin.Dense" MaxLength="MaterialRegistry.UnitLength" Style="width:6rem" />
                 <MudNumericField T="decimal?" @bind-Value="line.TankWeight" Label="นน.ถัง" Min="0" Margin="Margin.Dense" Style="width:7rem" />
                 <MudText Style="min-width:9rem">ราคา @line.Price.ToString("N2") = @line.Net.ToString("N2")</MudText>
+                <LineMoveButtons TLine="LineForm" Lines="form.Lines" Line="line" Swap="@((a, b) => { (a.LineNo, b.LineNo) = (b.LineNo, a.LineNo); })" Moved="@(() => { })" />
                 <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="@(() => DeleteLineAsync(line))" aria-label="ลบรายการนี้" />
                 @if (line.Saved is { ApprovedAt: { } approvedAt } approved)
                 {
