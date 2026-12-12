@@ -40,4 +40,24 @@ public sealed class CustomerPickerTests
             cells);
         Assert.Contains("white-space:nowrap", html);
     }
+
+    [Theory] // แก้ไข Au/1: the รหัส at the start of the box's text, or nothing
+    [InlineData("04-07-015  KT ทดสอบ", "04-07-015")]
+    [InlineData("  04-07-015", "04-07-015")]
+    [InlineData("04-07-015", "04-07-015")]
+    [InlineData("ร้าน 04-07-015", null)]
+    [InlineData("--", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void The_code_of_a_pick_box_text_is_its_first_word_when_that_is_a_code(string? text, string? code)
+        => Assert.Equal(code, CustomerSearch.CodeOf(text));
+
+    [Fact] // the same over a list in memory (Candidates): exact รหัส only
+    public void Resolving_over_a_list_takes_the_exact_code()
+    {
+        var list = new[] { Customer("05-01-0010", "ข"), Customer("05-01-001", "ก") };
+
+        Assert.Equal("ก", CustomerSearch.Resolve(list, "05-01-001  ก")?.Name);
+        Assert.Null(CustomerSearch.Resolve(list, "05-01"));
+    }
 }

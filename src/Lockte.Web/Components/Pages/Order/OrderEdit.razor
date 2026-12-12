@@ -57,7 +57,7 @@
         <MudGrid Spacing="2">
             <MudItem xs="6" sm="3"><MudDatePicker Editable="true" @bind-Date="orderDate" Label="วันที่ในใบ ORDER" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" /></MudItem>
             <MudItem xs="12" sm="5">
-                <CustomerPicker Value="customer" ValueChanged="CustomerChangedAsync" Label="รหัสลูกค้า" />
+                <CustomerPicker @ref="customerPicker" Value="customer" ValueChanged="CustomerChangedAsync" Label="รหัสลูกค้า" />
             </MudItem>
             <MudItem xs="12" sm="4"><MudTextField @bind-Value="customerName" Label="ชื่อลูกค้า" MaxLength="CustomerRegistry.NameLength" /></MudItem>
             <MudItem xs="6" sm="3"><MudDatePicker Editable="true" @bind-Date="deliveryDate" Label="กำหนดวันที่ส่ง" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Clearable="true" /></MudItem>
@@ -128,6 +128,7 @@
     private DateTime? searchDate = DateTime.Today;
     private CustomerDto? searchCustomer;
     private CustomerDto? customer;
+    private CustomerPicker customerPicker = default!;
     private DateTime? orderDate;
     private DateTime? deliveryDate;
     private string customerName = "";
@@ -232,6 +233,8 @@
         busy = true;
         try
         {
+            // the box may show a customer whose choice was lost (แก้ไข Au/1): take the customer its text names
+            customer ??= await customerPicker.ResolveAsync(notify: false);
             if (customer is null) { Snackbar.Add("กรุณาเลือกลูกค้า", Severity.Error); return; }
             var head = new SalesOrderHeadEdit(DateOnly.FromDateTime(orderDate ?? DateTime.Today), customer.Id, customerName, territoryId,
                 deliveryDate is { } d ? DateOnly.FromDateTime(d) : null, paymentTerms, remark);
