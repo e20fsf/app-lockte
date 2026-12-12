@@ -1,0 +1,36 @@
+@* ธีมสีในเมนูชื่อผู้ใช้ (แก้ไข 12/12/2569: ย้ายจากแถบหัว — นาน ๆ ใช้): one item per theme, a colour dot, a tick on the one in use.
+   The colours change at once and are kept for this user, whichever PC they log in on. *@
+@using System.Security.Claims
+@inject ScopedServices Services
+@inject IJSRuntime JS
+
+<div class="menu-heading" role="presentation">ธีมสี</div>
+@foreach (var choice in LockteTheme.Choices)
+{
+    <MudMenuItem OnClick="@(() => ChooseAsync(choice))" aria-label="@($"ธีม {choice.Name}")">
+        <span class="d-flex align-center gap-3">
+            <span class="theme-swatch" style="@($"background:{choice.Colors.Primary}")"></span>
+            <span>@choice.Name</span>
+            @if (choice.Key == Value.Key)
+            {
+                <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" Class="theme-check" />
+            }
+        </span>
+    </MudMenuItem>
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ThemeChoice Value { get; set; } = null!;
+    [Parameter] public EventCallback<ThemeChoice> ValueChanged { get; set; }
+
+    private async Task ChooseAsync(ThemeChoice choice)
+    {
+        await ValueChanged.InvokeAsync(choice);
+        await JS.InvokeVoidAsync("lkTheme.remember", choice.Key); // the login page of this PC follows
+        if ((await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier) is { } userId)
+            await Services.RunAsync<UserThemeService, bool>(async s => { await s.SetAsync(userId, choice.Key); return true; });
+    }
+}

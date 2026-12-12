@@ -44,18 +44,19 @@ h1:focus { outline: none; }
 .app-bar .brand-logo { height: 38px; box-sizing: border-box; padding: 3px; border-radius: 8px; background: var(--lk-logo-bg); }
 .app-bar .brand-text { font-size: 1.15rem; font-weight: 700; letter-spacing: .01em; }
 .account-page .app-version { position: absolute; left: 0; right: 0; bottom: .75rem; margin: 0; text-align: center; font-size: .75rem; color: var(--lk-muted); }
-.app-bar .user-name { margin-right: .25rem; font-weight: 500; }
 .app-bar .mud-button-root { color: var(--lk-bar-text); }
 .app-bar .mud-button-root:hover { background: var(--lk-bar-hover); color: var(--lk-bar-hover-text); }
-/* ช่องเลือกธีม: กล่องขาว อ่านได้บนแถบทุกสี */
-.app-bar .theme-select { flex: none; width: 13rem; }
-/* จอแคบ: เหลือแค่ไอคอนจานสี (กดแล้วยังเลือกได้) */
-@media (max-width: 959.98px) {
-    .app-bar .theme-select { width: 3.25rem; }
-    .app-bar .theme-select .mud-input input, .app-bar .theme-select .mud-input .mud-input-slot, .app-bar .theme-select .mud-input .mud-input-adornment-end { opacity: 0; }
+/* เมนูชื่อผู้ใช้: เปลี่ยนรหัสผ่าน, ธีมสี, ออกจากระบบ */
+.app-bar .user-menu-button { font-weight: 500; text-transform: none; }
+.user-menu { min-width: 15rem; }
+.user-menu .menu-heading { padding: .35rem 1rem .15rem; font-size: .75rem; color: var(--lk-muted); }
+.user-menu .theme-swatch { display: inline-block; width: 1rem; height: 1rem; border-radius: 50%; border: 1px solid rgba(0,0,0,.15); vertical-align: middle; }
+.user-menu .theme-check { margin-left: auto; color: var(--lk-primary); }
+/* จอแคบ: เหลือแค่ไอคอนคน */
+@media (max-width: 599.98px) {
+    .app-bar .user-menu-button .mud-button-label { font-size: 0; }
+    .app-bar .user-menu-button .mud-button-icon-start, .app-bar .user-menu-button .mud-button-icon-end { font-size: 1.25rem; }
 }
-.app-bar .theme-select .mud-input { background: #fff; color: #1F2933; border-radius: 8px; }
-.app-bar .theme-select .mud-input input, .app-bar .theme-select .mud-input .mud-input-slot, .app-bar .theme-select .mud-icon-root { color: #1F2933; }
 
 /* กล่อง (MudPaper) ขอบเส้นบาง พื้นขาว ไม่มีเงา */
 .mud-paper { border-radius: var(--lk-radius); }

@@ -133,12 +133,23 @@ public sealed class WelfareRateDataTests(LocalDbFixture db)
         Assert.Equal(D(2031, 9, 30), (await RatesAsync(r => r.ListAsync())).Single(r => r.Id == seeded.Id).EndDate);
     }
 
+    [Fact] // แก้ไข 12/12/2569: กองทุนเริ่มปี 2570 — ปีก่อนหน้าตั้งเป็น 0% ได้ งวดในช่วงนั้นจึงไม่หักเงินสงเคราะห์ และรายงานไม่เตือนว่าไม่มีอัตรา
+    public async Task A_range_at_zero_percent_is_allowed_and_means_no_contribution()
+    {
+        var zero = await RatesAsync(r => r.SaveAsync(new WelfareRateInput(null, D(1992, 1, 1), D(1992, 12, 31), 0m, null)));
+        Ok(zero);
+        Assert.Equal(0m, await RatesAsync(r => r.PercentOnAsync(D(1992, 6, 30))));
+        Assert.Equal(0m, WelfareRateTable.Contribution(4692m, 0m));
+        var version = (await RatesAsync(r => r.ListAsync())).Single(x => x.Id == zero.Id).RowVersion;
+        Ok(await RatesAsync(r => r.DeleteAsync(zero.Id!.Value, version)));
+    }
+
     [Fact] // added, edited (its own dates are no overlap), deleted; a stale rowversion is a conflict; the history names who and what
     public async Task A_range_is_saved_edited_and_deleted_with_a_history()
     {
         Assert.False((await RatesAsync(r => r.SaveAsync(new WelfareRateInput(null, null, null, 0.25m, null)))).Succeeded);
         Assert.False((await RatesAsync(r => r.SaveAsync(new WelfareRateInput(null, D(1991, 1, 1), D(1990, 12, 31), 0.25m, null)))).Succeeded);
-        Assert.False((await RatesAsync(r => r.SaveAsync(new WelfareRateInput(null, D(1991, 1, 1), D(1991, 12, 31), 0m, null)))).Succeeded);
+        Assert.False((await RatesAsync(r => r.SaveAsync(new WelfareRateInput(null, D(1991, 1, 1), D(1991, 12, 31), -0.25m, null)))).Succeeded);
 
         var added = await RatesAsync(r => r.SaveAsync(new WelfareRateInput(null, D(1991, 1, 1), D(1991, 12, 31), 0.3m, null)));
         Ok(added);

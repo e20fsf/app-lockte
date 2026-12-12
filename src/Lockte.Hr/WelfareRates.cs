@@ -65,7 +65,8 @@ public sealed class WelfareRateRegistry(HrDbContext db)
         if (input.StartDate is not { } start) return ServiceResult.Fail("กรุณากรอกวันเริ่มมีผล");
         if (input.EndDate is { } end && end < start) return ServiceResult.Fail("วันสิ้นสุดต้องไม่ก่อนวันเริ่มมีผล");
         if (input.Percent is not { } percent) return ServiceResult.Fail("กรุณากรอกอัตรา %");
-        if (percent <= 0 || percent > MaxPercent) return ServiceResult.Fail($"อัตราต้องมากกว่า 0 และไม่เกิน {MaxPercent}%");
+        // 0% is allowed (แก้ไข 12/12/2569): the fund starts in 2570, and a range at 0% says "no contribution" for the years before it.
+        if (percent < 0 || percent > MaxPercent) return ServiceResult.Fail($"อัตราต้องไม่ติดลบ และไม่เกิน {MaxPercent}%");
         if (decimal.Round(percent, 4) != percent) return ServiceResult.Fail("อัตราใส่ทศนิยมได้ไม่เกิน 4 ตำแหน่ง");
 
         var others = (await ListAsync()).Where(r => r.Id != input.Id);
