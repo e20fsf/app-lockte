@@ -4,9 +4,13 @@
 @inject ScopedServices Services
 
 @* เลือก JIG ที่ต้องการพิมพ์ (SCR-05): one button for every sheet of the model of JIG, opening its PDF in a new tab. The buttons are made from the sheets QA maintains (#199), so a model added
-   there appears here. "JIG วัดศูนย์" is RPT-05 (23 sheets including PIN GAUGE and TAPER GAUGE), "JIG กรอ" RPT-06 (21 sheets, none for PIN and TAPER); each group ends with a blank form to write by hand (#478). *@
+   there appears here. "JIG วัดศูนย์" is RPT-05 (including PIN GAUGE and TAPER GAUGE), "JIG กรอ" RPT-06 (none for PIN and TAPER); each group has a blank form to write by hand (#478).
+   The buttons are a grid of equal width in the order of SortForPicker (numbers first, then names), and the box at the top narrows both groups by model or title. *@
 <PageTitle>เลือก JIG ที่ต้องการพิมพ์ — LOCKTE</PageTitle>
-<h1 class="mb-4">เลือก JIG ที่ต้องการพิมพ์</h1>
+<h1 class="mb-1">เลือก JIG ที่ต้องการพิมพ์</h1>
+<MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">
+    <MudIcon Icon="@Icons.Material.Filled.Print" Size="Size.Small" Style="vertical-align:text-bottom" /> กดชื่อรุ่นเพื่อเปิดใบบันทึกการตรวจสอบเป็น PDF ในแท็บใหม่
+</MudText>
 
 @if (sheets is null)
 {
@@ -14,33 +18,76 @@
 }
 else
 {
-    <MudPaper Outlined="true" Class="pa-4 mb-3" Style="max-width:56rem">
-        <MudText Typo="Typo.h6" Class="mb-2">JIG วัดศูนย์</MudText>
-        <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2">
-            @foreach (var sheet in sheets.Where(s => s.Type == JigSheetType.ZeroCheck))
-            {
-                <MudButton Variant="Variant.Outlined" Href="@($"reports/calib/jig/{sheet.Id}")" Target="_blank" StartIcon="@Icons.Material.Filled.Print">@sheet.ModelKey</MudButton>
-            }
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="reports/calib/jig/blank/zero" Target="_blank" StartIcon="@Icons.Material.Filled.Description">แบบฟอร์มเปล่า</MudButton>
-        </MudStack>
-    </MudPaper>
-    <MudPaper Outlined="true" Class="pa-4 mb-3" Style="max-width:56rem">
-        <MudText Typo="Typo.h6" Class="mb-2">JIG กรอ</MudText>
-        <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2">
-            @foreach (var sheet in sheets.Where(s => s.Type == JigSheetType.Grinding))
-            {
-                <MudButton Variant="Variant.Outlined" Href="@($"reports/calib/jig/{sheet.Id}")" Target="_blank" StartIcon="@Icons.Material.Filled.Print">@sheet.ModelKey</MudButton>
-            }
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="reports/calib/jig/blank/grinding" Target="_blank" StartIcon="@Icons.Material.Filled.Description">แบบฟอร์มเปล่า</MudButton>
-        </MudStack>
-    </MudPaper>
+    <div style="max-width:64rem">
+        <MudTextField T="string" @bind-Value="filter" Immediate="true" Placeholder="ค้นหารุ่น JIG เช่น RX100, 068, GAUGE" Variant="Variant.Outlined" Margin="Margin.Dense"
+                      Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Clearable="true" Class="mb-4" Style="max-width:24rem" aria-label="ค้นหารุ่น JIG" />
+
+        @Group("JIG วัดศูนย์", "RPT-05 · รวม PIN GAUGE และ TAPER GAUGE", JigSheetType.ZeroCheck, "reports/calib/jig/blank/zero")
+        @Group("JIG กรอ", "RPT-06", JigSheetType.Grinding, "reports/calib/jig/blank/grinding")
+    </div>
 }
 
-<MudButton Href="@CalibMenu.HrefOf(CalibMenu.Jig)" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mt-4">กลับเมนูเดิม</MudButton>
+<MudButton Href="@CalibMenu.HrefOf(CalibMenu.Jig)" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mt-2">กลับเมนูเดิม</MudButton>
 
 @code {
     private IReadOnlyList<JigSheetDto>? sheets;
+    private string? filter;
 
     protected override async Task OnInitializedAsync()
-        => sheets = await Services.RunAsync<JigSheetDirectory, IReadOnlyList<JigSheetDto>>(d => d.ListAsync());
+        => sheets = SortForPicker(await Services.RunAsync<JigSheetDirectory, IReadOnlyList<JigSheetDto>>(d => d.ListAsync()));
+
+    /// <summary>The order of the buttons: models that start with a number first, by that number ("052,063" as 52, "068" before "143"),
+    /// then the names A to Z — so a model is found where the eye expects it, not in the order the sheets were added.</summary>
+    public static IReadOnlyList<JigSheetDto> SortForPicker(IEnumerable<JigSheetDto> sheets)
+        => sheets.OrderBy(s => LeadingNumber(s.ModelKey) is null ? 1 : 0)
+                 .ThenBy(s => LeadingNumber(s.ModelKey) ?? 0)
+                 .ThenBy(s => s.ModelKey, StringComparer.OrdinalIgnoreCase)
+                 .ToList();
+
+    private static int? LeadingNumber(string model)
+    {
+        var digits = new string(model.Trim().TakeWhile(char.IsAsciiDigit).ToArray());
+        return digits.Length > 0 && int.TryParse(digits, out var number) ? number : null;
+    }
+
+    private bool Matches(JigSheetDto sheet)
+        => string.IsNullOrWhiteSpace(filter)
+           || sheet.ModelKey.Contains(filter.Trim(), StringComparison.OrdinalIgnoreCase)
+           || sheet.Title.Contains(filter.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private RenderFragment Group(string title, string caption, JigSheetType type, string blankHref) => __builder =>
+    {
+        var all = sheets!.Where(s => s.Type == type).ToList();
+        var shown = all.Where(Matches).ToList();
+        <MudPaper Outlined="true" Class="pa-4 mb-4">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap" Spacing="2" Class="mb-3">
+                <div>
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                        <MudText Typo="Typo.h6">@title</MudText>
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Primary">
+                            @(shown.Count == all.Count ? $"{all.Count} แบบ" : $"{shown.Count} จาก {all.Count} แบบ")
+                        </MudChip>
+                    </MudStack>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">@caption</MudText>
+                </div>
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Href="@blankHref" Target="_blank" StartIcon="@Icons.Material.Filled.Description"
+                           title="ใบบันทึกที่ไม่มีข้อมูล สำหรับเขียนด้วยมือ">แบบฟอร์มเปล่า</MudButton>
+            </MudStack>
+            <MudDivider Class="mb-3" />
+            @if (shown.Count == 0)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Secondary">ไม่พบรุ่นที่ตรงกับ “@filter”</MudText>
+            }
+            else
+            {
+                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:.5rem">
+                    @foreach (var sheet in shown)
+                    {
+                        <MudButton Variant="Variant.Outlined" Href="@($"reports/calib/jig/{sheet.Id}")" Target="_blank" FullWidth="true" title="@sheet.Title"
+                                   Style="text-transform:none;font-weight:600;white-space:nowrap">@sheet.ModelKey</MudButton>
+                    }
+                </div>
+            }
+        </MudPaper>
+    };
 }
