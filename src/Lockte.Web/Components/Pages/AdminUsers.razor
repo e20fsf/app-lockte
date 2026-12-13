@@ -56,7 +56,8 @@
     }
 </div>
 
-<MudTable Items="Shown" Dense="true" Hover="true" Loading="users is null" Class="users-table">
+<MudTable Items="Shown" Dense="true" Hover="true" Loading="users is null" Class="users-table"
+          RowClassFunc="@((u, _) => tempFor?.Id == u.Id ? "user-row-open" : "")">
     <HeaderContent>
         <MudTh>ผู้ใช้</MudTh>
         <MudTh>สถานะ</MudTh>
@@ -121,8 +122,8 @@
         </MudTd>
         <MudTd DataLabel="จัดการ">
             <div class="row-actions">
-                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info" StartIcon="@Icons.Material.Filled.Key"
-                           OnClick="() => StartTempPassword(context)" Disabled="busy" title="ตั้งรหัสชั่วคราว"
+                <MudButton Size="Size.Small" Variant="@(tempFor?.Id == context.Id ? Variant.Filled : Variant.Outlined)" Color="Color.Info" StartIcon="@Icons.Material.Filled.Key"
+                           OnClick="() => StartTempPassword(context)" Disabled="busy" title="ตั้งรหัสชั่วคราว" aria-expanded="@(tempFor?.Id == context.Id ? "true" : "false")"
                            aria-label="@($"ตั้งรหัสชั่วคราว {context.UserName}")">ตั้งรหัส</MudButton>
                 @if (!context.IsAdmin)
                 {
@@ -138,23 +139,31 @@
             </div>
         </MudTd>
     </RowTemplate>
+    @* ตั้งรหัสชั่วคราว: เปิดใต้แถวของคนที่กด ไม่ต้องเลื่อนไปท้ายตาราง (แก้ไข 13/12/2569) *@
+    <ChildRowContent>
+        @if (tempFor?.Id == context.Id)
+        {
+            <MudTr Class="user-temp-row">
+                <td colspan="4">
+                    <div class="user-temp-panel">
+                        <div class="user-temp-title">ตั้งรหัสชั่วคราวให้ @context.DisplayName (@context.UserName)</div>
+                        <div class="users-muted mb-2">ผู้ใช้จะถูกบังคับเปลี่ยนรหัสตอน login ครั้งถัดไป และถ้าถูกล็อกอยู่จะปลดล็อกด้วย</div>
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Class="user-temp-form">
+                            <MudTextField @bind-Value="tempPassword" Label="รหัสชั่วคราว" HelperText="อย่างน้อย 8 ตัว" Immediate="true" AutoFocus="true"
+                                          OnKeyUp="@(e => e.Key == "Enter" ? SetTempPasswordAsync() : e.Key == "Escape" ? CancelTempPassword() : Task.CompletedTask)"
+                                          aria-label="@($"รหัสชั่วคราว {context.UserName}")" />
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SetTempPasswordAsync" Disabled="busy">บันทึก</MudButton>
+                            <MudButton OnClick="CancelTempPassword">ยกเลิก</MudButton>
+                        </MudStack>
+                    </div>
+                </td>
+            </MudTr>
+        }
+    </ChildRowContent>
     <NoRecordsContent>
         <MudText Class="users-muted">ไม่พบ user ที่ค้นหา</MudText>
     </NoRecordsContent>
 </MudTable>
-
-@if (tempFor is { } target)
-{
-    <MudPaper Class="pa-4 mt-4" Outlined="true">
-        <MudText Typo="Typo.h6">ตั้งรหัสชั่วคราวให้ @target.DisplayName (@target.UserName)</MudText>
-        <MudText Typo="Typo.body2" Class="mb-2">ผู้ใช้จะถูกบังคับเปลี่ยนรหัสตอน login ครั้งถัดไป และถ้าถูกล็อกอยู่จะปลดล็อกด้วย</MudText>
-        <MudStack Row="true" AlignItems="AlignItems.Center">
-            <MudTextField @bind-Value="tempPassword" Label="รหัสชั่วคราว" HelperText="อย่างน้อย 8 ตัว" />
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SetTempPasswordAsync" Disabled="busy">บันทึก</MudButton>
-            <MudButton OnClick="() => tempFor = null">ยกเลิก</MudButton>
-        </MudStack>
-    </MudPaper>
-}
 
 @code {
     private IReadOnlyList<UserSummary>? users;
@@ -256,10 +265,18 @@
         $"แก้ชื่อที่แสดงของ {nameFor!.UserName} เป็น {UserAdminService.NormalizeDisplayName(newName)} แล้ว (แถบหัวเปลี่ยนเมื่อเข้าระบบใหม่)",
         () => nameFor = null);
 
+    // กดปุ่มตั้งรหัสของแถวที่เปิดอยู่ซ้ำ = ปิด; กดของอีกคน = ย้ายไปเปิดใต้แถวนั้น
     private void StartTempPassword(UserSummary user)
     {
-        tempFor = user;
+        tempFor = tempFor?.Id == user.Id ? null : user;
         tempPassword = "";
+    }
+
+    private Task CancelTempPassword()
+    {
+        tempFor = null;
+        tempPassword = "";
+        return Task.CompletedTask;
     }
 
     private Task SetTempPasswordAsync() => RunAsync(
