@@ -229,6 +229,12 @@ a.program-card:hover { border-color: var(--lk-hover-line); box-shadow: var(--lk-
 .users-table .mud-table-cell { padding-left: 10px; padding-right: 10px; }
 .user-cell { display: flex; align-items: center; gap: .65rem; white-space: nowrap; }
 .user-cell.off { opacity: .55; }
+/* ตั้งรหัสชั่วคราว: แถบเปิดใต้แถวของคนที่กด */
+.users-table tr.user-row-open > td { background: rgba(var(--mud-palette-info-rgb), .07); border-bottom: 0; }
+.users-table tr.user-temp-row > td { padding: 0 10px 12px; background: rgba(var(--mud-palette-info-rgb), .07); }
+.user-temp-panel { border-left: 3px solid var(--mud-palette-info); padding: .5rem 1rem .25rem; margin-left: 2.6rem; }
+.user-temp-title { font-weight: 600; }
+.user-temp-form { max-width: 40rem; }
 .user-avatar { flex: none; width: 2.25rem; height: 2.25rem; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: .78rem; font-weight: 600; background: color-mix(in srgb, var(--mud-palette-info) 14%, transparent); color: var(--mud-palette-info-darken); }
 .user-display { font-weight: 600; max-width: 12rem; overflow: hidden; text-overflow: ellipsis; }
 .user-rename { margin-left: auto; }
