@@ -19,10 +19,6 @@
         </a>
         <MudSpacer />
         <AuthorizeView Policy="@AuthPolicies.Staff"><ProgramSwitcher /></AuthorizeView>
-        <AuthorizeView Policy="@AuthPolicies.SignedIn">
-            @* หน้าประวัติโปรแกรม: ทุกคนที่ล็อกอินดูได้ว่ารุ่นใหม่เปลี่ยนอะไร (CHANGELOG.md) *@
-            <MudButton Href="program-history" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Article" Class="mr-2 bar-link" aria-label="ประวัติโปรแกรม">ประวัติโปรแกรม</MudButton>
-        </AuthorizeView>
         <AuthorizeView Policy="@AuthPolicies.Admin">
             <MudButton Href="history" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.History" Class="mr-2">ประวัติการแก้ไข</MudButton>
         </AuthorizeView>
@@ -37,6 +33,12 @@
                     <ChildContent>
                         <MudMenuItem Href="Account/ChangePassword" ForceLoad="true" Icon="@Icons.Material.Filled.Key">เปลี่ยนรหัสผ่าน</MudMenuItem>
                         <ThemeMenuItems @bind-Value="theme" />
+                        @* ประวัติโปรแกรม: พนักงานเปิดจากเมนูเลือกโปรแกรม; แอดมินและรหัสผ่านชั่วคราวไม่มีเมนูนั้น จึงอยู่ที่นี่ (แก้ไข 13/12/2569) *@
+                        <AuthorizeView Policy="@AuthPolicies.Staff" Context="staff">
+                            <NotAuthorized>
+                                <MudMenuItem Href="program-history" Icon="@Icons.Material.Filled.Article">ประวัติโปรแกรม</MudMenuItem>
+                            </NotAuthorized>
+                        </AuthorizeView>
                         <MudDivider Class="my-1" />
                         <MudMenuItem OnClick="LogOutAsync" Icon="@Icons.Material.Filled.Logout">ออกจากระบบ</MudMenuItem>
                     </ChildContent>

@@ -54,8 +54,6 @@ h1:focus { outline: none; }
 .user-menu .theme-check { margin-left: auto; color: var(--lk-primary); }
 /* จอแคบ: เหลือแค่ไอคอนคน */
 @media (max-width: 599.98px) {
-    .app-bar .bar-link .mud-button-label { font-size: 0; }
-    .app-bar .bar-link .mud-button-icon-start { margin: 0; font-size: 1.25rem; }
     .app-bar .user-menu-button .mud-button-label { font-size: 0; }
     .app-bar .user-menu-button .mud-button-icon-start, .app-bar .user-menu-button .mud-button-icon-end { font-size: 1.25rem; }
 }
