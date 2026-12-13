@@ -63,15 +63,22 @@ public sealed class ReleaseNotesTests
         Assert.All(all, r => Assert.NotEmpty(r.Date));
     }
 
-    [Fact]
-    public void Top_bar_links_to_the_page_for_everybody_signed_in()
+    [Fact] // แก้ไข 13/12/2569: ประวัติโปรแกรม ย้ายจากปุ่มบนแถบเข้าเมนูเลือกโปรแกรม; คนที่ไม่มีเมนูนั้น (แอดมิน, รหัสผ่านชั่วคราว) เปิดจากเมนูชื่อผู้ใช้
+    public void Program_menu_links_to_the_page_and_the_user_menu_covers_who_has_no_program_menu()
     {
-        var layout = File.ReadAllText(Path.Combine(Repo().FullName, "src", "Lockte.Web", "Components", "Layout", "MainLayout.razor"));
-        var link = layout.IndexOf("Href=\"program-history\"", StringComparison.Ordinal);
+        var layoutDir = Path.Combine(Repo().FullName, "src", "Lockte.Web", "Components", "Layout");
+        var switcher = File.ReadAllText(Path.Combine(layoutDir, "ProgramSwitcher.razor"));
+        var layout = File.ReadAllText(Path.Combine(layoutDir, "MainLayout.razor"));
 
-        Assert.True(link > 0);
-        Assert.Contains("AuthPolicies.SignedIn", layout[layout.LastIndexOf("<AuthorizeView", link, StringComparison.Ordinal)..link]);
-        Assert.True(link < layout.IndexOf("Href=\"history\"", StringComparison.Ordinal), "ประวัติโปรแกรม อยู่ก่อน ประวัติการแก้ไข");
+        var chooser = switcher.IndexOf("หน้าเลือกโปรแกรม</MudMenuItem>", StringComparison.Ordinal);
+        Assert.True(chooser > 0 && switcher.IndexOf("Href=\"program-history\"", chooser, StringComparison.Ordinal) > chooser, "ประวัติโปรแกรม อยู่ท้ายเมนูเลือกโปรแกรม");
+        Assert.DoesNotContain("<MudButton Href=\"program-history\"", layout);
+
+        var link = layout.IndexOf("Href=\"program-history\"", StringComparison.Ordinal);
+        Assert.True(link > layout.IndexOf("<MudMenu", StringComparison.Ordinal), "อยู่ในเมนูชื่อผู้ใช้");
+        var guard = layout[layout.LastIndexOf("<AuthorizeView", link, StringComparison.Ordinal)..link];
+        Assert.Contains("AuthPolicies.Staff", guard);
+        Assert.Contains("<NotAuthorized>", guard);
     }
 
     [Fact]
