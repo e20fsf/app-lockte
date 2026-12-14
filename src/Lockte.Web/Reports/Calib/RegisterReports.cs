@@ -33,7 +33,7 @@ public static class RegisterReports
             var note = info.Kind == InstrumentKind.External ? (await settings.GetAsync()).ExternalRegisterNote : null;
             var report = new RegisterReport(info.Kind, rows, note);
             var pdf = await printer.PrintAsync<RegisterView>(TitleOf(info.Kind), Paper.A4Landscape, new() { [nameof(RegisterView.Report)] = report }, AccountClaims.DisplayNameOf(http.User),
-                DocumentKeyOf(info.Kind), cancellationToken);
+                DocumentKeyOf(info.Kind), cancellationToken, numberBesideTitle: true);
             return ReportsRegistration.Pdf(http, pdf, "บัญชีรายชื่อเครื่องมือวัด " + info.Key);
         });
         return reports;
