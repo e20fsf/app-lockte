@@ -253,4 +253,36 @@ public sealed class SalesDeliveryTests(LocalDbFixture db)
             return 0;
         });
     }
+
+    [Fact] // แก้ไข 14/12/2569: ระหว่างพิมพ์เลขที่บิล ขึ้นบิลที่ตรง/ใกล้เคียง — ที่ขึ้นต้นด้วยที่พิมพ์มาก่อน, 0 นำหน้าไม่หาย
+    public async Task Part_of_an_invoice_number_suggests_the_bills_that_contain_it_those_starting_with_it_first()
+    {
+        var f = await NewSetupAsync();
+        var second = f with { Number = f.Number[..^1] + "2" };
+        await NewOrderAsync(f, 100, 10m);
+        await NewOrderAsync(second, 50, 2m);
+        var core = Guid.NewGuid().ToString("N")[..5].ToUpperInvariant();
+        var starts = "0" + core;  // "0AB12C" — the bill that starts with what is typed
+        var inside = "9" + starts; // "90AB12C" — contains it further in
+        var lines = await LinesAsync(f.Number);
+        await TypeAsync(lines.Single(), 40, invoice: inside, date: new DateOnly(2026, 11, 2));
+        await TypeAsync((await LinesAsync(second.Number)).Single(), 30, invoice: starts, date: new DateOnly(2026, 11, 3), invoiceLine: 1);
+        await AsAsync(s => s.Get<SalesDeliveryRegistry>().SaveAsync());
+        await NewOrderAsync(f with { Number = f.Number[..^1] + "3" }, 10, 5m);
+        await TypeAsync((await LinesAsync(f.Number[..^1] + "3")).Single(), 10, invoice: starts, date: new DateOnly(2026, 11, 4), invoiceLine: 2);
+        await AsAsync(s => s.Get<SalesDeliveryRegistry>().SaveAsync());
+
+        var typed = starts[..4]; // "0AB1" — part of the number, with its 0 in front
+        var found = await AsAsync(s => s.Get<SalesDeliveryDirectory>().SuggestInvoicesAsync($" {typed} ", 200));
+        var mine = found.Where(b => b.InvoiceNo == starts || b.InvoiceNo == inside).ToList();
+        Assert.Equal([starts, inside], mine.Select(b => b.InvoiceNo));
+        var bill = mine[0];
+        Assert.Equal((new DateOnly(2026, 11, 4), 2, 110m, "ร้านส่งของ"), (bill.DeliveryDate, bill.Lines, bill.Amount, bill.CustomerName));
+        Assert.Equal((1, 400m), (mine[1].Lines, mine[1].Amount));
+        Assert.DoesNotContain(found, b => !b.InvoiceNo.Contains(typed));
+
+        Assert.Equal(2, (await AsAsync(s => s.Get<SalesDeliveryDirectory>().SearchAsync(new DeliverySearch(InvoiceNo: bill.InvoiceNo)))).Count);
+        Assert.Empty(await AsAsync(s => s.Get<SalesDeliveryDirectory>().SuggestInvoicesAsync(" ", 20)));
+        Assert.Empty(await AsAsync(s => s.Get<SalesDeliveryDirectory>().SuggestInvoicesAsync(core[1..] + "ZZ", 20)));
+    }
 }

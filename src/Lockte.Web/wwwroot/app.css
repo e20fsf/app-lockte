@@ -299,6 +299,7 @@ summary.history-line:hover { background: color-mix(in srgb, var(--mud-palette-in
 .menu-item.menu-key-picked.mud-button-root { border-color: var(--lk-primary); box-shadow: 0 0 0 2px var(--lk-primary); }
 .menu-page .menu-key-hint { margin-top: 1rem; font-size: .85rem; color: var(--lk-muted); }
 .order-no-popover { min-width: 34rem; }
+.invoice-no-popover { min-width: 46rem; max-width: calc(100vw - 2rem); } /* แก้ไขตามเลขที่บิล: บิลละบรรทัด (แก้ไข 14/12/2569) */
 
 /* หน้าต่างเลือก ลูกค้า สินค้า ผู้ขาย วัตถุดิบ (แก้ไข 12/12/2569) */
 .pick-dialog .pick-title { display: flex; align-items: center; justify-content: space-between; padding-right: 2.5rem; font-weight: 600; }
