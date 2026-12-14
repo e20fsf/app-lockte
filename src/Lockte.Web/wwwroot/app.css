@@ -222,7 +222,7 @@ a.program-card:hover { border-color: var(--lk-hover-line); box-shadow: var(--lk-
 .mud-container:has(.users-table) { max-width: 1360px; }
 .user-chip { font: inherit; font-size: .78rem; line-height: 1.4; padding: .15rem .65rem; border-radius: 999px; cursor: pointer; white-space: nowrap; background: transparent; color: var(--mud-palette-text-secondary); border: 1px dashed var(--mud-palette-lines-inputs); }
 .user-chip.on { background: color-mix(in srgb, var(--mud-palette-info) 14%, transparent); color: var(--mud-palette-info-darken); border: 1px solid color-mix(in srgb, var(--mud-palette-info) 55%, transparent); }
-.user-chip.pay.on { background: color-mix(in srgb, var(--mud-palette-success) 14%, transparent); color: var(--mud-palette-success-darken); border-color: color-mix(in srgb, var(--mud-palette-success) 55%, transparent); }
+.user-chip.pay.on { background: color-mix(in srgb, var(--mud-palette-error) 14%, transparent); color: var(--mud-palette-error-darken); border-color: color-mix(in srgb, var(--mud-palette-error) 55%, transparent); } /* ดูค่าจ้าง สีแดง เห็นชัดว่าใครเห็นค่าจ้าง (แก้ไข 14/12/2569) */
 .user-chip:hover:not(:disabled) { filter: brightness(.94); border-style: solid; }
 .user-chip:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 1px; }
 .user-chip:disabled { cursor: wait; opacity: .6; }
