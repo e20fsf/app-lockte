@@ -29,7 +29,7 @@ public sealed class RegisterViewTests
     {
         var rows = Enumerable.Range(1, 40).Select(n => Row(InstrumentKind.TempControl, $"TC-DC{n:000}/2568")).ToList();
         var html = await RenderAsync(new RegisterReport(InstrumentKind.TempControl, rows, null));
-        Assert.Contains("<td class=\"num\">40</td>", html);
+        Assert.Contains("<td class=\"c\">40</td>", html);
         Assert.Equal(1, html.Split("จัดทำโดย").Length - 1);
         Assert.True(html.IndexOf("TC-DC040/2568", StringComparison.Ordinal) < html.IndexOf("จัดทำโดย", StringComparison.Ordinal));
         Assert.DoesNotContain("หมายเหตุ:", html, StringComparison.Ordinal); // the internal register has no note
@@ -43,6 +43,35 @@ public sealed class RegisterViewTests
         Assert.Contains(">ยี่ห้อ/ผู้ผลิต<", html);
         foreach (var text in new[] { "Mitutoyo", "0-150", "0.01", ">mm<", "Axis 7, 6", "WI-QA049", "GB-QA001/2551" }) Assert.DoesNotContain(text, html, StringComparison.Ordinal);
         Assert.Contains(">0.1<", html); // the limit is printed
+    }
+
+    [Fact] // แก้ไขเว็ป 5: a line round every cell, the headings centred, no double rule under the last row
+    public async Task The_register_is_a_grid_with_centred_headings()
+    {
+        var html = await RenderAsync(new RegisterReport(InstrumentKind.PressureGauge, [Row(InstrumentKind.PressureGauge, "PG-DC002/2569")], null));
+        Assert.Contains("<table class=\"register grid\"", html);
+        Assert.Contains("table.register th{text-align:center", html);
+        Assert.DoesNotContain("class=\"end\"", html, StringComparison.Ordinal);
+    }
+
+    [Fact] // แก้ไขเว็ป 5: the department the migration could not match (DQ-Q05) prints in แผนก as the legacy did, not as "[แผนกเดิม: QA]" in หมายเหตุ
+    public async Task The_legacy_department_kept_in_the_note_prints_in_the_department_column()
+    {
+        var unmatched = Row(InstrumentKind.External, "GB-QA001/2551") with { DepartmentId = null, DepartmentCode = null, DepartmentName = null, Note = "สอบเทียบที่โรงงาน [แผนกเดิม: QA]" };
+        var bare = Row(InstrumentKind.External, "GB-QA002/2551") with { DepartmentId = null, DepartmentCode = null, DepartmentName = null, Note = "[แผนกเดิม: BL(32,33)]" };
+        var html = await RenderAsync(new RegisterReport(InstrumentKind.External, [unmatched, bare], null));
+        Assert.Contains("<td class=\"c\">QA</td>", html);
+        Assert.Contains("<td>สอบเทียบที่โรงงาน</td>", html);
+        Assert.Contains("<td class=\"c\">BL(32,33)</td>", html);
+        Assert.DoesNotContain("แผนกเดิม", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_matched_department_and_a_lost_machine()
+    {
+        var matched = Row(InstrumentKind.PressureGauge, "PG-DC002/2569", dept: "D", machines: ["D02"]);
+        Assert.Equal(("D (D02)", "หมายเหตุ"), CalibReportText.DepartmentAndNote(matched));
+        Assert.Equal(("DC (D99)", "หมายเหตุ"), CalibReportText.DepartmentAndNote(matched with { Note = "หมายเหตุ [เครื่องจักรเดิม: DC (D99)]" }));
     }
 
     [Fact]
@@ -68,10 +97,11 @@ public sealed class ExternalRegisterViewTests
         Assert.Contains($">{company}<", html);
         Assert.Contains(">Q01-1<", html); // a code without a year is accepted
         Assert.Contains("จัดทำโดย", html);
-        Assert.Contains("100,150,200,250 3.", html, StringComparison.Ordinal);
+        Assert.Contains(">2.ตัวควบคุมอุณหภูมิ (temp control) 100,150,200,250<", html, StringComparison.Ordinal); // แก้ไขเว็ป 5: one item a line
+        Assert.Contains(">3. แรงกด 125 Kgs.<", html, StringComparison.Ordinal);
         Assert.DoesNotContain("350", html, StringComparison.Ordinal);
         Assert.True(html.IndexOf("จัดทำโดย", StringComparison.Ordinal) < html.IndexOf("เครื่องทดสอบแรงเสียดทาน", StringComparison.Ordinal));
-        Assert.Equal(2, html.Split("<td class=\"num\">").Length - 1);
+        Assert.Equal(2, html.Split(">GAUGE BLOCK (5 mm)<").Length - 1);
     }
 
     [Fact]
