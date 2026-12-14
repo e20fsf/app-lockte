@@ -238,9 +238,7 @@
     private void ProductChanged(LineForm line, ProductListItem? product)
     {
         line.Product = product;
-        if (product is null) return;
-        line.Name = product.Name; // the price is not taken from the product (BR-002)
-        line.Unit = product.Unit ?? "";
+        (line.Name, line.Unit) = ProductFollow.NameAndUnit(product, line.Name, line.Unit); // the price is not taken from the product (BR-002)
     }
 
     /// <summary>The ticked history lines, in the order shown, go into the empty lines first, then into new ones.</summary>

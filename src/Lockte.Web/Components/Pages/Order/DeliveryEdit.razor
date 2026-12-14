@@ -86,7 +86,7 @@
             </MudItem>
             <MudItem xs="12" sm="6"><MudTextField @bind-Value="form.CustomerName" Label="ชื่อลูกค้า" MaxLength="CustomerRegistry.NameLength" /></MudItem>
             <MudItem xs="12" sm="4">
-                <MudAutocomplete T="ProductListItem" @bind-Value="form.Product" Label="สินค้า" SearchFunc="SearchProductAsync" AdornmentIcon="@PickDialogs.Icon" AdornmentAriaLabel="เปิดหน้าต่างเลือกสินค้า" OnAdornmentClick="@(async () => { if (await Picks.ProductAsync() is { } p) form.Product = p; })"
+                <MudAutocomplete T="ProductListItem" Value="form.Product" ValueChanged="ProductChanged" Label="สินค้า" SearchFunc="SearchProductAsync" AdornmentIcon="@PickDialogs.Icon" AdornmentAriaLabel="เปิดหน้าต่างเลือกสินค้า" OnAdornmentClick="@(async () => { if (await Picks.ProductAsync() is { } p) ProductChanged(p); })"
                                  ToStringFunc="@(p => p is null ? "" : p.Code)" ResetValueOnEmptyText="true" MaxItems="30" />
             </MudItem>
             <MudItem xs="12" sm="5"><MudTextField @bind-Value="form.ProductName" Label="ชื่อสินค้า" /></MudItem>
@@ -129,6 +129,15 @@
     };
 
     private static string Plain(decimal value) => (value / 1.0000000000000000000000000000m).ToString("0.####");
+
+    /// <summary>A new รหัสสินค้า, typed or from the หน้าต่างเลือก: its ชื่อสินค้า and หน่วย follow, the ราคา stays (as on ORDER, BR-002).</summary>
+    private void ProductChanged(ProductListItem? product)
+    {
+        form.Product = product;
+        string unit;
+        (form.ProductName, unit) = ProductFollow.NameAndUnit(product, form.ProductName, form.Unit);
+        form.Unit = unit.Length == 0 ? null : unit;
+    }
 
     private async Task<IEnumerable<ProductListItem>> SearchProductAsync(string? text, CancellationToken _)
         => await Services.RunAsync<ProductDirectory, IReadOnlyList<ProductListItem>>(d => d.SearchAsync(text, null, 30));

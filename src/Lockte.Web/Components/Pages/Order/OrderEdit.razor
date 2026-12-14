@@ -252,9 +252,7 @@
     private void ProductChanged(LineForm line, ProductListItem? product)
     {
         line.Product = product;
-        if (product is null) return;
-        line.Name = product.Name;
-        line.Unit = product.Unit ?? "";
+        (line.Name, line.Unit) = ProductFollow.NameAndUnit(product, line.Name, line.Unit);
     }
 
     private Task SaveAsync() => SaveOrderAsync();
