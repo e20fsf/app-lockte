@@ -16,7 +16,6 @@ public static class JigInspectionForm
     private const double RowHeight = 8;
 
     public const string Company = "LOCKTE CO.,LTD";
-    public const string Manual = "WI-QA049";
 
     public static string TitleOf(JigSheetDto sheet)
         => sheet.Type == JigSheetType.Grinding ? "รายงานการตรวจสอบ JIG กรอก้ามเบรก"
@@ -55,7 +54,7 @@ public static class JigInspectionForm
         Field(page, 40, Left, 31, 150, "ชื่อ JIG", sheet.Title);
         Field(page, 49, Left, 38, 105, "หมายเลขเครื่อง", null);
         Field(page, 49, 110, 134, Right, "วันที่สอบเทียบ", null);
-        Field(page, 58, Left, 52, 105, "คู่มือวิธีการที่ใช้เลขที่", Manual);
+        Field(page, 58, Left, 52, 105, "คู่มือวิธีการที่ใช้เลขที่", null); // แก้ไข 14/12/2569: no longer the fixed WI-QA049 of the legacy sheet — the line is left to write in
         Field(page, 58, 110, 127, Right, "ผู้สอบเทียบ", null);
         // "สอบเทียบภายใน" is printed already ticked
         page.Box(Left, 63.4, 4.6, 4.6);
