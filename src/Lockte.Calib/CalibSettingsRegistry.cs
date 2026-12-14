@@ -20,7 +20,7 @@ public static class CalibSettingsDefaults
     public const int PlanInternalMonth = 8;
     public const string PlanResponsible = "QA";
     public const string PlanReviewer = "QMR";
-    public const string PlanNote = "เครื่องทดสอบแรงเสียดทาน สอบเทียบที่โรงงาน มีรายละเอียดดังนี้ 1.ความเร็วรอบมอเตอร์ 500 rpm 2.ตัวควบคุมอุณหภูมิ (temp control) 100,150,200,250,300,350 3. แรงกด 125 Kgs.";
+    public const string PlanNote = "เครื่องทดสอบแรงเสียดทาน สอบเทียบที่โรงงาน มีรายละเอียดดังนี้ 1.ความเร็วรอบมอเตอร์ 500 rpm 2.ตัวควบคุมอุณหภูมิ (temp control) 100,150,200,250,300,350°C 3. แรงกด 125 Kgs.";
     public const string ExternalRegisterNote = "เครื่องทดสอบแรงเสียดทาน สอบเทียบที่โรงงาน มีรายละเอียดดังนี้ 1.ความเร็วรอบมอเตอร์ 500 rpm 2.ตัวควบคุมอุณหภูมิ (temp control) 100,150,200,250 3. แรงกด 125 Kgs.";
     /// <summary>RPT-03 ของเพรสเซอร์เกจและตัวควบคุมอุณหภูมิ: แบบคงที่ทุกเครื่อง (Q-13) — ค่าตามที่ตัวอย่างพิมพ์ ไม่ตรงพิกัดของทุกเครื่อง.</summary>
     public const string PressureGaugeName = "Pressure Gauge";

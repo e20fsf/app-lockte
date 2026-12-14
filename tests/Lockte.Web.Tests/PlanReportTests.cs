@@ -74,7 +74,7 @@ public sealed class PlanLayoutTests
     [Fact] // the legacy printed the lead-in, then 1., 2., 3. each on a line of its own
     public void The_note_is_one_item_a_line()
     {
-        Assert.Equal(["เครื่องทดสอบแรงเสียดทาน สอบเทียบที่โรงงาน มีรายละเอียดดังนี้", "1.ความเร็วรอบมอเตอร์ 500 rpm", "2.ตัวควบคุมอุณหภูมิ (temp control) 100,150,200,250,300,350", "3. แรงกด 125 Kgs."],
+        Assert.Equal(["เครื่องทดสอบแรงเสียดทาน สอบเทียบที่โรงงาน มีรายละเอียดดังนี้", "1.ความเร็วรอบมอเตอร์ 500 rpm", "2.ตัวควบคุมอุณหภูมิ (temp control) 100,150,200,250,300,350°C", "3. แรงกด 125 Kgs."],
             CalibReportText.NoteLines(CalibSettingsDefaults.PlanNote));
         Assert.Equal(["ค่า 0.05 และ 12.5 mm"], CalibReportText.NoteLines("ค่า 0.05 และ 12.5 mm")); // a decimal is not an item
         Assert.Empty(CalibReportText.NoteLines("  "));

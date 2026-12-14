@@ -96,7 +96,7 @@ namespace Lockte.Calib.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)")
-                        .HasDefaultValue("เครื่องทดสอบแรงเสียดทาน สอบเทียบที่โรงงาน มีรายละเอียดดังนี้ 1.ความเร็วรอบมอเตอร์ 500 rpm 2.ตัวควบคุมอุณหภูมิ (temp control) 100,150,200,250,300,350 3. แรงกด 125 Kgs.")
+                        .HasDefaultValue("เครื่องทดสอบแรงเสียดทาน สอบเทียบที่โรงงาน มีรายละเอียดดังนี้ 1.ความเร็วรอบมอเตอร์ 500 rpm 2.ตัวควบคุมอุณหภูมิ (temp control) 100,150,200,250,300,350°C 3. แรงกด 125 Kgs.")
                         .HasAnnotation("Lockte:AuditName", "หมายเหตุท้ายแผนการสอบเทียบ");
 
                     b.Property<string>("PlanResponsible")
