@@ -39,6 +39,16 @@ public sealed record DeliveryDto(
     bool Complete,
     byte[] RowVersion);
 
+/// <summary>The total row under the found deliveries: line count, quantity and value (blank value counts as 0).</summary>
+public sealed record DeliveryTotal(int Lines, decimal Quantity, decimal Amount)
+{
+    public static DeliveryTotal Of(IEnumerable<DeliveryDto> deliveries)
+    {
+        var list = deliveries.ToList();
+        return new(list.Count, list.Sum(d => d.Quantity), list.Sum(d => d.Amount ?? 0));
+    }
+}
+
 /// <summary>A backorder line with what is typed on it for the delivery being recorded (SCR-08).</summary>
 public sealed record DeliveryLineDto(
     int OrderId,
