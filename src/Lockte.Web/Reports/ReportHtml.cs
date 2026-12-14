@@ -19,9 +19,10 @@ public enum Paper
 /// <param name="CompanyOnly">The Access layout of ใบขออนุมัติทำงานล่วงเวลา (#426): the header is the company line alone, no title line under it.</param>
 /// <param name="PageFooter">The sheet's own left and right text at the very bottom of every page, in place of the print date and page number (#426).</param>
 /// <param name="FooterCenter">Text between the print date and the page number of the standard footer, on every page (UAT-46: the sign line of ใบรายงานการส่งสินค้า).</param>
+/// <param name="NumberBesideTitle">The Access layout of แผนการสอบเทียบ: เลขเอกสารควบคุม at the right on the level of the title line, not at the top of the page.</param>
 /// <param name="Footer">False for a one-page sheet that prints no footer at all (no print date, no page number — #408 ใบขออนุมัติทำงานล่วงเวลา).</param>
 public sealed record ReportDocument(string Title, Paper Paper, string? DocumentNumber = null, bool Footer = true, bool DateAtTop = false, int? HeaderPt = null,
-    bool CompanyOnly = false, (string Left, string Right)? PageFooter = null, string? FooterCenter = null);
+    bool CompanyOnly = false, (string Left, string Right)? PageFooter = null, string? FooterCenter = null, bool NumberBesideTitle = false);
 
 /// <summary>ท้ายหน้า: when it was printed and by whom (#40 แบบกลาง, #39 login).</summary>
 public sealed record PrintStamp(DateTimeOffset PrintedAt, string PrintedBy);
@@ -102,7 +103,8 @@ public static class ReportHtml
         css.Append($"@top-center{{content:{CssString(document.CompanyOnly ? Company : $"{Company}\n{document.Title}")};white-space:pre;text-align:center;vertical-align:bottom;"
                    + $"font-family:'{font.Family}';font-size:{document.HeaderPt ?? TitleSizePt}pt;font-weight:bold;line-height:1.1;padding-bottom:2mm}}");
         if (!string.IsNullOrWhiteSpace(document.DocumentNumber))
-            css.Append($"@top-right{{content:{CssString(document.DocumentNumber)};white-space:pre;text-align:right;vertical-align:top;{margin}padding-top:6mm}}");
+            css.Append($"@top-right{{content:{CssString(document.DocumentNumber)};white-space:pre;text-align:right;{margin}"
+                       + (document.NumberBesideTitle ? "vertical-align:bottom;padding-bottom:2.5mm}" : "vertical-align:top;padding-top:6mm}"));
         if (document.DateAtTop)
         {
             css.Append($"@top-left{{content:{CssString(PrintDate(stamp.PrintedAt))};{margin}vertical-align:middle;padding-top:6mm}}");

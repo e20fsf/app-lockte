@@ -24,7 +24,7 @@ public static class PlanReports
         {
             var report = PlanReport.Of(await settings.GetAsync());
             var pdf = await printer.PrintAsync<PlanView>(Title, Paper.A4Landscape, new() { [nameof(PlanView.Report)] = report }, AccountClaims.DisplayNameOf(http.User),
-                DocumentKeys.CalibPlan, cancellationToken);
+                DocumentKeys.CalibPlan, cancellationToken, numberBesideTitle: true);
             return ReportsRegistration.Pdf(http, pdf, Title);
         });
         return reports;
