@@ -345,3 +345,6 @@ summary.history-line:hover { background: color-mix(in srgb, var(--mud-palette-in
 /* แก้ไขรายการส่งของ: แถวคลิกได้ (เมาส์เป็นรูปมือ) และแถวที่กำลังแก้มีพื้นสีให้เห็นว่าฟอร์มด้านล่างเป็นของแถวไหน */
 .delivery-rows .mud-table-body tr { cursor: pointer; }
 .delivery-rows tr.delivery-row-open > td { background: color-mix(in srgb, var(--mud-palette-primary) 12%, transparent); font-weight: 600; }
+
+/* บันทึกผลผลิต: a line whose values came from the line above and still wait for the user (LineCarry, 14/12/2569) */
+tr.prod-line-carried > td { background: color-mix(in srgb, var(--mud-palette-info) 9%, transparent); }
