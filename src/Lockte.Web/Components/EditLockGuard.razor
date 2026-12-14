@@ -11,7 +11,7 @@
 @if (holder is not null)
 {
     <MudAlert Severity="Severity.Warning" Class="mb-2">
-        ผู้ใช้ <b>@holder.DisplayName</b> กำลังแก้ไขรายการนี้อยู่ (ตั้งแต่ @Since(holder)) — ต้องรอให้บันทึกหรือออกจากหน้าแก้ไขก่อน ตอนนี้เปิดดูได้อย่างเดียว
+        ผู้ใช้ <b class="lock-holder">@holder.DisplayName</b> กำลังแก้ไขรายการนี้อยู่ (ตั้งแต่ @Since(holder)) — ต้องรอให้บันทึกหรือออกจากหน้าแก้ไขก่อน ตอนนี้เปิดดูได้อย่างเดียว
         <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="RetryAsync" Class="ml-2">ลองอีกครั้ง</MudButton>
         @if (isAdmin)
         {
@@ -64,8 +64,7 @@
             held = null;
             holder = result.Holder ?? new EditLockHolder("", "ผู้ใช้อื่น", DateTimeOffset.UtcNow);
             if (announce)
-                _ = Dialogs.ShowMessageBoxAsync("มีผู้แก้ไขอยู่",
-                    $"ผู้ใช้ {holder.DisplayName} กำลังแก้ไขรายการนี้อยู่ ต้องรอให้บันทึกก่อน — ตอนนี้เปิดดูได้อย่างเดียว", yesText: "ตกลง");
+                _ = Dialogs.ShowMessageBoxAsync("มีผู้แก้ไขอยู่", HolderMessage(holder.DisplayName), yesText: "ตกลง");
         }
         await LockedChanged.InvokeAsync(!result.Granted);
         StateHasChanged();
@@ -116,4 +115,8 @@
         if (timer is not null) await timer.DisposeAsync();
         await ReleaseAsync();
     }
+
+    // ชื่อผู้ที่ถือล็อกเป็นตัวหนาสีแดงให้เห็นทันทีว่าใคร (แก้ไข 14/12/2569); ชื่อมาจากผู้ใช้ จึง encode ก่อนใส่ใน markup
+    internal static MarkupString HolderMessage(string displayName) => new(
+        $"ผู้ใช้ <b class=\"lock-holder\">{System.Net.WebUtility.HtmlEncode(displayName)}</b> กำลังแก้ไขรายการนี้อยู่ ต้องรอให้บันทึกก่อน — ตอนนี้เปิดดูได้อย่างเดียว");
 }

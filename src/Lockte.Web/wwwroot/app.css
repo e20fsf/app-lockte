@@ -329,3 +329,6 @@ summary.history-line:hover { background: color-mix(in srgb, var(--mud-palette-in
     .side-field { grid-template-columns: minmax(0, 1fr); }
     .side-label { padding-top: 0; text-align: left; font-size: .75rem; }
 }
+
+/* ล็อกการแก้ไข: ชื่อผู้ที่กำลังแก้ไขอยู่ ตัวหนาสีแดง (กล่องข้อความและแถบเตือน) */
+.lock-holder { color: var(--mud-palette-error); font-weight: 700; }

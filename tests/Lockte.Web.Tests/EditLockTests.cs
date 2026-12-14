@@ -15,6 +15,16 @@ internal sealed class MovableClock(DateTimeOffset start) : TimeProvider
 /// <summary>#343 ล็อกการแก้ไข without a database: what the keys and times are.</summary>
 public sealed class EditLockRulesTests
 {
+    [Fact] // แก้ไข 14/12/2569: กล่อง "มีผู้แก้ไขอยู่" ชื่อผู้ใช้เป็นตัวหนาสีแดง และชื่อถูก encode
+    public void The_message_box_names_the_holder_in_bold_red()
+    {
+        var html = Lockte.Web.Components.EditLockGuard.HolderMessage("แต๋ว <b>").Value;
+
+        Assert.Contains("ผู้ใช้ <b class=\"lock-holder\">แต๋ว &lt;b&gt;</b> กำลังแก้ไขรายการนี้อยู่", html);
+        var css = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Lockte.Web", "wwwroot", "app.css"));
+        Assert.Matches(@"\.lock-holder \{[^}]*color: var\(--mud-palette-error\)[^}]*font-weight: 700", css);
+    }
+
     [Fact] // one key per record, the same on every screen
     public void The_keys_name_the_record()
     {
