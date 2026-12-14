@@ -333,3 +333,11 @@ summary.history-line:hover { background: color-mix(in srgb, var(--mud-palette-in
 
 /* ล็อกการแก้ไข: ชื่อผู้ที่กำลังแก้ไขอยู่ ตัวหนาสีแดง (กล่องข้อความและแถบเตือน) */
 .lock-holder { color: var(--mud-palette-error); font-weight: 700; }
+
+/* แถวรวมทั้งหมดท้ายตารางแก้ไขรายการส่ง: ตัวหนาสีแดงของธีม มีเส้นคั่นด้านบน */
+.mud-table-foot td.delivery-total {
+    font-weight: 700;
+    color: var(--mud-palette-error-darken);
+    background: color-mix(in srgb, var(--mud-palette-error) 8%, transparent);
+    border-top: 2px solid var(--mud-palette-error);
+}

@@ -64,6 +64,16 @@
                 <MudTd Style="text-align:right">@context.Amount?.ToString("N2")</MudTd>
                 <MudTd>@(context.Complete ? "ครบ" : "ไม่ครบ")</MudTd>
             </RowTemplate>
+            <FooterContent>
+                @if (found.Count > 0)
+                {
+                    var total = DeliveryTotal.Of(found);
+                    <MudTd colspan="6" Class="delivery-total" Style="text-align:right">รวมทั้งหมด @total.Lines.ToString("N0") รายการ</MudTd>
+                    <MudTd Class="delivery-total" Style="text-align:right">@Plain(total.Quantity)</MudTd>
+                    <MudTd Class="delivery-total" Style="text-align:right">@total.Amount.ToString("N2")</MudTd>
+                    <MudTd Class="delivery-total"></MudTd>
+                }
+            </FooterContent>
             <NoRecordsContent><MudText>ไม่พบรายการส่ง</MudText></NoRecordsContent>
         </MudTable>
     }
