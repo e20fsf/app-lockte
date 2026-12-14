@@ -27,7 +27,20 @@
                 <MudDatePicker Editable="true" @bind-Date="searchDate" Label="วันที่ส่ง" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:14rem" />
                 break;
             default:
-                <MudTextField @bind-Value="searchInvoice" Label="เลขที่บิล" Style="max-width:14rem" Clearable="true" />
+                @* ระหว่างพิมพ์ขึ้นบิลที่ตรง/ใกล้เคียงให้เลือก (เลขที่ วันที่ส่ง ลูกค้า ยอด); เลือกหรือกด Enter แล้วแสดงรายการส่งของบิลนั้น (แก้ไข 14/12/2569) *@
+                <MudAutocomplete T="string" Value="searchInvoice" ValueChanged="InvoiceChangedAsync" SearchFunc="SuggestInvoicesAsync" CoerceValue="true" CoerceText="false"
+                                 Label="เลขที่บิล" Style="min-width:16rem;max-width:20rem" Clearable="true"
+                                 MaxLength="SalesDeliveryRegistry.InvoiceNoLength" DebounceInterval="300" MaxItems="20" PopoverClass="invoice-no-popover"
+                                 OnKeyDown="InvoiceKeyDownAsync">
+                    <ItemTemplate Context="no">
+                        @if (suggested.TryGetValue(no, out var s))
+                        {
+                            <span><b><HighlightText Text="@s.InvoiceNo" Term="@typedInvoice" /></b> · @(s.DeliveryDate is { } sd ? ThaiDate.Format(sd) : "")
+                                · @s.CustomerCode @s.CustomerName@(s.Customers > 1 ? $" และอีก {s.Customers - 1} ราย" : "") · @s.Lines รายการ · @s.Amount.ToString("N2")</span>
+                        }
+                        else { <span>@no</span> }
+                    </ItemTemplate>
+                </MudAutocomplete>
                 break;
         }
         <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="FindAsync" StartIcon="@Icons.Material.Filled.Search">ค้นหา</MudButton>
@@ -73,7 +86,7 @@
             </MudItem>
             <MudItem xs="12" sm="6"><MudTextField @bind-Value="form.CustomerName" Label="ชื่อลูกค้า" MaxLength="CustomerRegistry.NameLength" /></MudItem>
             <MudItem xs="12" sm="4">
-                <MudAutocomplete T="ProductListItem" @bind-Value="form.Product" Label="สินค้า" SearchFunc="SearchProductAsync" AdornmentIcon="@PickDialogs.Icon" AdornmentAriaLabel="เปิดหน้าต่างเลือกสินค้า" OnAdornmentClick="@(async () => { if (await Picks.ProductAsync() is { } p) form.Product = p; })"
+                <MudAutocomplete T="ProductListItem" Value="form.Product" ValueChanged="ProductChanged" Label="สินค้า" SearchFunc="SearchProductAsync" AdornmentIcon="@PickDialogs.Icon" AdornmentAriaLabel="เปิดหน้าต่างเลือกสินค้า" OnAdornmentClick="@(async () => { if (await Picks.ProductAsync() is { } p) ProductChanged(p); })"
                                  ToStringFunc="@(p => p is null ? "" : p.Code)" ResetValueOnEmptyText="true" MaxItems="30" />
             </MudItem>
             <MudItem xs="12" sm="5"><MudTextField @bind-Value="form.ProductName" Label="ชื่อสินค้า" /></MudItem>
@@ -117,8 +130,47 @@
 
     private static string Plain(decimal value) => (value / 1.0000000000000000000000000000m).ToString("0.####");
 
+    /// <summary>A new รหัสสินค้า, typed or from the หน้าต่างเลือก: its ชื่อสินค้า and หน่วย follow, the ราคา stays (as on ORDER, BR-002).</summary>
+    private void ProductChanged(ProductListItem? product)
+    {
+        form.Product = product;
+        string unit;
+        (form.ProductName, unit) = ProductFollow.NameAndUnit(product, form.ProductName, form.Unit);
+        form.Unit = unit.Length == 0 ? null : unit;
+    }
+
     private async Task<IEnumerable<ProductListItem>> SearchProductAsync(string? text, CancellationToken _)
         => await Services.RunAsync<ProductDirectory, IReadOnlyList<ProductListItem>>(d => d.SearchAsync(text, null, 30));
+
+    /// <summary>The bills offered for what is typed in เลขที่บิล, by number (the item shows the rest).</summary>
+    private Dictionary<string, InvoiceSuggestion> suggested = [];
+    private string? typedInvoice;
+
+    private async Task<IEnumerable<string>> SuggestInvoicesAsync(string? text, CancellationToken _)
+    {
+        typedInvoice = text;
+        var found = await Services.RunAsync<SalesDeliveryDirectory, IReadOnlyList<InvoiceSuggestion>>(d => d.SuggestInvoicesAsync(text));
+        suggested = found.ToDictionary(b => b.InvoiceNo);
+        return found.Select(b => b.InvoiceNo);
+    }
+
+    /// <summary>
+    /// The value follows the text as it is typed (CoerceValue): a bill picked from the list, or a whole number typed, shows its
+    /// deliveries at once; part of a number hides the old table until a bill is chosen; cleared, the table goes.
+    /// </summary>
+    private async Task InvoiceChangedAsync(string? value)
+    {
+        searchInvoice = value;
+        if (!string.IsNullOrWhiteSpace(value) && suggested.ContainsKey(value.Trim())) { await FindAsync(); return; }
+        found = null;
+        editing = null;
+    }
+
+    /// <summary>Enter on a number that is not in the list (none matched): search it as typed, as the ค้นหา button does.</summary>
+    private async Task InvoiceKeyDownAsync(KeyboardEventArgs e)
+    {
+        if (e.Key is "Enter" or "NumpadEnter" && found is null && !string.IsNullOrWhiteSpace(searchInvoice)) await FindAsync();
+    }
 
     private async Task FindAsync()
     {
@@ -128,7 +180,9 @@
             "date" => new DeliverySearch(Date: searchDate is { } d ? DateOnly.FromDateTime(d) : null),
             _ => new DeliverySearch(InvoiceNo: searchInvoice),
         };
-        found = await Services.RunAsync<SalesDeliveryDirectory, IReadOnlyList<DeliveryDto>>(dir => dir.SearchAsync(search));
+        var result = await Services.RunAsync<SalesDeliveryDirectory, IReadOnlyList<DeliveryDto>>(dir => dir.SearchAsync(search));
+        if (Mode is not ("order" or "date") && search.InvoiceNo != searchInvoice) return; // a newer number was chosen meanwhile
+        found = result;
         editing = null;
     }
 

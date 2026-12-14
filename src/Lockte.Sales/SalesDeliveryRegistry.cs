@@ -88,6 +88,12 @@ public sealed record DeliveryEdit(
 public sealed record DeliverySearch(string? InvoiceNo = null, string? OrderNo = null, DateOnly? Date = null);
 
 /// <summary>
+/// A bill offered while its number is typed on SCR-09 (แก้ไข 14/12/2569): its last วันที่ส่ง, the customer (the first by code when
+/// a bill has more than one — <paramref name="Customers"/> says how many), how many deliveries and their total value.
+/// </summary>
+public sealed record InvoiceSuggestion(string InvoiceNo, DateOnly? DeliveryDate, string CustomerCode, string CustomerName, int Customers, int Lines, decimal Amount);
+
+/// <summary>
 /// บันทึกการส่งของ (SCR-08, BR-003, BR-004). The delivery typed on a line is kept as it is typed
 /// (<see cref="SetPendingAsync"/>); "บันทึก" (<see cref="SaveAsync"/>) then processes <b>every</b> line that has a quantity, in
 /// every order, in one transaction: delivered in full → the backorder of the line is closed; in part → what is left is
@@ -290,6 +296,32 @@ public sealed class SalesDeliveryDirectory(SalesDbContext db, IProductLookup? pr
         if (search.Date is { } date) query = query.Where(d => d.DeliveryDate == date);
         return (await query.OrderBy(d => d.DeliveryDate).ThenBy(d => d.InvoiceNo).ThenBy(d => d.OrderNo).ThenBy(d => d.LineNo).Take(max).ToListAsync())
             .Select(ToDto).ToList();
+    }
+
+    /// <summary>
+    /// SCR-09 เลขที่บิล (แก้ไข 14/12/2569): the bills whose number contains what was typed so far — the ones that start with it
+    /// first, then the newest number — so a part of the number is enough (as ORDER เก่า, <c>SalesOrderDirectory.SuggestByNumberAsync</c>).
+    /// เลขที่บิล is text, so the 0 in front is kept: "01184" finds 0118400, not 118400.
+    /// </summary>
+    public async Task<IReadOnlyList<InvoiceSuggestion>> SuggestInvoicesAsync(string? text, int max = 20)
+    {
+        var typed = text?.Trim();
+        if (string.IsNullOrEmpty(typed)) return [];
+        var bills = await db.Deliveries.AsNoTracking().Where(d => d.InvoiceNo != null && d.InvoiceNo.Contains(typed))
+            .GroupBy(d => d.InvoiceNo!)
+            .Select(g => new
+            {
+                InvoiceNo = g.Key, Date = g.Max(d => d.DeliveryDate), Customer = g.Min(d => d.Customer.Code), Customers = g.Select(d => d.CustomerId).Distinct().Count(),
+                Lines = g.Count(), Amount = g.Sum(d => d.Amount ?? 0),
+            })
+            .OrderBy(b => b.InvoiceNo.StartsWith(typed) ? 0 : 1).ThenByDescending(b => b.InvoiceNo).Take(max).ToListAsync();
+        if (bills.Count == 0) return [];
+        var numbers = bills.Select(b => b.InvoiceNo).ToList();
+        var names = (await db.Deliveries.AsNoTracking().Where(d => numbers.Contains(d.InvoiceNo!))
+                .Select(d => new { d.InvoiceNo, d.Customer.Code, d.CustomerName }).Distinct().ToListAsync())
+            .GroupBy(n => (n.InvoiceNo!, n.Code)).ToDictionary(g => g.Key, g => g.Min(n => n.CustomerName) ?? "");
+        return bills.Select(b => new InvoiceSuggestion(b.InvoiceNo, b.Date, b.Customer ?? "", names.GetValueOrDefault((b.InvoiceNo, b.Customer ?? ""), ""),
+            b.Customers, b.Lines, b.Amount)).ToList();
     }
 
     public async Task<DeliveryDto?> GetAsync(int id)
