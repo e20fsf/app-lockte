@@ -8,6 +8,7 @@
 @inject ISnackbar Snackbar
 @inject IDialogService Dialogs
 @inject PickDialogs Picks
+@inject IJSRuntime Js
 
 @* SCR-09 แก้ไขรายการส่งของ (เมนู 10): find the deliveries of a เลขที่บิล, a เลขที่ ORDER or a วันที่ส่ง and change any field; the value
    follows the quantity and price. A delivery is deleted with its button (with a confirmation) instead of clearing a field (BR-021).
@@ -47,7 +48,8 @@
     </MudStack>
     @if (found is not null)
     {
-        <MudTable Items="found" Dense="true" Hover="true" Class="mt-3" T="DeliveryDto" Breakpoint="Breakpoint.None"
+        <MudTable Items="found" Dense="true" Hover="true" Class="mt-3 delivery-rows" T="DeliveryDto" Breakpoint="Breakpoint.None"
+                  RowClassFunc="@((d, _) => editing?.Id == d.Id ? "delivery-row-open" : "")"
                   OnRowClick="@((TableRowClickEventArgs<DeliveryDto> e) => Edit(e.Item!))">
             <HeaderContent>
                 <MudTh>วันที่ส่ง</MudTh><MudTh>เลขที่บิล</MudTh><MudTh>เลขที่ ORDER</MudTh><MudTh>ลำดับ</MudTh><MudTh>ลูกค้า</MudTh><MudTh>สินค้า</MudTh>
@@ -82,7 +84,7 @@
 <EditLockGuard Key="@(editing is null ? null : EditLockKeys.Delivery(editing.Id))" LockedChanged="@(v => locked = v)" />
 @if (editing is not null)
 {
-    <MudPaper Class="@("pa-4 mt-4" + (locked ? " lk-readonly" : ""))" Outlined="true">
+    <MudPaper id="delivery-edit-form" Class="@("pa-4 mt-4" + (locked ? " lk-readonly" : ""))" Outlined="true">
         <MudText Typo="Typo.h6" Class="mb-2">แก้รายการส่ง เลขที่ ORDER @editing.OrderNo ลำดับ @editing.LineNo</MudText>
         <MudGrid Spacing="2">
             <MudItem xs="6" sm="3"><MudDatePicker Editable="true" @bind-Date="form.DeliveryDate" Label="วันที่ส่ง" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Clearable="true" /></MudItem>
@@ -130,6 +132,15 @@
     private bool busy;
     /// <summary>#343: someone else has this delivery open for editing (<see cref="EditLockGuard"/>).</summary>
     private bool locked;
+    /// <summary>แก้ไข 14/12/2569: the form opens under the table, off screen when the bill is long — bring it into view after a row click.</summary>
+    private bool showForm;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!showForm || editing is null) return;
+        showForm = false;
+        await Js.InvokeVoidAsync("lkPick.show", "delivery-edit-form");
+    }
 
     private string Title => Mode switch
     {
@@ -199,6 +210,7 @@
     private async Task Edit(DeliveryDto d)
     {
         editing = d;
+        showForm = true;
         var customer = await Services.RunAsync<CustomerDirectory, CustomerDto?>(c => c.GetAsync(d.CustomerId));
         var product = await Services.RunAsync<ProductDirectory, ProductDto?>(p => p.GetAsync(d.ProductId));
         form = new Form
