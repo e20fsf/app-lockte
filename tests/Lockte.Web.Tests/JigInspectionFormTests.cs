@@ -41,12 +41,13 @@ public sealed class JigInspectionFormTests(ChromiumFixture chromium)
     public void The_click_sheet_has_the_document_number_the_name_and_the_six_points()
     {
         var svg = Svg(Sheet(JigSheetType.ZeroCheck, "CLICK"), null, "WI-QA049-4/2550 ฉบับที่ 2");
-        foreach (var text in new[] { ">LOCKTE CO.,LTD<", ">รายงานการตรวจสอบ JIG วัดศูนย์ก้ามเบรก<", ">WI-QA049-4/2550 ฉบับที่ 2<", ">ชื่อ JIG<", ">CLICK<", ">WI-QA049<", ">± 0.20 mm.<", ">สอบเทียบภายใน<",
+        foreach (var text in new[] { ">LOCKTE CO.,LTD<", ">รายงานการตรวจสอบ JIG วัดศูนย์ก้ามเบรก<", ">WI-QA049-4/2550 ฉบับที่ 2<", ">ชื่อ JIG<", ">CLICK<", ">± 0.20 mm.<", ">สอบเทียบภายใน<",
                      ">Diameter 20.00 ± 0.20 mm.<", ">Diameter 9.00 ± 0.20 mm.<", ">Wide 8.00 ± 0.20 mm.<", ">Dimension 72.00 ± 0.20 mm.<", ">Dimension 66.50 ± 0.20 mm.<",
                      ">P1<", ">P6<", ">ค่าที่วัดได้<", ">ค่าเฉลี่ย<", ">ค่าผิดพลาด<", ">ผลการตรวจสอบ<", ">ผ่าน<", ">ไม่ผ่าน<",
                      ">(ผู้ตรวจสอบ)<", ">(ผู้จัดการฝ่ายประกันคุณภาพ)<", ">(ผู้จัดการฝ่ายวางแผนและควบคุมการผลิต)<" })
             Assert.Contains(text, svg);
         Assert.DoesNotContain(">P7<", svg, StringComparison.Ordinal);
+        Assert.DoesNotContain(">WI-QA049<", svg, StringComparison.Ordinal); // คู่มือวิธีการที่ใช้เลขที่ is left empty (แก้ไข 14/12/2569)
     }
 
     [Fact] // the name of the JIG prints on every sheet, 233, 068, 168, 061, 143 included
