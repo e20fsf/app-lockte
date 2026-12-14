@@ -1,0 +1,16 @@
+@* The note under the calibration plan / external register, one item a line as the legacy printed it (แก้ไขเว็ป 5): the lead-in, then the numbered items indented under it. *@
+@if (Lines.Count > 0)
+{
+    <div class="calib-note" style="margin-top:6mm;white-space:normal;break-inside:avoid">
+        @foreach (var line in Lines)
+        {
+            <div style="@(char.IsDigit(line[0]) ? "padding-left:8mm" : null)">@line</div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public string? Text { get; set; }
+
+    private IReadOnlyList<string> Lines => CalibReportText.NoteLines(Text);
+}

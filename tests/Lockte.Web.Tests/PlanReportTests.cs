@@ -53,9 +53,39 @@ public sealed class PlanViewTests
         Assert.Contains("ตรวจสอบโดย", html);
         Assert.Contains("อนุมัติโดย", html);
         Assert.Contains("100,150,200,250,300,350", html);
+        Assert.DoesNotContain("หมายเหตุ:", html, StringComparison.Ordinal); // the legacy sheet has no "หมายเหตุ:" before the note
         Assert.DoesNotContain("100,150,200,250 3.", html, StringComparison.Ordinal);
         Assert.DoesNotContain("100,150,200,250 3.", CalibSettingsDefaults.PlanNote, StringComparison.Ordinal);
         Assert.Contains("100,150,200,250 3.", CalibSettingsDefaults.ExternalRegisterNote, StringComparison.Ordinal);
+    }
+}
+
+/// <summary>แก้ไขเว็ป 5: the plan drawn as the legacy sheet — a line round every cell, the note one item a line.</summary>
+public sealed class PlanLayoutTests
+{
+    [Fact]
+    public async Task The_plan_is_a_grid_and_keeps_the_green_months()
+    {
+        var html = System.Net.WebUtility.HtmlDecode(await ReportBody.RenderAsync<PlanView>(new() { ["Report"] = new PlanReport(7, 8, "QA", "QMR", CalibSettingsDefaults.PlanNote) }));
+        Assert.Contains("<table class=\"plan grid\"", html);
+        Assert.Equal(2, html.Split("background:#9fd89f").Length - 1);
+    }
+
+    [Fact] // the legacy printed the lead-in, then 1., 2., 3. each on a line of its own
+    public void The_note_is_one_item_a_line()
+    {
+        Assert.Equal(["เครื่องทดสอบแรงเสียดทาน สอบเทียบที่โรงงาน มีรายละเอียดดังนี้", "1.ความเร็วรอบมอเตอร์ 500 rpm", "2.ตัวควบคุมอุณหภูมิ (temp control) 100,150,200,250,300,350", "3. แรงกด 125 Kgs."],
+            CalibReportText.NoteLines(CalibSettingsDefaults.PlanNote));
+        Assert.Equal(["ค่า 0.05 และ 12.5 mm"], CalibReportText.NoteLines("ค่า 0.05 และ 12.5 mm")); // a decimal is not an item
+        Assert.Empty(CalibReportText.NoteLines("  "));
+    }
+
+    [Fact]
+    public async Task The_items_are_lines_of_their_own_in_the_sheet()
+    {
+        var html = System.Net.WebUtility.HtmlDecode(await ReportBody.RenderAsync<PlanView>(new() { ["Report"] = new PlanReport(7, 8, "QA", "QMR", CalibSettingsDefaults.PlanNote) }));
+        Assert.Contains("<div>เครื่องทดสอบแรงเสียดทาน สอบเทียบที่โรงงาน มีรายละเอียดดังนี้</div>", html);
+        Assert.Contains("<div style=\"padding-left:8mm\">3. แรงกด 125 Kgs.</div>", html);
     }
 }
 
