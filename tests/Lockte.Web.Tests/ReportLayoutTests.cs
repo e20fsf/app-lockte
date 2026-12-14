@@ -61,6 +61,16 @@ public sealed class ReportLayoutTests
         Assert.DoesNotContain("19 ตุลาคม 2569", html);
     }
 
+    [Fact] // แผนการสอบเทียบ as the legacy printed it: the document number on the level of the title line, not at the top of the page
+    public void The_document_number_can_sit_beside_the_title()
+    {
+        string TopRight(bool beside) => ReportHtml.Compose(new ReportDocument("แผนการสอบเทียบ", Paper.A4Landscape, "PC-QA009-2/2547 ฉบับที่ 2", NumberBesideTitle: beside), Stamp, "")
+            .Split("@top-right")[1].Split('}')[0];
+
+        Assert.Contains("vertical-align:bottom", TopRight(true));
+        Assert.Contains("vertical-align:top", TopRight(false));
+    }
+
     [Fact] // #411: the Access layout of the leave reports — the date at the top left, "หน้า x จาก y" at the top right, nothing in the footer
     public void The_date_at_top_layout_has_date_top_left_and_page_top_right()
     {
