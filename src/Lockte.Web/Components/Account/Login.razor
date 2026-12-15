@@ -50,7 +50,7 @@
     [SupplyParameterFromQuery]
     private string? ReturnUrl { get; set; }
 
-    /// <summary>"idle": sent here by idle.js after the idle timeout.</summary>
+    /// <summary>"idle": sent here by idle.js after the idle timeout; "expired": a login form left open too long (StaleAccountForm).</summary>
     [SupplyParameterFromQuery]
     private string? Reason { get; set; }
 
@@ -62,6 +62,8 @@
             await HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
             if (Reason == "idle")
                 notice = $"ไม่ได้ใช้งานเกิน {AuthOptions.Value.IdleTimeoutMinutes} นาที กรุณาเข้าสู่ระบบใหม่";
+            else if (Reason == StaleAccountForm.ExpiredReason)
+                notice = "หน้าเข้าสู่ระบบเปิดค้างไว้นานเกินไป กรุณาเข้าสู่ระบบอีกครั้ง";
         }
     }
 
