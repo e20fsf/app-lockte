@@ -1,0 +1,80 @@
+# ติดตั้งระบบ Lockte บน Ubuntu (container)
+
+ใช้แทน `Install-Lockte.ps1` / `Build-Package.ps1` (IIS + SQL Server) ตั้งแต่ย้ายไป PostgreSQL ใช้ทั้งติดตั้งครั้งแรกและอัปเดต
+
+## สิ่งที่อยู่ในชุดนี้
+
+| service | ทำอะไร |
+|---|---|
+| `db` | PostgreSQL 17 ข้อมูลอยู่ใน volume `lockte_pgdata` ไม่เปิดพอร์ตออกนอกเครื่อง |
+| `app` | เว็บแอป (image `lockte-web:<รุ่น>`) มี Chromium สำหรับพิมพ์ PDF และฟอนต์ TH Sarabun New อยู่ใน image แล้ว key ของ cookie login อยู่ใน volume `lockte_keys` อัปเดตแล้ว user ไม่หลุด |
+| `proxy` | Caddy รับพอร์ต 80 (และ 443 ถ้าเปิด HTTPS) ส่งต่อให้แอป |
+| `backup` | `pg_dump` ทุกคืนตาม `BACKUP_AT` (ค่าตั้งต้น 02:00) ลงโฟลเดอร์ `backups/` เก็บ `BACKUP_KEEP_DAYS` วัน (ค่าตั้งต้น 30) |
+
+## เครื่องที่ต้องมี
+
+- Ubuntu (ทดสอบบน 26.04) RAM **8 GB แบบคงที่** (ปิด Dynamic Memory ใน Hyper-V) — ตอน build image และพิมพ์รายงานพร้อมกันใช้หน่วยความจำมาก 2 GB ไม่พอ
+- Docker และ docker compose (`sudo apt install docker.io docker-compose-v2`) user ที่ติดตั้งต้องอยู่ในกลุ่ม `docker`
+- เครื่องต้องต่ออินเทอร์เน็ตได้ตอน build (ดึง image .NET/PostgreSQL/Caddy, แพ็กเกจ NuGet, Chromium)
+- firewall (ufw) เปิดแค่ 22/80/443
+
+## ติดตั้งครั้งแรก
+
+```bash
+git clone https://github.com/e20fsf/app-lockte.git ~/src/app-lockte   # หรือคัดลอกโฟลเดอร์ซอร์สมาเอง
+~/src/app-lockte/deploy/docker/install.sh --reset-admin
+```
+
+- สคริปต์สร้างโฟลเดอร์ `~/lockte` (เปลี่ยนได้ด้วย `--dir`) และสร้าง `.env` ที่มีรหัสผ่านฐานข้อมูลแบบสุ่ม **เก็บสำเนา `.env` ไว้ที่ปลอดภัย** ถ้าหายจะเปิดฐานข้อมูลเดิมไม่ได้
+- `--reset-admin` ถามรหัสชั่วคราวของ `admin` 2 ครั้ง (ไม่แสดงบนจอ) ตอน login ครั้งแรกระบบบังคับให้เปลี่ยน
+- สคริปต์จบด้วยการตรวจการพิมพ์ PDF (`/health/reports`) ถ้าได้ `"ok":true` แปลว่า Chromium และฟอนต์ใช้ได้
+
+## ตั้งค่า
+
+ไฟล์ใน `~/lockte` (สคริปต์ไม่เขียนทับเมื่ออัปเดต):
+
+| ไฟล์ | ใช้ทำอะไร |
+|---|---|
+| `.env` | รหัสผ่านฐานข้อมูล, รุ่นที่ใช้อยู่ (`LOCKTE_VERSION`), เวลา backup |
+| `appsettings.Production.json` | ค่าเดียวกับบน IIS เดิม: `Employer:*` ที่อยู่/เบอร์โทร/เลขประกันสังคม, `PurchLetterhead`, `Auth:IdleTimeoutMinutes` ฯลฯ (ห้าม commit) |
+| `Caddyfile` | HTTP พอร์ต 80 ถ้าจะใช้ HTTPS ดูตัวอย่างในไฟล์ |
+| `fonts/` | **Angsana New** — ฟอนต์ลิขสิทธิ์ Microsoft จึงไม่อยู่ใน image/repo คัดลอก `angsana.ttc` (หรือ `angsa*.ttf`) จาก `C:\Windows\Fonts` ของเครื่อง Windows ที่มีสิทธิ์ใช้ มาใส่โฟลเดอร์นี้ ถ้าไม่มี เอกสารพิมพ์เป็น TH Sarabun New และ log เตือน `Font Angsana New is NOT installed` |
+
+แก้ไฟล์แล้วให้เริ่มแอปใหม่: `cd ~/lockte && docker compose up -d --force-recreate app`
+
+## อัปเดตเวอร์ชัน
+
+```bash
+cd ~/src/app-lockte && git pull
+deploy/docker/install.sh
+```
+
+สคริปต์ backup ฐานข้อมูลก่อน (`backups/lockte-<เวลา>.dump`) แล้ว build image รุ่นใหม่ เริ่มแอปใหม่ (แอปปรับตารางเองตอนเริ่ม) และตรวจซ้ำ ถ้ารุ่นใหม่มีปัญหา ย้อนกลับได้โดยแก้ `LOCKTE_VERSION` ใน `.env` เป็นรุ่นก่อน (`docker images lockte-web` ดูรุ่นที่มี) แล้ว `docker compose up -d` — ถ้ารุ่นใหม่เปลี่ยนตารางไปแล้ว ต้อง restore backup ก่อนอัปเดตด้วย
+
+## สำรองและกู้ข้อมูล
+
+- backup อัตโนมัติทุกคืนอยู่ที่ `~/lockte/backups/` **ต้องคัดลอกออกนอก VM ด้วย** (เช่น ตั้ง job บนเครื่องอื่นดึงไปเก็บ)
+- backup ทันที: `cd ~/lockte && docker compose exec backup sh /backup.sh now`
+- กู้คืน (ทับข้อมูลทั้งหมด หยุดแอปก่อน):
+  ```bash
+  cd ~/lockte && docker compose stop app
+  docker compose exec -T db dropdb -U lockte --force lockte
+  docker compose exec -T db createdb -U lockte lockte
+  docker compose exec -T db pg_restore -U lockte -d lockte --no-owner < backups/lockte-<เวลา>.dump
+  docker compose start app
+  ```
+- นอกจากฐานข้อมูล ให้สำรอง `~/lockte/.env` และ `~/lockte/appsettings.Production.json`
+
+## คำสั่งที่ใช้บ่อย
+
+| | |
+|---|---|
+| ดูสถานะ | `cd ~/lockte && docker compose ps` |
+| ดู log แอป | `docker compose logs -f --tail 200 app` |
+| ลืมรหัส admin | `docker compose exec app dotnet /app/Lockte.Web.dll reset-admin` |
+| ตรวจการพิมพ์ PDF | `docker compose exec app curl -s http://localhost:8080/health/reports` |
+| เข้า psql | `docker compose exec db psql -U lockte lockte` |
+
+## ย้ายข้อมูลจาก SQL Server (ครั้งเดียว)
+
+ดู [cutover-checklist.md](cutover-checklist.md)

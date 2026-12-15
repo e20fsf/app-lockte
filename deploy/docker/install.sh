@@ -22,7 +22,8 @@ mkdir -p "$dir/fonts" "$dir/backups"
 cd "$dir"
 
 # Stack files: always the repository's; settings and secrets are never overwritten.
-cp "$repo/deploy/docker/compose.yaml" "$repo/deploy/docker/backup.sh" "$repo/deploy/docker/README.md" .
+cp "$repo/deploy/docker/compose.yaml" "$repo/deploy/docker/backup.sh" .
+cp "$repo/deploy/docker/README.md" . 2>/dev/null || true
 [ -f Caddyfile ] || cp "$repo/deploy/docker/Caddyfile" .
 [ -f appsettings.Production.json ] || cp "$repo/deploy/docker/appsettings.Production.example.json" appsettings.Production.json
 if [ ! -f .env ]; then
@@ -30,14 +31,15 @@ if [ ! -f .env ]; then
     sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(tr -dc 'A-Za-z0-9' </dev/urandom | head -c 32)/" .env
     say "made .env with a new database password (keep a copy somewhere safe)"
 fi
-chmod 600 .env appsettings.Production.json
+chmod 600 .env                          # the database password: read by docker compose only
+chmod 644 appsettings.Production.json   # read by the app's own user inside the container; it holds no password
 
 # Version: first "## vX.Y.Z" of CHANGELOG.md + build time, as Build-Package.ps1 did.
 release="$(grep -m1 -oE '^## v[0-9]+\.[0-9]+\.[0-9]+' "$repo/CHANGELOG.md" | cut -c4-)"
 if [ "$build" = 1 ]; then
     version="$release-$(date +%Y%m%d-%H%M-%S%3N)"
     say "building lockte-web:$version"
-    docker build -f "$repo/deploy/docker/Dockerfile" --build-arg VERSION="$version" -t "lockte-web:$version" "$repo"
+    docker build -f "$repo/deploy/docker/Dockerfile" --build-arg LOCKTE_VERSION="$version" -t "lockte-web:$version" "$repo"
     sed -i "s/^LOCKTE_VERSION=.*/LOCKTE_VERSION=$version/" .env
 fi
 

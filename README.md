@@ -19,21 +19,23 @@ git push -u origin feature/my-change
 
 ## Development
 
-Needs the .NET 10 SDK and SQL Server LocalDB (`SqlLocalDB.msi` from SQL Server Express, or a full SQL Server instance).
+Needs the .NET 10 SDK and a PostgreSQL 17 server (ADR 0006) — the shared dev one is a container on the Ubuntu VM,
+reached through an SSH tunnel: `ssh -N -L 15432:127.0.0.1:5432 <user>@<vm>` (see `~/lockte-pg-test` there).
 
 ```bash
 dotnet tool restore
 dotnet build Lockte.slnx
-dotnet test Lockte.slnx                       # tests run against LocalDB: each run creates and drops its own database
+dotnet test Lockte.slnx                       # each run creates and drops its own lockte_tests_* database
 dotnet run --project src/Lockte.Web           # migrates the database on start, then http://localhost:5175
 dotnet run --project src/Lockte.Web -- reset-admin   # create the admin account / reset its password (temporary)
 dotnet run --project src/Lockte.Web -- seed-users    # create user01–user18 with their programs (ADR 0005); existing users untouched
 ```
 
-- Tests use another SQL Server when the env var `LOCKTE_TEST_SQL` is set to a connection string (without `Database=`),
-  e.g. the shared dev server: `Server=<host>;User Id=<login>;Password=<password>;TrustServerCertificate=true`.
-  The login needs to create databases; each run makes its own `LockteTests_*` database and drops it. Keep credentials out of git
-  (env var for tests, `dotnet user-secrets` for `ConnectionStrings:Lockte` when running the app).
+- Tests use the server in env var `LOCKTE_TEST_PG` (a connection string without `Database=`), default
+  `Host=localhost;Port=15432;Username=lockte` (password from `PGPASSWORD`/`.pgpass` or add `Password=` to the env var).
+  The login needs to create databases. Keep credentials out of git (env var for tests, `dotnet user-secrets` for
+  `ConnectionStrings:Lockte` when running the app, e.g. `Host=localhost;Port=15432;Database=lockte_dev;Username=lockte;Password=…`).
+- Servers: `deploy/docker/README.md` (install/update with docker compose), move from SQL Server: `deploy/docker/cutover-checklist.md`.
 - Connection string: `ConnectionStrings:Lockte`; idle logout: `Auth:IdleTimeoutMinutes` (default 30).
 - New migration: `dotnet ef migrations add <Name> -p src/Lockte.Web -c AccountsDbContext -o Accounts/Migrations` (or `-c AuditDbContext -o Audit/Migrations`);
   module องค์กร: `dotnet ef migrations add <Name> -p src/Lockte.Org -s src/Lockte.Org -c OrgDbContext -o Data/Migrations`.

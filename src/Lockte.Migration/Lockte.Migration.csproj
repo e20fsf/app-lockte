@@ -22,6 +22,9 @@
 
   <ItemGroup>
     <PackageReference Include="System.Data.OleDb" Version="10.0.13" />
+    <!-- copy-sqlserver: reads the SQL Server database once, at the move to PostgreSQL. -->
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="6.1.7" />
+    <PackageReference Include="System.IO.Hashing" Version="10.0.13" />
   </ItemGroup>
 
 </Project>

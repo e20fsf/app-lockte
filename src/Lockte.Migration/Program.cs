@@ -11,6 +11,17 @@ using Microsoft.Extensions.DependencyInjection;
 
 // เครื่องมือย้ายข้อมูล (#47, #51): runs on a PC with the Access runtime, never on the server (ADR 0001).
 Console.OutputEncoding = System.Text.Encoding.UTF8;
+if (args is [SqlServerCopy.Command, .. var copyArgs]) // SQL Server → PostgreSQL (needs no Access, runs anywhere)
+{
+    var (copyOptions, copyError) = SqlServerCopy.Parse(copyArgs);
+    if (copyOptions is null)
+    {
+        Console.Error.WriteLine(copyError);
+        Console.Error.WriteLine(SqlServerCopy.Usage);
+        return 2;
+    }
+    return await SqlServerCopy.RunAsync(copyOptions, Console.WriteLine);
+}
 if (!OperatingSystem.IsWindows())
 {
     Console.Error.WriteLine("ต้องรันบน Windows ที่มี Microsoft Access Runtime (ACE OLE DB 16.0)");
