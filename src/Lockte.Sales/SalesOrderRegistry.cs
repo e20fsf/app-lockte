@@ -2,7 +2,6 @@ using System.Text.RegularExpressions;
 using Lockte.Sales.Data;
 using Lockte.SharedKernel;
 using Lockte.SharedKernel.Persistence;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace Lockte.Sales;
@@ -166,7 +165,7 @@ public sealed class SalesOrderRegistry(SalesDbContext db, TimeProvider clock, IP
         {
             await db.SaveChangesAsync();
         }
-        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
             // Someone saved the same number between the check and the insert.
             db.ChangeTracker.Clear();
@@ -233,16 +232,13 @@ internal static class SalesOrderNumbering
     }
 
     /// <summary>
-    /// Holds the numbering of one เขต for the rest of the current transaction (SQL Server application lock), so two saves
+    /// Holds the numbering of one เขต for the rest of the current transaction (<see cref="AppLock"/>), so two saves
     /// never read the same "next" number.
     /// </summary>
-    public static Task LockAsync(SalesDbContext db, string territoryCode)
+    public static async Task LockAsync(SalesDbContext db, string territoryCode)
     {
         var resource = "lockte:sales-order-no:" + territoryCode.Trim().ToUpperInvariant();
-        return db.Database.ExecuteSqlInterpolatedAsync($"""
-            DECLARE @result int;
-            EXEC @result = sp_getapplock @Resource = {resource}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 30000;
-            IF @result < 0 THROW 50000, 'Could not take the ORDER number lock', 1;
-            """);
+        if (!await db.Database.TryTakeAsync(resource, TimeSpan.FromSeconds(30)))
+            throw new InvalidOperationException("Could not take the ORDER number lock");
     }
 }

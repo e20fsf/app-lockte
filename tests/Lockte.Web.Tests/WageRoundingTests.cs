@@ -22,7 +22,7 @@ public sealed class WageRoundingTests
     [InlineData("Leave")]
     public void The_model_rounds_the_wage_it_reads_and_writes(string entity)
     {
-        using var db = new HrDbContext(new DbContextOptionsBuilder<HrDbContext>().UseSqlServer("Server=unused;Database=unused").Options);
+        using var db = new HrDbContext(new DbContextOptionsBuilder<HrDbContext>().UseNpgsql("Host=unused;Database=unused").Options);
         var converter = db.Model.GetEntityTypes().Single(e => e.ClrType.Name == entity).FindProperty("DailyWage")!.GetValueConverter();
 
         Assert.NotNull(converter);
@@ -43,7 +43,7 @@ public sealed class SalaryRoundingTests
     [InlineData(0, 0)]
     public void The_model_rounds_the_salary_it_reads_and_writes(double salary, double expected)
     {
-        using var db = new HrDbContext(new DbContextOptionsBuilder<HrDbContext>().UseSqlServer("Server=unused;Database=unused").Options);
+        using var db = new HrDbContext(new DbContextOptionsBuilder<HrDbContext>().UseNpgsql("Host=unused;Database=unused").Options);
         var converter = db.Model.GetEntityTypes().Single(e => e.ClrType.Name == "Employee").FindProperty("Salary")!.GetValueConverter();
 
         Assert.NotNull(converter);
@@ -72,14 +72,14 @@ public sealed class LegacyPayRoundingTests(LocalDbFixture db)
         await using (var scope = db.Scope("hr1"))
         {
             // the way old rows are: satang stored, the model not involved
-            await scope.Get<HrDbContext>().Database.ExecuteSqlRawAsync("UPDATE hr.Employees SET Salary = 17020.49, DailyWage = 593.51 WHERE Id = {0}", id);
+            await scope.Get<HrDbContext>().Database.ExecuteSqlRawAsync("UPDATE hr.\"Employees\" SET \"Salary\" = 17020.49, \"DailyWage\" = 593.51 WHERE \"Id\" = {0}", id);
         }
 
         async Task<(double Salary, double Wage)> StoredAsync()
         {
             await using var scope = db.Scope("hr1");
-            var rows = await scope.Get<HrDbContext>().Database.SqlQueryRaw<double>("SELECT Salary AS [Value] FROM hr.Employees WHERE Id = {0}", id).ToListAsync();
-            var wages = await scope.Get<HrDbContext>().Database.SqlQueryRaw<double>("SELECT DailyWage AS [Value] FROM hr.Employees WHERE Id = {0}", id).ToListAsync();
+            var rows = await scope.Get<HrDbContext>().Database.SqlQueryRaw<double>("SELECT \"Salary\" AS \"Value\" FROM hr.\"Employees\" WHERE \"Id\" = {0}", id).ToListAsync();
+            var wages = await scope.Get<HrDbContext>().Database.SqlQueryRaw<double>("SELECT \"DailyWage\" AS \"Value\" FROM hr.\"Employees\" WHERE \"Id\" = {0}", id).ToListAsync();
             return (rows.Single(), wages.Single());
         }
 

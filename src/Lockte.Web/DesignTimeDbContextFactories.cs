@@ -13,7 +13,7 @@ internal static class DesignTime
     public static DbContextOptions<T> Options<T>(string schema) where T : DbContext
     {
         var options = new DbContextOptionsBuilder<T>();
-        options.UseLockteSqlServer(@"Server=(localdb)\MSSQLLocalDB;Database=Lockte;Integrated Security=true",
+        options.UseLockteDatabase("Host=localhost;Database=lockte;Username=lockte",
             schema, new AuditInterceptor(new SystemUser(), TimeProvider.System, new AuditScope()));
         return options.Options;
     }

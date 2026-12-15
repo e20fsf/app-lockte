@@ -74,7 +74,7 @@ internal sealed class OrgDbContextFactory : IDesignTimeDbContextFactory<OrgDbCon
     public OrgDbContext CreateDbContext(string[] args)
     {
         var options = new DbContextOptionsBuilder<OrgDbContext>();
-        options.UseLockteSqlServer(@"Server=(localdb)\MSSQLLocalDB;Database=Lockte;Integrated Security=true",
+        options.UseLockteDatabase("Host=localhost;Database=lockte;Username=lockte",
             OrgDbContext.Schema, new AuditInterceptor(new SystemUser(), TimeProvider.System, new AuditScope()));
         return new OrgDbContext(options.Options);
     }

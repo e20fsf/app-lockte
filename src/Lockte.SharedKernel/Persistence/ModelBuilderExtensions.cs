@@ -8,7 +8,7 @@ public static class ModelBuilderExtensions
 
     /// <summary>
     /// Call last in every module's OnModelCreating: maps the <see cref="IAudited"/> columns of each entity
-    /// (rowversion as the concurrency token) the same way in every schema, and the history table the
+    /// (xmin as the concurrency token, PostgresConventions) the same way in every schema, and the history table the
     /// <see cref="AuditInterceptor"/> writes to (created only by the context that owns it).
     /// </summary>
     public static ModelBuilder ApplyLockteConventions(this ModelBuilder modelBuilder, bool ownsHistoryTable = false)
@@ -20,8 +20,9 @@ public static class ModelBuilderExtensions
             var entity = modelBuilder.Entity(entityType.ClrType);
             entity.Property(nameof(IAudited.CreatedBy)).HasMaxLength(UserNameLength).IsRequired();
             entity.Property(nameof(IAudited.UpdatedBy)).HasMaxLength(UserNameLength).IsRequired();
-            entity.Property(nameof(IAudited.RowVersion)).IsRowVersion();
+            PostgresConventions.MapRowVersion(entity);
         }
+        PostgresConventions.Apply(modelBuilder);
         return modelBuilder;
     }
 }

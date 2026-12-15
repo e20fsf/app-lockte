@@ -64,7 +64,7 @@ internal sealed class SalesDbContextFactory : IDesignTimeDbContextFactory<SalesD
     public SalesDbContext CreateDbContext(string[] args)
     {
         var options = new DbContextOptionsBuilder<SalesDbContext>();
-        options.UseLockteSqlServer(@"Server=(localdb)\MSSQLLocalDB;Database=Lockte;Integrated Security=true",
+        options.UseLockteDatabase("Host=localhost;Database=lockte;Username=lockte",
             SalesDbContext.Schema, new AuditInterceptor(new SystemUser(), TimeProvider.System, new AuditScope()));
         return new SalesDbContext(options.Options);
     }

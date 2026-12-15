@@ -23,7 +23,7 @@ public sealed class PayPeriodRegistry(HrDbContext db, AuditScope audit, ICurrent
         "งวดนี้ย้ายมาจากระบบเดิมและปิดแล้ว คำนวณเวลาทำงาน คำนวณค่าแรง หรือแก้วันที่ไม่ได้ เพราะข้อมูลเวลาทำงาน การลา และอัตราค่าแรงของงวดเก่าย้ายมาไม่ครบ " +
         "ถ้าคำนวณใหม่ ค่าแรงเดิมจะถูกลบและได้ยอดผิด — พิมพ์รายงานของงวดนี้ได้ตามปกติ";
 
-    /// <summary>The SQL Server application lock of one period (<c>sp_getapplock</c>); public for tests.</summary>
+    /// <summary>The name of the lock of one period (<see cref="AppLock"/>); public for tests.</summary>
     public static string CalculationLockName(int periodId) => $"hr.PayPeriod.{periodId}";
 
     /// <summary>
@@ -225,23 +225,7 @@ public sealed class PayPeriodRegistry(HrDbContext db, AuditScope audit, ICurrent
     /// The period's application lock for the open transaction, without waiting: false when someone else holds it.
     /// Released when the transaction ends.
     /// </summary>
-    internal async Task<bool> TryLockAsync(int periodId)
-    {
-        var connection = db.Database.GetDbConnection();
-        await using DbCommand command = connection.CreateCommand();
-        command.Transaction = db.Database.CurrentTransaction?.GetDbTransaction()
-            ?? throw new InvalidOperationException("The pay period lock needs an open transaction.");
-        command.CommandText = """
-            DECLARE @result int;
-            EXEC @result = sp_getapplock @Resource = @name, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 0;
-            SELECT @result;
-            """;
-        var name = command.CreateParameter();
-        name.ParameterName = "@name";
-        name.Value = CalculationLockName(periodId);
-        command.Parameters.Add(name);
-        return Convert.ToInt32(await command.ExecuteScalarAsync(), CultureInfo.InvariantCulture) >= 0;
-    }
+    internal Task<bool> TryLockAsync(int periodId) => db.Database.TryTakeAsync(CalculationLockName(periodId));
 
     /// <summary>
     /// BR-007 (คิวรี ลบข้อมูลซ้ำ1–10): one row per key, the first entered kept (the legacy kept any one). The legacy

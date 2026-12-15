@@ -15,19 +15,19 @@ public static class ModuleDbContextRegistration
         this IServiceCollection services, string connectionString, string schema) where TContext : DbContext
     {
         services.TryAddScoped<AuditScope>();
-        services.AddDbContext<TContext>((sp, options) => options.UseLockteSqlServer(connectionString, schema, sp));
+        services.AddDbContext<TContext>((sp, options) => options.UseLockteDatabase(connectionString, schema, sp));
         return services;
     }
 
-    public static DbContextOptionsBuilder UseLockteSqlServer(
+    public static DbContextOptionsBuilder UseLockteDatabase(
         this DbContextOptionsBuilder options, string connectionString, string schema, IServiceProvider sp)
-        => UseLockteSqlServer(options, connectionString, schema,
+        => UseLockteDatabase(options, connectionString, schema,
             new AuditInterceptor(sp.GetRequiredService<ICurrentUser>(), sp.GetRequiredService<TimeProvider>(),
                 sp.GetRequiredService<AuditScope>()));
 
-    public static DbContextOptionsBuilder UseLockteSqlServer(
+    public static DbContextOptionsBuilder UseLockteDatabase(
         this DbContextOptionsBuilder options, string connectionString, string schema, AuditInterceptor interceptor)
         => options
-            .UseSqlServer(connectionString, sql => sql.MigrationsHistoryTable("__EFMigrationsHistory", schema))
+            .UseNpgsql(connectionString, sql => sql.MigrationsHistoryTable("__EFMigrationsHistory", schema))
             .AddInterceptors(interceptor);
 }

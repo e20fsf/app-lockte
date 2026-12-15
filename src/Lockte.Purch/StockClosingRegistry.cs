@@ -27,9 +27,8 @@ public sealed class StockClosingRegistry(PurchDbContext db, PurchSettingsDirecto
         var noCarry = (await settings.GetAsync()).NoCarryPrefixes;
 
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var granted = (await db.Database.SqlQuery<int>($"DECLARE @r int; EXEC @r = sp_getapplock @Resource = {Lock}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 0; SELECT @r AS Value")
-            .ToListAsync()).Single();
-        if (granted < 0) return new StockClosingResult(false, ["มีผู้อื่นกำลังตัดสต็อกอยู่ กรุณาลองใหม่ภายหลัง"], date, 0, 0, null, false);
+        var granted = await db.Database.TryTakeAsync(Lock);
+        if (!granted) return new StockClosingResult(false, ["มีผู้อื่นกำลังตัดสต็อกอยู่ กรุณาลองใหม่ภายหลัง"], date, 0, 0, null, false);
 
         var previous = await db.StockPeriodBalances.MaxAsync(b => (DateOnly?)b.CutDate);
         var rows = await db.StockEntries.Include(e => e.Material).Where(e => !e.IsClosed && e.EntryDate <= date).ToListAsync();

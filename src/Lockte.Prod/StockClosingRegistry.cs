@@ -40,9 +40,8 @@ public sealed class StockClosingRegistry(ProdDbContext db, AuditScope audit)
     private async Task<StockCutResult> RunAsync(DateOnly cut, DateOnly? previousCut)
     {
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var granted = (await db.Database.SqlQuery<int>($"DECLARE @r int; EXEC @r = sp_getapplock @Resource = {CloseLock}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 0; SELECT @r AS Value")
-            .ToListAsync()).Single();
-        if (granted < 0) return new StockCutResult(false, null, true, 0, 0);
+        var granted = await db.Database.TryTakeAsync(CloseLock);
+        if (!granted) return new StockCutResult(false, null, true, 0, 0);
 
         using var _ = audit.SuppressRowChanges(); // derived data: no row-by-row history of a cut
 

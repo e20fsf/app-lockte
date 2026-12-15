@@ -252,7 +252,7 @@ public sealed class MoldUsageTests(LocalDbFixture db)
         {
             var context = holder.Get<ProdDbContext>();
             await using var transaction = await context.Database.BeginTransactionAsync();
-            await context.Database.ExecuteSqlRawAsync("DECLARE @r int; EXEC @r = sp_getapplock @Resource = 'lockte:prod:mold-cut', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 0;");
+            await context.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(hashtextextended('lockte:prod:mold-cut', 0))");
             busy = await CutAsync(start, start.AddMonths(1).AddDays(-1));
             await transaction.RollbackAsync();
         }

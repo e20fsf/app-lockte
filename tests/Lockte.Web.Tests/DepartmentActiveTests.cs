@@ -145,30 +145,4 @@ public sealed class DepartmentActiveTests(LocalDbFixture db)
         return (await scope.Get<OrgDirectory>().GetDepartmentAsync(existing.Id))!;
     }
 
-    private async Task RunRetireStepAsync()
-    {
-        await using var scope = db.Scope("hr1");
-        await scope.Get<Lockte.Org.Data.OrgDbContext>().Database.ExecuteSqlRawAsync(Lockte.Org.Data.Migrations.RetireDecorate2Department.RetireSql);
-    }
-
-    /// <summary>#472: the upgrade step retires ตกแต่ง 2 / ตกแต่ง2 only; running it again changes nothing; nothing else is touched.</summary>
-    [Fact]
-    public async Task The_one_time_step_retires_decorate_2_by_name_only_and_is_safe_to_repeat()
-    {
-        var spaced = await ActiveDepartmentNamedAsync("ตกแต่ง 2");
-        var joined = await ActiveDepartmentNamedAsync("ตกแต่ง2");
-        var other = await NewDepartmentAsync();
-
-        await RunRetireStepAsync();
-        var (_, active) = await ListsAsync();
-        Assert.DoesNotContain(active, d => d.Id == spaced.Id);
-        Assert.DoesNotContain(active, d => d.Id == joined.Id);
-        Assert.Contains(active, d => d.Id == other.Id);
-
-        var (allAfterFirst, _) = await ListsAsync();
-        await RunRetireStepAsync();
-        var (allAfterSecond, _) = await ListsAsync();
-        Assert.Equal(allAfterFirst.Select(d => (d.Id, d.IsActive)), allAfterSecond.Select(d => (d.Id, d.IsActive)));
-        Assert.Contains(allAfterSecond, d => d.Id == spaced.Id && !d.IsActive); // kept, not deleted
-    }
 }

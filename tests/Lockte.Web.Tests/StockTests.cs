@@ -228,7 +228,7 @@ public sealed class StockTests(LocalDbFixture db)
         await TransferAsync(month, month.AddMonths(1).AddDays(-1));
         await AsAsync(async s =>
         {
-            await s.Get<ProdDbContext>().Database.ExecuteSqlAsync($"UPDATE prod.StockEntries SET ClosedOn = {month.AddMonths(1)} WHERE ProductId = {product}");
+            await s.Get<ProdDbContext>().Database.ExecuteSqlAsync($"UPDATE prod.\"StockEntries\" SET \"ClosedOn\" = {month.AddMonths(1)} WHERE \"ProductId\" = {product}");
             return 0;
         });
 
@@ -253,7 +253,7 @@ public sealed class StockTests(LocalDbFixture db)
         {
             var context = holder.Get<ProdDbContext>();
             await using var transaction = await context.Database.BeginTransactionAsync();
-            await context.Database.ExecuteSqlRawAsync("DECLARE @r int; EXEC @r = sp_getapplock @Resource = 'lockte:prod:stock-transfer', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 0;");
+            await context.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(hashtextextended('lockte:prod:stock-transfer', 0))");
             busy = await TransferAsync(month, month.AddMonths(1).AddDays(-1));
             await transaction.RollbackAsync();
         }
