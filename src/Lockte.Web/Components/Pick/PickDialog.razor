@@ -2,7 +2,8 @@
 @using Lockte.SharedKernel
 @inject IJSRuntime JS
 
-@* หน้าต่างเลือก ลูกค้า สินค้า ผู้ขาย วัตถุดิบ (แก้ไข 12/12/2569): ค้นหา + เรียงแบบ ใช้บ่อย / ล่าสุด / ★ ปักหมุด / ทั้งหมด.
+@* หน้าต่างเลือก ลูกค้า สินค้า ผู้ขาย วัตถุดิบ (แก้ไข 12/12/2569): ค้นหา + เรียงแบบ ใช้บ่อย / ล่าสุด / ★ ปักหมุด / ทั้งหมด;
+   หมวดตามรหัสนำหน้า (วัตถุดิบ) และปุ่มแสดงเพิ่มทีละ 200 (15/12/2569).
    ลูกศรขึ้นลงเลื่อนแถว, Enter = เลือก, Esc = ปิด; ★ ปักหมุดเก็บไว้ในเครื่องนี้ แยกตามผู้ใช้. *@
 <MudDialog Class="pick-dialog" ContentClass="pick-dialog-content">
     <TitleContent>
@@ -18,6 +19,15 @@
             <MudChip T="string" Class="@Tab(PickSort.Pinned)" OnClick="() => SortBy(PickSort.Pinned)">★ ปักหมุด (@pinned.Count)</MudChip>
             <MudChip T="string" Class="@Tab(PickSort.All)" OnClick="() => SortBy(PickSort.All)">ทั้งหมด (@(items?.Count ?? 0))</MudChip>
         </div>
+        @if (groups.Count > 1)
+        {
+            <div class="pick-groups" title="หมวดตามรหัสนำหน้า — กดอีกครั้งเพื่อดูทุกหมวด">
+                @foreach (var (g, n) in groups)
+                {
+                    <button type="button" class="pick-group @(g == group ? "on" : "")" @onclick="() => GroupBy(g)">@g <small>@n.ToString("N0")</small></button>
+                }
+            </div>
+        }
         <div class="pick-list">
             @if (items is null)
             {
@@ -44,7 +54,12 @@
                 }
                 @if (shownOf > rows.Count)
                 {
-                    <div class="pick-more">แสดง @rows.Count.ToString("N0") จาก @shownOf.ToString("N0") รายการ — พิมพ์เพื่อค้นหาเพิ่ม</div>
+                    <div class="pick-more">
+                        แสดง @rows.Count.ToString("N0") จาก @shownOf.ToString("N0") รายการ
+                        <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Primary" Class="pick-more-button" OnClick="ShowMore">
+                            แสดงเพิ่มอีก @Math.Min(MaxRows, shownOf - rows.Count).ToString("N0")
+                        </MudButton>
+                    </div>
                 }
             }
         </div>
@@ -61,6 +76,8 @@
     /// <summary>Where this user's ★ are kept in the browser ("user:customer").</summary>
     [Parameter] public string PinKey { get; set; } = "";
     [Parameter] public Func<Task<IReadOnlyList<PickItem<T>>>> Load { get; set; } = default!;
+    /// <summary>The code prefixes to offer as หมวด (PickGroups); none = no หมวด row.</summary>
+    [Parameter] public Func<Task<IReadOnlyList<string>>>? LoadGroups { get; set; }
 
     private readonly string id = $"pick-{Guid.NewGuid():N}";
     private IReadOnlyList<PickItem<T>>? items;
@@ -68,11 +85,20 @@
     private HashSet<string> pinned = [];
     private PickSort sort = PickSort.Frequent;
     private string? text;
-    private int active, shownOf;
+    private int active, shownOf, limit = MaxRows;
+    private Dictionary<PickItem<T>, string> groupOf = new();
+    private IReadOnlyList<(string Group, int Count)> groups = [];
+    private string? group;
 
     protected override async Task OnInitializedAsync()
     {
         items = await Load();
+        if (LoadGroups is not null)
+        {
+            var prefixes = await LoadGroups();
+            groupOf = items.ToDictionary(i => i, i => PickGroups.Of(i.Code, prefixes));
+            groups = PickGroups.Count(groupOf.Values);
+        }
         Arrange();
     }
 
@@ -87,15 +113,22 @@
 
     private void SortBy(PickSort tab) { sort = tab; Arrange(); }
 
+    private void GroupBy(string g) { group = group == g ? null : g; Arrange(); }
+
+    private void ShowMore() { limit += MaxRows; Arrange(keepPlace: true); }
+
     private void TextChanged(string? value) { text = value; Arrange(); }
 
-    private void Arrange()
+    /// <param name="keepPlace">แสดงเพิ่ม: keep the rows shown and the one picked; otherwise back to the first 200.</param>
+    private void Arrange(bool keepPlace = false)
     {
         if (items is null) return;
-        var all = PickList.Arrange(items, text, sort, pinned).ToList();
+        if (!keepPlace) limit = MaxRows;
+        var source = group is null ? items : items.Where(i => groupOf.GetValueOrDefault(i) == group);
+        var all = PickList.Arrange(source, text, sort, pinned).ToList();
         shownOf = all.Count;
-        rows = all.Take(MaxRows).ToList();
-        active = 0;
+        rows = all.Take(limit).ToList();
+        if (!keepPlace) active = 0;
     }
 
     private void Choose(PickItem<T> row) => Dialog.Close(DialogResult.Ok(row.Value));
