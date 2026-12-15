@@ -47,7 +47,7 @@ public sealed class LeaveRegistry(HrDbContext db, TimeProvider clock, IPayAccess
         LeaveQuotaCheck? quota = null;
         var (to, fromTime, toTime) = (input.ToDate!.Value, input.FromTime ?? DefaultFromTime, input.ToTime ?? DefaultToTime);
         var keyedChanged = row is null || amountChanged || row.FromDate != from || row.ToDate != to || row.FromTime != fromTime || row.ToTime != toTime;
-        if (keyedChanged && await OverAsync(employee, from, to, fromTime, toTime, days, type, row?.Id) is { } over)
+        if (keyedChanged && await OverAsync(employee, from, to, fromTime, toTime, days, type, row?.Id, input.Paid == true) is { } over)
             return new(ServiceResult.Fail(over.Message!), over);
         if (input.Paid is { } paid && (paidChanged || (paid && keyedChanged)))
         {
@@ -97,12 +97,13 @@ public sealed class LeaveRegistry(HrDbContext db, TimeProvider clock, IPayAccess
         var code = type.Trim();
         if (await db.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.Id == employeeId) is not { } employee) return null;
         var end = to is { } t && t >= start ? t : start;
-        return await OverAsync(employee, start, end, fromTime ?? DefaultFromTime, toTime ?? DefaultToTime, days.Value, code, exceptId);
+        return await OverAsync(employee, start, end, fromTime ?? DefaultFromTime, toTime ?? DefaultToTime, days.Value, code, exceptId, asPaid: true);
     }
 
     /// <summary>
     /// The ได้ค่าแรง a new row starts with: Y while Y would be taken; N for ลาคลอด whose paid days are used up while the days
-    /// still fit; otherwise blank (also while something is not keyed yet). Writes nothing.
+    /// still fit, and (15/12/2569) N for any other limited type past its right — ลาเกินสิทธิ์ ไม่ได้ค่าแรง; otherwise blank (also while
+    /// something is not keyed yet). Writes nothing.
     /// </summary>
     public async Task<bool?> DefaultPaidAsync(int employeeId, DateOnly? from, double? days, string? type, DateOnly? to = null)
     {
@@ -110,6 +111,7 @@ public sealed class LeaveRegistry(HrDbContext db, TimeProvider clock, IPayAccess
         if (await db.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.Id == employeeId) is not { } employee) return null;
         var (code, end) = (type.Trim(), to is { } t && t >= start ? t : start);
         if ((await CheckAsync(employee, start, end, days.Value, code, true, null)).CanSave) return true;
+        if (code != LeaveTypes.Maternity && LeaveQuota.Limits.Any(l => l.Types.Contains(code))) return false;
         if (code != LeaveTypes.Maternity || !(await CheckAsync(employee, start, end, days.Value, code, false, null)).CanSave) return null;
         var birth = await BirthAsync(employeeId, start, end, null);
         return birth.PaidDays >= (await new LeaveEntitlementRegistry(db).OnAsync(birth.Start)).Maternity ? false : null;
@@ -120,10 +122,17 @@ public sealed class LeaveRegistry(HrDbContext db, TimeProvider clock, IPayAccess
     /// dates and times (<see cref="LeaveDayCounter"/>, 1 ชม. = 0.125 วัน), so a smaller จำนวนวัน typed over them does not get
     /// more hours through. Null when it fits or the type has no limit.
     /// </summary>
+    /// <param name="asPaid">15/12/2569: a row keyed ไม่ได้ค่าแรง (N) past the right is kept — ลาเกินสิทธิ์ ไม่ได้ค่าแรง; only ลาคลอด's days in all stay a hard limit.</param>
     private async Task<LeaveQuotaCheck?> OverAsync(Employee employee, DateOnly from, DateOnly to, TimeOnly fromTime, TimeOnly toTime,
-        double days, string type, int? exceptId)
+        double days, string type, int? exceptId, bool asPaid)
     {
         if (!LeaveQuota.Limits.Any(l => l.Types.Contains(type))) return null;
+        if (type != LeaveTypes.Maternity && !asPaid)
+        {
+            // past the right is fine as N, but ลาพักร้อน before the first year has no right at all, Y or N
+            var right = await CheckAsync(employee, from, to, days, type, true, exceptId);
+            return right.Message == LeaveQuota.NoVacationMessage ? right : null;
+        }
         var paid = type != LeaveTypes.Maternity; // ลาคลอด past its paid days may still be taken unpaid
         var check = await CheckAsync(employee, from, to, days, type, paid, exceptId);
         if (!check.CanSave) return check;

@@ -30,9 +30,9 @@
 
 @if (summary is not null)
 {
-    <MudSimpleTable Dense="true" Bordered="true" Style="max-width:40rem">
+    <MudSimpleTable Dense="true" Bordered="true" Style="max-width:50rem">
         <thead>
-            <tr><th>สิทธิ์การลา (หักทั้งได้และไม่ได้ค่าแรง)</th><th style="text-align:right">ใช้ไป</th><th style="text-align:right">สิทธิ์</th><th style="text-align:right">คงเหลือ</th></tr>
+            <tr><th>สิทธิ์การลา (หักทั้งได้และไม่ได้ค่าแรง)</th><th style="text-align:right">ใช้ไป</th><th style="text-align:right">สิทธิ์</th><th style="text-align:right">คงเหลือ</th><th style="text-align:right">ลาเกินสิทธิ์ (ไม่ได้ค่าแรง)</th></tr>
         </thead>
         <tbody>
             @foreach (var q in summary.Quotas)
@@ -48,7 +48,13 @@
                         }
                         else
                         {
-                            <MudText Typo="Typo.body2" Color="@(q.Left < 0 ? Color.Error : q.Left > 0 ? Color.Success : Color.Default)">@Days(q.Left)</MudText>
+                            <MudText Typo="Typo.body2" Color="@(q.Left > 0 ? Color.Success : Color.Default)">@Days(Math.Max(0, q.Left ?? 0))</MudText>
+                        }
+                    </td>
+                    <td style="text-align:right">
+                        @if (q.Over is { } over)
+                        {
+                            <MudText Typo="Typo.body2" Color="@(over > 0 ? Color.Error : Color.Default)">@Days(over)</MudText>
                         }
                     </td>
                 </tr>
@@ -122,7 +128,7 @@
 <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mt-2">
     <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="AddRow"
                Disabled="busy || editing is not null">เพิ่มการลา</MudButton>
-    <MudText Typo="Typo.caption">คลิกแถวเพื่อแก้ · การลาใหม่ที่ยังอยู่ในสิทธิ์ "ได้ค่าแรง" เป็น Y ให้เอง ลาคลอดที่ได้ค่าแรงครบแล้วเป็น N ให้เอง กด ✓ เพื่อบันทึก (หรือเลือก "ได้ค่าแรง" เองจะบันทึกทันที) · จำนวนวันคำนวณจากวันที่และเวลา ไม่นับวันหยุด ยกเว้นลาคลอดนับทุกวัน ถ้าครั้งเดียวคร่อมสิทธิ์ได้ค่าแรง ให้แยกเป็นแถว Y และแถว N (0.125 = 1 ชม.)</MudText>
+    <MudText Typo="Typo.caption">คลิกแถวเพื่อแก้ · การลาใหม่ที่ยังอยู่ในสิทธิ์ "ได้ค่าแรง" เป็น Y ให้เอง ลาเกินสิทธิ์และลาคลอดที่ได้ค่าแรงครบแล้วเป็น N (ไม่ได้ค่าแรง) ให้เอง กด ✓ เพื่อบันทึก (หรือเลือก "ได้ค่าแรง" เองจะบันทึกทันที) · จำนวนวันคำนวณจากวันที่และเวลา ไม่นับวันหยุด ยกเว้นลาคลอดนับทุกวัน ถ้าครั้งเดียวคร่อมสิทธิ์ได้ค่าแรง ให้แยกเป็นแถว Y และแถว N (0.125 = 1 ชม.)</MudText>
 </MudStack>
 @if (moved > 0)
 {

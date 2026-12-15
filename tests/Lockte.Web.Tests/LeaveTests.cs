@@ -217,7 +217,7 @@ public sealed class LeaveTests(LocalDbFixture db)
         Assert.Single(await ListAsync(employee));
     }
 
-    [Theory] // แก้ครั้งที่ 19: every limited type is warned and refused past its limit
+    [Theory] // แก้ครั้งที่ 19: every limited type is warned and refused ได้ค่าแรง past its limit; 15/12/2569: kept as ไม่ได้ค่าแรง (N)
     [InlineData("1", "ลากิจ", 6)]
     [InlineData("2", "ลาป่วย", 30)]
     [InlineData("3", "ลาป่วย", 30)]
@@ -233,8 +233,12 @@ public sealed class LeaveTests(LocalDbFixture db)
 
         Assert.Equal(new LeaveQuotaCheck(false, LeaveQuotaTests.Over(name, limit, 0, limit + 0.125)), warning);
         Assert.False((await SaveAsync(Leave(employee, Day(6, 1), limit + 0.125, type, true))).Save.Succeeded);
-        Assert.False((await SaveAsync(Leave(employee, Day(6, 1), limit + 0.125, type, false))).Save.Succeeded);
         Assert.Empty(await ListAsync(employee));
+        Assert.True((await SaveAsync(Leave(employee, Day(6, 1), limit + 0.125, type, false))).Save.Succeeded);
+        var line = (await SummaryAsync(employee)).Quotas.Single(q => q.Name == name);
+        Assert.Equal(limit + 0.125, line.Used);
+        Assert.Equal(Math.Max(0, line.Used - line.Limit), line.Over);
+        Assert.True(line.Over > 0);
     }
 
     [Fact] // แก้ครั้งที่ 19: the จำนวนวัน fits but the hours of the times do not
@@ -268,8 +272,9 @@ public sealed class LeaveTests(LocalDbFixture db)
         Assert.Equal(new LeaveQuotaCheck(true, Saved), unpaid.Quota); // changing to N alone is never refused
         row = (await ListAsync(employee)).Single(r => r.Id == id);
         var longer = await SaveAsync(Leave(employee, Day(5, 1), 4.5, "1", false) with { Id = id, RowVersion = row.RowVersion });
-        Assert.False(longer.Quota!.CanSave); // แก้ครั้งที่ 19: more than what is left, also as N
-        Assert.Equal(((bool?)false, 4.0), (row.Paid, row.Days));
+        Assert.True(longer.Save.Succeeded); // 15/12/2569: more than what is left is kept as N (ลาเกินสิทธิ์ ไม่ได้ค่าแรง)
+        row = (await ListAsync(employee)).Single(r => r.Id == id);
+        Assert.Equal(((bool?)false, 4.5), (row.Paid, row.Days));
     }
 
     [Theory] // every leave uses the right of its type, whether ได้ค่าแรง is Y, N or not chosen yet
@@ -296,7 +301,7 @@ public sealed class LeaveTests(LocalDbFixture db)
 
         Assert.True(await PaidAsync(1, "1"));
         Assert.True(await PaidAsync(1, "5"));    // no limit
-        Assert.Null(await PaidAsync(2, "1"));    // over what is left
+        Assert.False(await PaidAsync(2, "1"));   // over what is left: ลาเกินสิทธิ์ ไม่ได้ค่าแรง (15/12/2569)
         Assert.Null(await PaidAsync(1, "8"));    // never paid
         Assert.Null(await PaidAsync(1, "4"));    // ลาคลอด of a man
         Assert.Null(await PaidAsync(null, "1"));
