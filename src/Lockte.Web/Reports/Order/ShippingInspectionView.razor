@@ -1,57 +1,130 @@
 @* รายงานการตรวจสอบสินค้าที่จัดส่งให้ลูกค้า (สินค้าก่อนส่งให้ลูกค้า, WI-QA033-1/2547 ฉบับที่ 3), ระดับ B on A4 นอน: a strip for every customer delivered to in the range, three
-   to a page. Left: รหัสลูกค้า, ชื่อลูกค้า, วันที่ส่งใบสุ่ม, วันที่ตรวจสอบ (= วันที่ส่ง), ผลการตรวจสอบ ☐ ผ่าน ☐ ไม่ผ่าน, P-NCR เลขที่ — dotted lines to be filled in.
-   Right, Attribute Data: วันที่ส่งสินค้า, จำนวน n กล่อง (= Σกล่อง of the customer in RPT-07), จำนวนสุ่ม n กล่อง, จำนวนที่ยอมรับ 0 / ไม่ยอมรับ 1 กล่อง (fixed
-   as on the QA form), then the two defects (ไม่มีป้ายบ่งชี้ผลิตภัณฑ์, สภาพบรรจุภัณฑ์ไม่เรียบร้อย) × the result boxes 1-10 … 121-130 with "/" printed
-   in 1-10. The sample is min(boxes, 5), a guess from the samples. Ends with หมายเหตุ and the four sign boxes. *@
+   to a page. Left: รหัสลูกค้า, ชื่อลูกค้า, วันที่ส่งใบสุ่ม, วันที่ตรวจสอบ (both = วันที่ส่ง, as Access printed them), ผลการตรวจสอบ ☐ ผ่าน ☐ ไม่ผ่าน, P-NCR เลขที่ —
+   on dotted lines. Right, Attribute Data: วันที่ส่งสินค้า, จำนวน n กล่อง (= Σกล่อง of the customer in RPT-07), จำนวนสุ่ม n กล่อง, จำนวนที่ยอมรับ 0 / ไม่ยอมรับ 1 กล่อง
+   (fixed as on the QA form), then ค่าที่กำหนด (Specification) / ผลการตรวจสอบ, the result boxes 1-10 … 121-130 and the two defects (ไม่มีป้ายบ่งชี้ผลิตภัณฑ์,
+   สภาพบรรจุภัณฑ์ไม่เรียบร้อย) with "/" printed in 1-10. The sample is min(boxes, 5), a guess from the samples.
+   The layout of สินค้าก่อนส่งให้ลูกค้า.pdf (แก้ไข 15/12/2569): every page is a sheet of its own — "LOCKTE CO.,LTD." over the title with the document number on the
+   title line (the page header of แบบกลาง is off, and so is its footer: Access printed no date or page number), the strips as one ruled grid, and at the bottom of
+   every page หมายเหตุ beside the four sign boxes, their date row printed with the last day of the range. *@
+<style>
+    .qa { height: 178mm; display: flex; flex-direction: column; font-size: 13pt; line-height: 1.1 }
+    .qa:not(:last-child) { break-after: page }
+    .qa .head { text-align: center; margin-bottom: 2mm }
+    .qa .head .co { font-weight: bold; font-size: 13pt }
+    .qa .head .title { position: relative; font-size: 15pt }
+    .qa .head .no { position: absolute; right: 0; bottom: 0; font-size: 14pt }
+    .qa table { border-collapse: collapse; width: 100%; table-layout: fixed }
+    .qa td { border: 0.75pt solid #000; padding: 0 3pt; height: 5.9mm; white-space: nowrap; overflow: hidden; vertical-align: middle }
+    .qa td.l { border-top: 0; border-bottom: 0 }
+    .qa tr.s-top td { border-top: 0.75pt solid #000 }
+    .qa tr.s-bottom td { border-bottom: 0.75pt solid #000 }
+    .qa td.c { text-align: center }
+    .qa td.n { text-align: center; font-size: 12pt; padding: 0 }
+    .qa td.spec-top { border-bottom: 0 }
+    .qa td.spec-bottom { border-top: 0 }
+    .qa .line { display: flex; align-items: baseline }
+    .qa .fill { flex: 1; border-bottom: 1pt dotted #000; padding-left: 4mm; overflow: hidden }
+    .qa .dot { display: inline-block; border-bottom: 1pt dotted #000; text-align: center }
+    .qa .box { display: inline-block; width: 7mm; height: 4.4mm; border: 0.75pt solid #000; vertical-align: middle; margin: 0 2mm 0 6mm }
+    .qa .bottom { margin-top: auto }
+    .qa .sign td { text-align: center }
+    .qa .sign td.l { text-align: left }
+</style>
 @if (Report.Strips.Count == 0)
 {
-    <NoData />
+    <div class="qa" style="height:auto">
+        <div class="head">
+            <div class="co">LOCKTE CO.,LTD.</div>
+            <div class="title">@DeliveryReports.InspectionTitle<span class="no">@DocumentNumber</span></div>
+        </div>
+        <NoData />
+    </div>
 }
 else
 {
-    @for (var i = 0; i < Report.Strips.Count; i++)
+    foreach (var page in Report.Strips.Chunk(PerPage))
     {
-        var strip = Report.Strips[i];
-        <table style="margin-bottom:5mm;@(i % 3 == 2 ? "page-break-after:always;" : "")break-inside:avoid">
-            <colgroup><col style="width:50%" /><col style="width:50%" /></colgroup>
-            <tbody>
-                <tr>
-                    <td style="vertical-align:top">
-                        <div>รหัสลูกค้า <u>&emsp;@strip.CustomerCode&emsp;</u></div>
-                        <div>ชื่อลูกค้า <u>&emsp;@strip.CustomerName&emsp;</u></div>
-                        <div>วันที่ส่งใบสุ่ม ..........................</div>
-                        <div>วันที่ตรวจสอบ <u>&emsp;@ReportText.Date(strip.DeliveryDate)&emsp;</u></div>
-                        <div>ผลการตรวจสอบ&emsp;☐ ผ่าน&emsp;☐ ไม่ผ่าน</div>
-                        <div>P-NCR เลขที่ ..........................</div>
-                    </td>
-                    <td style="vertical-align:top">
-                        <div><b>Attribute Data</b></div>
-                        <div>วันที่ส่งสินค้า @ReportText.Date(strip.DeliveryDate)&emsp;จำนวน @strip.Boxes กล่อง&emsp;จำนวนสุ่ม @strip.Sample กล่อง</div>
-                        <div>จำนวนที่ยอมรับ 0&emsp;ไม่ยอมรับ 1 กล่อง</div>
-                        <table style="margin-top:2mm">
-                            <thead>
-                                <tr><th></th>@foreach (var range in Ranges) { <th class="num">@range</th> }</tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var defect in Defects)
-                                {
-                                    <tr><td>@defect</td>@for (var c = 0; c < Ranges.Length; c++) { <td class="num">@(c == 0 ? "/" : "")</td> }</tr>
-                                }
-                            </tbody>
-                        </table>
-                    </td>
-                </tr>
-            </tbody>
-        </table>
+        <div class="qa">
+            <div class="head">
+                <div class="co">LOCKTE CO.,LTD.</div>
+                <div class="title">@DeliveryReports.InspectionTitle<span class="no">@DocumentNumber</span></div>
+            </div>
+            <table>
+                <colgroup>
+                    <col style="width:25.7%" /><col style="width:25.3%" />
+                    @for (var c = 0; c < Ranges.Length; c++) { <col style="width:3.77%" /> }
+                </colgroup>
+                <tbody>
+                    @foreach (var strip in page)
+                    {
+                        var date = ReportText.Date(strip.DeliveryDate);
+                        <tr class="s-top">
+                            <td class="l"><div class="line">รหัสลูกค้า<span class="fill">@strip.CustomerCode</span></div></td>
+                            <td colspan="14" class="c">Attribute Data</td>
+                        </tr>
+                        <tr>
+                            <td class="l"><div class="line">ชื่อลูกค้า<span class="fill">@strip.CustomerName</span></div></td>
+                            <td><div class="line">วันที่ส่งสินค้า<span class="dot" style="width:17mm">@date</span>&ensp;จำนวน<span class="fill" style="text-align:center;padding:0">@strip.Boxes</span>กล่อง</div></td>
+                            <td colspan="4" class="c">จำนวนสุ่ม<span class="dot" style="width:12mm">@strip.Sample</span> กล่อง</td>
+                            <td colspan="4" class="c">จำนวนที่ยอมรับ&emsp;0&emsp;กล่อง</td>
+                            <td colspan="5" class="c">จำนวนที่ไม่ยอมรับ&emsp;1&emsp;กล่อง</td>
+                        </tr>
+                        <tr>
+                            <td class="l"><div class="line">วันที่ส่งใบสุ่ม<span class="fill">@date</span></div></td>
+                            <td class="c spec-top">ค่าที่กำหนด</td>
+                            <td colspan="13" class="c">ผลการตรวจสอบ</td>
+                        </tr>
+                        <tr>
+                            <td class="l"><div class="line">วันที่ตรวจสอบ<span class="fill">@date</span></div></td>
+                            <td class="c spec-bottom">(Specification)</td>
+                            @foreach (var range in Ranges) { <td class="n">@range</td> }
+                        </tr>
+                        <tr>
+                            <td class="l">ผลการตรวจสอบ<span class="box"></span>ผ่าน<span class="box"></span>ไม่ผ่าน</td>
+                            <td>@Defects[0]</td>
+                            @for (var c = 0; c < Ranges.Length; c++) { <td class="n">@(c == 0 ? "/" : "")</td> }
+                        </tr>
+                        <tr class="s-bottom">
+                            <td class="l"><div class="line">P-NCR เลขที่<span class="fill" style="flex:0 0 32mm"></span></div></td>
+                            <td>@Defects[1]</td>
+                            @for (var c = 0; c < Ranges.Length; c++) { <td class="n">@(c == 0 ? "/" : "")</td> }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <table class="bottom sign">
+                <colgroup><col style="width:25.7%" />@foreach (var _ in SignLabels) { <col style="width:18.575%" /> }</colgroup>
+                <tbody>
+                    <tr class="s-top">
+                        <td class="l"><div class="line">หมายเหตุ<span class="fill"></span></div></td>
+                        @foreach (var label in SignLabels) { <td>@label</td> }
+                    </tr>
+                    <tr>
+                        <td class="l" style="vertical-align:top"><div class="line" style="height:5mm"><span class="fill"></span></div><div class="line" style="height:5mm"><span class="fill"></span></div></td>
+                        @foreach (var _ in SignLabels) { <td style="height:12mm"></td> }
+                    </tr>
+                    <tr class="s-bottom">
+                        <td class="l"><div class="line"><span class="fill"></span></div></td>
+                        @foreach (var _ in SignLabels) { <td>@ReportText.Date(Report.To)</td> }
+                    </tr>
+                </tbody>
+            </table>
+        </div>
     }
-    <p>หมายเหตุ ...........................................................................................................................................</p>
-    <Lockte.Web.Reports.Hr.SignatureBoxes Labels="@(["ผู้ตรวจสอบ", "หัวหน้าแผนกประกันคุณภาพ", "ผู้จัดการฝ่ายประกันคุณภาพ", "ผู้จัดการฝ่ายสโตร์"])" />
 }
 
 @code {
     [Parameter, EditorRequired] public ShippingInspectionReport Report { get; set; } = null!;
 
+    /// <summary>เลขเอกสารควบคุม (WI-QA033-1/2547 ฉบับที่ 3, master data #52), on the title line of every page.</summary>
+    [Parameter] public string? DocumentNumber { get; set; }
+
+    /// <summary>Strips on a page, as Access printed them.</summary>
+    public const int PerPage = 3;
+
     private static readonly string[] Ranges = [.. Enumerable.Range(0, 13).Select(i => $"{i * 10 + 1}-{i * 10 + 10}")];
 
     private static readonly string[] Defects = ["ไม่มีป้ายบ่งชี้ผลิตภัณฑ์", "สภาพบรรจุภัณฑ์ไม่เรียบร้อย"];
+
+    private static readonly string[] SignLabels = ["ผู้ตรวจสอบ", "หัวหน้าแผนกประกันคุณภาพ", "ผู้จัดการฝ่ายประกันคุณภาพ", "ผู้จัดการฝ่ายสโตร์"];
 }

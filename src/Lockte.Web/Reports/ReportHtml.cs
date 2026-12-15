@@ -20,9 +20,10 @@ public enum Paper
 /// <param name="PageFooter">The sheet's own left and right text at the very bottom of every page, in place of the print date and page number (#426).</param>
 /// <param name="FooterCenter">Text between the print date and the page number of the standard footer, on every page (UAT-46: the sign line of ใบรายงานการส่งสินค้า).</param>
 /// <param name="NumberBesideTitle">The Access layout of แผนการสอบเทียบ: เลขเอกสารควบคุม at the right on the level of the title line, not at the top of the page.</param>
+/// <param name="Header">False for a sheet that draws its own head on every page (WI-QA033: "LOCKTE CO.,LTD." over the title) — no company, title or number at the top, and the top margin as small as the bottom one.</param>
 /// <param name="Footer">False for a one-page sheet that prints no footer at all (no print date, no page number — #408 ใบขออนุมัติทำงานล่วงเวลา).</param>
 public sealed record ReportDocument(string Title, Paper Paper, string? DocumentNumber = null, bool Footer = true, bool DateAtTop = false, int? HeaderPt = null,
-    bool CompanyOnly = false, (string Left, string Right)? PageFooter = null, string? FooterCenter = null, bool NumberBesideTitle = false);
+    bool CompanyOnly = false, (string Left, string Right)? PageFooter = null, string? FooterCenter = null, bool NumberBesideTitle = false, bool Header = true);
 
 /// <summary>ท้ายหน้า: when it was printed and by whom (#40 แบบกลาง, #39 login).</summary>
 public sealed record PrintStamp(DateTimeOffset PrintedAt, string PrintedBy);
@@ -98,13 +99,16 @@ public static class ReportHtml
         font ??= ReportFonts.ThSarabunNew;
         var margin = $"font-family:'{font.Family}';font-size:12pt;";
         var css = new StringBuilder(font.FaceCss);
-        css.Append($"@page{{size:{PageSize(document.Paper)};margin:{MarginTop}mm {MarginSide}mm {MarginBottom}mm {MarginSide}mm;");
-        // #408: company bigger than the title, as the Access reports print them; the block sits a little lower (less padding under it)
-        css.Append($"@top-center{{content:{CssString(document.CompanyOnly ? Company : $"{Company}\n{document.Title}")};white-space:pre;text-align:center;vertical-align:bottom;"
-                   + $"font-family:'{font.Family}';font-size:{document.HeaderPt ?? TitleSizePt}pt;font-weight:bold;line-height:1.1;padding-bottom:2mm}}");
-        if (!string.IsNullOrWhiteSpace(document.DocumentNumber))
-            css.Append($"@top-right{{content:{CssString(document.DocumentNumber)};white-space:pre;text-align:right;{margin}"
-                       + (document.NumberBesideTitle ? "vertical-align:bottom;padding-bottom:2.5mm}" : "vertical-align:top;padding-top:6mm}"));
+        css.Append($"@page{{size:{PageSize(document.Paper)};margin:{(document.Header ? MarginTop : MarginBottom)}mm {MarginSide}mm {MarginBottom}mm {MarginSide}mm;");
+        if (document.Header)
+        {
+            // #408: company bigger than the title, as the Access reports print them; the block sits a little lower (less padding under it)
+            css.Append($"@top-center{{content:{CssString(document.CompanyOnly ? Company : $"{Company}\n{document.Title}")};white-space:pre;text-align:center;vertical-align:bottom;"
+                       + $"font-family:'{font.Family}';font-size:{document.HeaderPt ?? TitleSizePt}pt;font-weight:bold;line-height:1.1;padding-bottom:2mm}}");
+            if (!string.IsNullOrWhiteSpace(document.DocumentNumber))
+                css.Append($"@top-right{{content:{CssString(document.DocumentNumber)};white-space:pre;text-align:right;{margin}"
+                           + (document.NumberBesideTitle ? "vertical-align:bottom;padding-bottom:2.5mm}" : "vertical-align:top;padding-top:6mm}"));
+        }
         if (document.DateAtTop)
         {
             css.Append($"@top-left{{content:{CssString(PrintDate(stamp.PrintedAt))};{margin}vertical-align:middle;padding-top:6mm}}");
