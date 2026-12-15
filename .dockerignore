@@ -1,0 +1,19 @@
+# Only what `dotnet publish src/Lockte.Web` needs goes into the build context.
+**/bin/
+**/obj/
+**/node_modules/
+.git/
+.vs/
+.idea/
+out/
+tests/
+prototypes/
+specs/
+tools/
+source/
+**/*.accdb
+**/*.mdb
+**/.env
+deploy/docker/.env
+deploy/docker/fonts/
+deploy/docker/backups/

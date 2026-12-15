@@ -1,0 +1,9 @@
+# Plain HTTP on the factory network, as on IIS before. For HTTPS put the server's name instead of :80, e.g.
+#   lockte.example.local {
+#       tls internal
+#       reverse_proxy app:8080
+#   }
+# (tls internal = Caddy's own CA; install its root certificate on the PCs, or give Caddy the company certificate).
+:80 {
+	reverse_proxy app:8080
+}

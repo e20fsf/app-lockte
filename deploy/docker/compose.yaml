@@ -1,0 +1,73 @@
+# LOCKTE on one Ubuntu server: PostgreSQL + the web app + a reverse proxy + nightly backups.
+# Lives in the install folder (default ~/lockte) next to .env, Caddyfile, backup.sh, appsettings.Production.json,
+# fonts/ (Angsana New, supplied by the company) and backups/. Installed and updated by install.sh — see README.md.
+name: lockte
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lockte
+      POSTGRES_DB: lockte
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      TZ: Asia/Bangkok
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    command: ['postgres', '-c', 'shared_buffers=512MB', '-c', 'max_connections=200']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U lockte -d lockte']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    # no ports: only the app and the backup job reach it, on the compose network
+
+  app:
+    image: lockte-web:${LOCKTE_VERSION:?set by install.sh}
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      ConnectionStrings__Lockte: Host=db;Database=lockte;Username=lockte;Password=${POSTGRES_PASSWORD}
+      TZ: Asia/Bangkok
+    volumes:
+      - keys:/keys
+      - ./appsettings.Production.json:/app/appsettings.Production.json:ro
+      - ./fonts:/usr/local/share/fonts/lockte:ro
+    # no ports: the proxy forwards to app:8080
+
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+  backup:
+    image: postgres:17
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      PGHOST: db
+      PGUSER: lockte
+      PGDATABASE: lockte
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      TZ: Asia/Bangkok
+      BACKUP_AT: ${BACKUP_AT:-02:00}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
+    volumes:
+      - ./backup.sh:/backup.sh:ro
+      - ./backups:/backups
+    entrypoint: ['sh', '/backup.sh']
+
+volumes:
+  pgdata:
+  keys:
+  caddy-data:
+  caddy-config:
