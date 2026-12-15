@@ -35,6 +35,7 @@ builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddScoped<AuthenticationStateProvider, RevalidatingAuthStateProvider>();
 builder.Services.AddLockteAccounts(builder.Configuration);
 builder.Services.AddAuthorization(AuthPolicies.Configure);
+builder.Services.AddContainerHosting(builder.Configuration);
 
 builder.Services.AddOrgModule(connectionString);
 builder.Services.AddHrModule(connectionString);
@@ -64,6 +65,7 @@ if (args is ["seed-cash-fake"])
 if (app.Configuration.GetValue("Database:MigrateOnStartup", true))
     await LockteDatabase.MigrateAsync(app.Services);
 
+app.UseContainerHosting();
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);

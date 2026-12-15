@@ -106,12 +106,15 @@ public sealed class ReportFontResolver(IOptions<ReportOptions> options, ILogger<
     }
 }
 
-/// <summary>The fonts installed on this Windows machine (HKLM/HKCU Fonts registry names, as the Settings app lists them).</summary>
+/// <summary>
+/// The fonts installed on this machine: on Windows the HKLM/HKCU Fonts registry names (as the Settings app lists them);
+/// on Linux (the container) the families fontconfig knows (<c>fc-list</c>), which is where Chromium finds <c>local()</c> fonts.
+/// </summary>
 public static class InstalledFonts
 {
     public static bool Has(string family)
     {
-        if (!OperatingSystem.IsWindows()) return false;
+        if (!OperatingSystem.IsWindows()) return FontConfigHas(family);
         try
         {
             foreach (var hive in new[] { Microsoft.Win32.Registry.LocalMachine, Microsoft.Win32.Registry.CurrentUser })
@@ -122,5 +125,21 @@ public static class InstalledFonts
         }
         catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { /* treat as not installed */ }
         return false;
+    }
+
+    private static bool FontConfigHas(string family)
+    {
+        try
+        {
+            using var fcList = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("fc-list", ": family")
+            {
+                RedirectStandardOutput = true, UseShellExecute = false, StandardOutputEncoding = Encoding.UTF8,
+            });
+            if (fcList is null) return false;
+            var families = fcList.StandardOutput.ReadToEnd();
+            fcList.WaitForExit(5000);
+            return families.Contains(family, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) { return false; /* no fontconfig */ }
     }
 }

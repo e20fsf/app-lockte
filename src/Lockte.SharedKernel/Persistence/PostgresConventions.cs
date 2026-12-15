@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
@@ -24,6 +25,9 @@ public static class PostgresConventions
     private static readonly ValueConverter<byte[], uint> Xmin =
         new(v => v.Length == 4 ? BitConverter.ToUInt32(v, 0) : 0u, v => BitConverter.GetBytes(v));
 
+    private static readonly ValueComparer<byte[]> Bytes =
+        new((a, b) => a == null ? b == null : b != null && a.SequenceEqual(b), v => v.Aggregate(0, (h, x) => HashCode.Combine(h, x)), v => v.ToArray());
+
     public static void Apply(ModelBuilder modelBuilder)
     {
         modelBuilder.HasPostgresExtension(CaseInsensitiveText);
@@ -47,6 +51,6 @@ public static class PostgresConventions
     public static void MapRowVersion(Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder entity)
         => entity.Property(nameof(IAudited.RowVersion))
             .HasColumnName("xmin").HasColumnType("xid")
-            .HasConversion(Xmin)
+            .HasConversion(Xmin, Bytes)
             .IsRowVersion();
 }
