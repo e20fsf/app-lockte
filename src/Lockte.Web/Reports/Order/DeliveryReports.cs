@@ -119,9 +119,11 @@ public static class DeliveryReports
             => Pdf(http, await printer.PrintAsync<DeliveryScheduleView>(ScheduleTitle, Paper.A4Landscape,
                 new() { ["Report"] = await ScheduleAsync(orders) }, AccountClaims.DisplayNameOf(http.User), DocumentKeys.DeliverySchedule, ct), ScheduleTitle));
 
-        group.MapGet("/", async (DateOnly? from, DateOnly? to, HttpContext http, SalesDeliveryReportDirectory deliveries, ReportPrinter printer, CancellationToken ct)
+        // the number is printed on the แผนก line above the table (รายงานส่งออก2), not in the corner of the page
+        group.MapGet("/", async (DateOnly? from, DateOnly? to, HttpContext http, SalesDeliveryReportDirectory deliveries, DocumentNumberService numbers, ReportPrinter printer, CancellationToken ct)
             => HrAttendanceReports.Range(from, to) ?? Pdf(http, await printer.PrintAsync<DeliveryReportView>(DeliveryTitle, Paper.A4Landscape,
-                new() { ["Report"] = await DeliveryAsync(deliveries, from!.Value, to!.Value) }, AccountClaims.DisplayNameOf(http.User), DocumentKeys.DeliveryReport, ct), DeliveryTitle));
+                new() { ["Report"] = await DeliveryAsync(deliveries, from!.Value, to!.Value), ["DocumentNumber"] = await numbers.PrintedTextAsync(DocumentKeys.DeliveryReport) },
+                AccountClaims.DisplayNameOf(http.User), cancellationToken: ct), DeliveryTitle));
 
         group.MapGet("/inspection", async (DateOnly? from, DateOnly? to, HttpContext http, SalesDeliveryReportDirectory deliveries, ReportPrinter printer, CancellationToken ct)
             => HrAttendanceReports.Range(from, to) ?? Pdf(http, await printer.PrintAsync<ShippingInspectionView>(InspectionTitle, Paper.A4Landscape,
