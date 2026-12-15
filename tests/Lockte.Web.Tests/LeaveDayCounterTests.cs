@@ -95,4 +95,19 @@ public sealed class LeaveDayCounterTests(LocalDbFixture db)
     }
 
     private static void Ok(ServiceResult result) => Assert.True(result.Succeeded, string.Join(", ", result.Errors));
+
+    [Fact] // 15/12/2569: why จำนวนวัน is 0 — 20/12/2569 is a Sunday
+    public void A_range_of_only_holidays_says_which_holiday()
+    {
+        var sunday = new DateOnly(2026, 12, 20);
+        var newYear = new DateOnly(2026, 12, 31);
+        var weekly = new HashSet<DateOnly> { sunday, sunday.AddDays(-1) };
+        var holidays = new Dictionary<DateOnly, string?> { [newYear] = "วันสิ้นปี", [newYear.AddDays(-1)] = null };
+
+        Assert.Equal("วันหยุด (อาทิตย์)", LeaveDayCounter.HolidayNote(sunday, sunday, weekly, holidays));
+        Assert.Equal("วันหยุด: วันสิ้นปี", LeaveDayCounter.HolidayNote(newYear, newYear, weekly, holidays));
+        Assert.Equal("วันหยุดนักขัตฤกษ์", LeaveDayCounter.HolidayNote(newYear.AddDays(-1), newYear.AddDays(-1), weekly, holidays));
+        Assert.Equal("วันหยุดทั้งช่วง", LeaveDayCounter.HolidayNote(sunday.AddDays(-1), sunday, weekly, holidays));
+        Assert.Null(LeaveDayCounter.HolidayNote(sunday, sunday.AddDays(1), weekly, holidays)); // Monday is a working day
+    }
 }

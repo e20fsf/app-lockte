@@ -192,7 +192,7 @@
             FromTime = TimeText.Format(row.FromTime), ToTime = TimeText.Format(row.ToTime), Days = row.Days, Type = row.Type,
             Paid = row.Paid, Remark = row.Remark, DailyWage = Employee.DailyWage, RowVersion = row.RowVersion, // UAT-4 (#278): the wage comes from the employee master
         };
-        form.Days = await CalculateDaysAsync(form);
+        await CalculateAsync(form);
         if (form.Days != row.Days) await WarnOverAsync(form);
     }
 
@@ -213,7 +213,8 @@
         <DateRangePicker AsCells="true" @bind-From="f.FromDate" @bind-To="f.ToDate" OnChanged="() => DatesChangedAsync(f)" Style="min-width:8rem" />
         <td><TimeBox @bind-Text="f.FromTime" @bind-Text:after="() => RecalculateDaysAsync(f)" Choices="FromTimes" Style="min-width:5.5rem" /></td>
         <td><TimeBox @bind-Text="f.ToTime" @bind-Text:after="() => RecalculateDaysAsync(f)" Choices="ToTimes" Style="min-width:5.5rem" /></td>
-        <td><MudNumericField T="double?" Value="f.Days" ReadOnly="true" HideSpinButtons="true" Style="min-width:4.5rem" /></td>
+        <td><MudNumericField T="double?" Value="f.Days" ReadOnly="true" HideSpinButtons="true" Style="min-width:4.5rem"
+                                         HelperText="@f.HolidayNote" Class="@(f.HolidayNote is null ? null : "leave-holiday")" /></td>
         <td>
             <MudSelect T="string" @bind-Value="f.Type" @bind-Value:after="() => RecalculateDaysAsync(f)" Style="min-width:10rem">
                 @foreach (var sr in LeaveTypes.Codes)
@@ -237,12 +238,16 @@
         </td>
         <td></td>
         <td style="white-space:nowrap">
-            <MudIconButton Icon="@Icons.Material.Filled.Check" Color="Color.Primary" Size="Size.Small" Disabled="busy || DateRangeRule.IsInvalid(f.FromDate, f.ToDate)" OnClick="() => SaveAsync()" title="บันทึก" />
-            <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" Disabled="busy" OnClick="@(() => editing = null)" title="ยกเลิก" />
+            @* 15/12/2569: buttons with words in place of the bare ✓ ✕ icons *@
+            <div class="leave-row-actions">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Check"
+                           Disabled="busy || DateRangeRule.IsInvalid(f.FromDate, f.ToDate)" OnClick="() => SaveAsync()">บันทึก</MudButton>
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.Close" Disabled="busy" OnClick="@(() => editing = null)">ยกเลิก</MudButton>
             @if (f.Id is not null)
             {
-                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" Disabled="busy" OnClick="DeleteRowAsync" title="ลบแถวนี้" />
+                <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small" StartIcon="@Icons.Material.Filled.Delete" Disabled="busy" OnClick="DeleteRowAsync">ลบ</MudButton>
             }
+            </div>
         </td>
     </tr>;
 
@@ -263,7 +268,7 @@
 
     private async Task RecalculateDaysAsync(RowForm f)
     {
-        f.Days = await CalculateDaysAsync(f);
+        await CalculateAsync(f);
         await ChangedAsync(f);
     }
 
@@ -285,6 +290,14 @@
     /// จำนวนวัน from the dates and times: the days both counted without วันหยุดประจำสัปดาห์ and นักขัตฤกษ์, the half days from the times
     /// (<see cref="LeaveDayCounter"/>). Null while a date or time is missing or the dates are in the wrong order.
     /// </summary>
+    /// <summary>จำนวนวัน, and (15/12/2569) when it is 0 because the dates are วันหยุด, why — shown under the box.</summary>
+    private async Task CalculateAsync(RowForm f)
+    {
+        f.Days = await CalculateDaysAsync(f);
+        var (from, to, type) = (ToDateOnly(f.FromDate), ToDateOnly(f.ToDate), f.Type);
+        f.HolidayNote = f.Days is 0 ? await Services.RunAsync<LeaveDirectory, string?>(d => d.HolidayNoteAsync(from, to, type)) : null;
+    }
+
     private async Task<double?> CalculateDaysAsync(RowForm f)
     {
         if (!TimeText.TryParse(f.FromTime, out var fromTime) || !TimeText.TryParse(f.ToTime, out var toTime)) return null;
@@ -325,10 +338,11 @@
             return;
         }
         f.DailyWage = Employee.DailyWage; // UAT-4 (#278): never typed here
-        f.Days = await CalculateDaysAsync(f); // never typed either
+        await CalculateAsync(f); // never typed either
         if (f.Days is 0)
         {
-            Snackbar.Add("ช่วงวันที่และเวลานี้ไม่มีวันทำงาน (เป็นวันหยุด หรือเวลาไม่ถูกต้อง) จำนวนวันเป็น 0", Severity.Error);
+            Snackbar.Add(f.HolidayNote is { } holiday ? $"{holiday} — ไม่นับเป็นวันลา จำนวนวันเป็น 0"
+                : "ช่วงวันที่และเวลานี้ไม่มีวันทำงาน (เป็นวันหยุด หรือเวลาไม่ถูกต้อง) จำนวนวันเป็น 0", Severity.Error);
             return;
         }
         var input = new LeaveInput(f.Id, Employee.Id, ToDateOnly(f.RecordedOn), ToDateOnly(f.FromDate), ToDateOnly(f.ToDate), fromTime, toTime,
@@ -402,6 +416,8 @@
         public string? FromTime { get; set; }
         public string? ToTime { get; set; }
         public double? Days { get; set; }
+        /// <summary>Why <see cref="Days"/> is 0: the dates are วันหยุด ("วันหยุด (อาทิตย์)").</summary>
+        public string? HolidayNote { get; set; }
         public string? Type { get; set; }
         public bool? Paid { get; set; }
         /// <summary>The user picked ได้ค่าแรง: the default no longer applies.</summary>

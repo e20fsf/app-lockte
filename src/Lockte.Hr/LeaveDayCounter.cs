@@ -40,4 +40,21 @@ public static class LeaveDayCounter
         if (time > LunchStart) hours -= Math.Min((time - LunchStart).TotalHours, (LunchEnd - LunchStart).TotalHours);
         return Math.Clamp(hours, 0, HoursPerDay);
     }
+
+    private static readonly string[] ThaiDays = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
+
+    /// <summary>
+    /// Why the จำนวนวัน is 0 (15/12/2569): every date from <paramref name="start"/> to <paramref name="end"/> is a วันหยุด — "วันหยุด
+    /// (อาทิตย์)" for one วันหยุดประจำสัปดาห์, "วันหยุด: name" for one นักขัตฤกษ์, "วันหยุดทั้งช่วง" for more. Null when a working day is among them.
+    /// </summary>
+    public static string? HolidayNote(DateOnly start, DateOnly end, IReadOnlySet<DateOnly> weekly, IReadOnlyDictionary<DateOnly, string?> publicHolidays)
+    {
+        if (start > end) return null;
+        for (var d = start; d <= end; d = d.AddDays(1))
+            if (!weekly.Contains(d) && !publicHolidays.ContainsKey(d)) return null;
+        if (start != end) return "วันหยุดทั้งช่วง";
+        return publicHolidays.TryGetValue(start, out var name)
+            ? string.IsNullOrWhiteSpace(name) ? "วันหยุดนักขัตฤกษ์" : $"วันหยุด: {name.Trim()}"
+            : $"วันหยุด ({ThaiDays[(int)start.DayOfWeek]})";
+    }
 }

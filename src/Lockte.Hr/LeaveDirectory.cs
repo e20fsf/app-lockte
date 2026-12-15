@@ -22,6 +22,18 @@ public sealed class LeaveDirectory(HrDbContext db, TimeProvider clock, IPayAcces
     }
 
     /// <summary>
+    /// 15/12/2569: why a range counts 0 days — its dates are all วันหยุด (<see cref="LeaveDayCounter.HolidayNote"/>); null otherwise and
+    /// for ลาคลอด, which counts holidays.
+    /// </summary>
+    public async Task<string?> HolidayNoteAsync(DateOnly? from, DateOnly? to, string? type = null)
+    {
+        if (from is not { } start || to is not { } end || start > end || type?.Trim() == LeaveTypes.Maternity) return null;
+        var weekly = await db.WeeklyHolidays.AsNoTracking().Where(h => h.Date >= start && h.Date <= end).Select(h => h.Date).ToListAsync();
+        var holidays = await db.PublicHolidays.AsNoTracking().Where(h => h.Date >= start && h.Date <= end).Select(h => new { h.Date, h.Name }).ToListAsync();
+        return LeaveDayCounter.HolidayNote(start, end, weekly.ToHashSet(), holidays.GroupBy(h => h.Date).ToDictionary(g => g.Key, g => g.First().Name));
+    }
+
+    /// <summary>
     /// One employee's rows whose FROM_D is in <paramref name="year"/>, by FROM_D then entry — subform LEAVE1 of SCR-30
     /// (OrderBy FROM_D, id), which showed the legacy LEAVE table of the current year (one table for every year, #41).
     /// </summary>

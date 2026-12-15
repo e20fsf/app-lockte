@@ -353,3 +353,6 @@ summary.history-line:hover { background: color-mix(in srgb, var(--mud-palette-in
 
 /* บันทึกผลผลิต: a line whose values came from the line above and still wait for the user (LineCarry, 14/12/2569) */
 tr.prod-line-carried > td { background: color-mix(in srgb, var(--mud-palette-info) 9%, transparent); }
+.leave-holiday .mud-input-helper-text { color: var(--mud-palette-error); font-weight: 600; white-space: nowrap; }
+.leave-row-actions { display: flex; gap: .4rem; align-items: center; justify-content: flex-end; }
+.leave-row-actions .mud-button-root { min-width: 0; padding-inline: .75rem; }
