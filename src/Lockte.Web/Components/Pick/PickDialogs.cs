@@ -48,11 +48,12 @@ public sealed class PickDialogs(IDialogService dialogs, ScopedServices services,
             var list = await services.RunAsync<MaterialDirectory, IReadOnlyList<MaterialDto>>(d => d.SearchAsync(null, int.MaxValue));
             var usage = await services.RunAsync<PurchUsage, IReadOnlyDictionary<int, Usage>>(u => u.MaterialsAsync());
             return (IReadOnlyList<PickItem<MaterialDto>>)list.Select(m => new PickItem<MaterialDto>(m, m.Code, m.Name, Join(m.Unit, m.LatestSupplierName), usage.GetValueOrDefault(m.Id))).ToList();
-        });
+        }, () => services.RunAsync<MaterialDirectory, IReadOnlyList<string>>(d => d.GetGroupsAsync()));
 
     private static string Join(params string?[] parts) => string.Join(" · ", parts.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p!.Trim()));
 
-    private async Task<T?> OpenAsync<T>(string kind, string title, string placeholder, Func<Task<IReadOnlyList<PickItem<T>>>> load) where T : class
+    private async Task<T?> OpenAsync<T>(string kind, string title, string placeholder, Func<Task<IReadOnlyList<PickItem<T>>>> load,
+        Func<Task<IReadOnlyList<string>>>? loadGroups = null) where T : class
     {
         var parameters = new DialogParameters<PickDialog<T>>
         {
@@ -60,6 +61,7 @@ public sealed class PickDialogs(IDialogService dialogs, ScopedServices services,
             { d => d.Placeholder, placeholder },
             { d => d.PinKey, $"{user.UserName}:{kind}" },
             { d => d.Load, load },
+            { d => d.LoadGroups, loadGroups },
         };
         var options = new DialogOptions { CloseOnEscapeKey = true, CloseButton = true, MaxWidth = MaxWidth.Medium, FullWidth = true };
         var dialog = await dialogs.ShowAsync<PickDialog<T>>(title, parameters, options);

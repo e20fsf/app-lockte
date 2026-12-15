@@ -33,3 +33,21 @@ public static class PickList
         };
     }
 }
+
+/// <summary>
+/// หมวดของหน้าต่างเลือก (15/12/2569): a row's group is the longest of the code prefixes its รหัส starts with
+/// (วัตถุดิบ: กลุ่มรหัสวัตถุดิบ), or <see cref="Other"/>. Shown as รหัสนำหน้า until the groups have names.
+/// </summary>
+public static class PickGroups
+{
+    public const string Other = "อื่น ๆ";
+
+    public static string Of(string code, IReadOnlyList<string> prefixes)
+        => prefixes.Where(p => p.Length > 0 && code.StartsWith(p, StringComparison.OrdinalIgnoreCase)).MaxBy(p => p.Length) ?? Other;
+
+    /// <summary>The groups that have rows, by รหัสนำหน้า, with <see cref="Other"/> last.</summary>
+    public static IReadOnlyList<(string Group, int Count)> Count(IEnumerable<string> groupOfEachRow)
+        => groupOfEachRow.GroupBy(g => g)
+            .OrderBy(g => g.Key == Other).ThenBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => (g.Key, g.Count())).ToList();
+}
