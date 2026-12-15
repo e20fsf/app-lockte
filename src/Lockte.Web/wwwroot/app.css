@@ -356,3 +356,7 @@ tr.prod-line-carried > td { background: color-mix(in srgb, var(--mud-palette-inf
 .leave-holiday .mud-input-helper-text { color: var(--mud-palette-error); font-weight: 600; white-space: nowrap; }
 .leave-row-actions { display: flex; gap: .4rem; align-items: center; justify-content: flex-end; }
 .leave-row-actions .mud-button-root { min-width: 0; padding-inline: .75rem; }
+.order-no-expected { display: flex; align-items: center; gap: .5rem; min-height: 2.4rem; border-bottom: 1px solid var(--lk-line); }
+.order-no-value { font-size: 1.15rem; font-weight: 700; letter-spacing: .02em; }
+.order-no-help { color: var(--lk-muted); }
+.order-no-changed { text-align: center; font-size: 1.7rem; font-weight: 700; color: var(--mud-palette-error); border: 1px solid var(--mud-palette-error); border-radius: var(--lk-radius, 6px); padding: .4rem; margin: .5rem 0; }

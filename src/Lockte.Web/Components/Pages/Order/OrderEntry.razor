@@ -4,10 +4,12 @@
 @using Lockte.Prod
 @using Lockte.Sales
 @using Lockte.SharedKernel
+@using System.Net
 @inject ScopedServices Services
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
 @inject PickDialogs Picks
+@inject IDialogService Dialogs
 
 @* SCR-05 กรอก SALE ORDER: ODD1 (ใบใหม่, the number comes from SCR-04) and ODD11 (ใบเก่า / ใบสั่งของลูกค้า, the user types the number).
    Choosing the customer fills its name, เขตการขาย, เงื่อนไขการชำระเงิน and หมายเหตุ; the date sets กำหนดส่ง = วันที่ + 7; choosing a
@@ -47,8 +49,20 @@
                 }
                 else
                 {
-                    <MudTextField T="string" Value="@("ออกเลขอัตโนมัติเมื่อบันทึก")" ReadOnly="true" Disabled="true"
-                                  HelperText="@($"ได้เลขของเขต {TerritoryCode} ตอนกดพิมพ์หรือกลับเมนูเดิม")" />
+                    @* 15/12/2569: the number this order is expected to get (as on SCR-04), confirmed on save; told if it changed *@
+                    @if (expectedNo is not null)
+                    {
+                        <div class="order-no-expected">
+                            <span class="order-no-value">@expectedNo</span>
+                            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Text">ยังไม่ได้บันทึก</MudChip>
+                        </div>
+                        <MudText Typo="Typo.caption" Class="order-no-help">เลขที่ถัดไปของเขต @TerritoryCode — ยืนยันตอนบันทึก ถ้ามีคนใช้ก่อนจะได้เลขถัดไปและแจ้งให้ทราบ</MudText>
+                    }
+                    else
+                    {
+                        <MudTextField T="string" Value="@("ออกเลขอัตโนมัติเมื่อบันทึก")" ReadOnly="true" Disabled="true"
+                                      HelperText="@($"ได้เลขของเขต {TerritoryCode} ตอนกดพิมพ์หรือกลับเมนูเดิม")" />
+                    }
                 }
             </SideField>
         </MudItem>
@@ -187,6 +201,8 @@
     private DateTime? orderDate = DateTime.Today;
     private DateTime? deliveryDate = DateTime.Today.AddDays(7);
     private string orderNo = "";
+    /// <summary>ORDER ใหม่: the number shown before saving (SalesOrderDirectory.ProposeNumberAsync); null when the เขต has none yet.</summary>
+    private string? expectedNo;
     private string customerName = "";
     private string paymentTerms = "";
     private string remark = "";
@@ -207,6 +223,14 @@
         for (var i = 0; i < 5; i++) AddLine();
         // ODD1's Load: SALE_ID from SCR-04 (the user may change it). The number is taken on save, by the เขต of SCR-04.
         if (TerritoryCode is { } code) territoryId = territories.FirstOrDefault(t => t.Code == code)?.Id;
+        await ProposeAsync();
+    }
+
+    private async Task ProposeAsync()
+    {
+        if (TerritoryCode is not { } code) return;
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        expectedNo = await Services.RunAsync<SalesOrderDirectory, string?>(d => d.ProposeNumberAsync(code, today));
     }
 
     private void AddLine() => lines.Add(new LineForm());
@@ -345,6 +369,14 @@
             {
                 if (result.NextNumber is { } next) orderNo = next; // the number was taken meanwhile: offer the next one
                 return;
+            }
+            if (!own && expectedNo is { } expected && result.OrderNo is { } taken && taken != expected)
+            {
+                // 15/12/2569: someone saved the number shown first — say which number this order got
+                await Dialogs.ShowMessageBoxAsync("เลขที่ ORDER เปลี่ยน", (MarkupString)(
+                    $"<p>เลข <s>{WebUtility.HtmlEncode(expected)}</s> มีผู้ใช้อื่นบันทึกไปก่อนแล้ว<br/>ใบนี้บันทึกเป็นเลขใหม่</p>" +
+                    $"<div class=\"order-no-changed\">{WebUtility.HtmlEncode(taken)}</div>" +
+                    "<p class=\"order-no-help\">กรุณาใช้เลขนี้ในการอ้างอิง/เขียนบนเอกสาร</p>"), yesText: "รับทราบ");
             }
             Snackbar.Add($"บันทึก ORDER เลขที่ {result.OrderNo} แล้ว", Severity.Success);
             // "พิมพ์" goes on to the form พิมพ์ใบ sale order with this order chosen (BR-002 step 8); the other buttons back to the menu.
