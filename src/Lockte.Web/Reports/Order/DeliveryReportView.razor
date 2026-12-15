@@ -4,8 +4,8 @@
    (by วันที่ส่ง → เลขที่บิล) start at วันที่ส่ง, which is printed on every row as Access did; ที่ is the line of the bill (INV_SUF), 1 again at every bill —
    then "รวม n รายการ Σจำนวนเงิน Σกล่อง". At the end "รวมทั้งหมด Σจำนวนเงิน บิล n ใบ ลูกค้า n ราย SALE ORDER n ใบ Σกล่อง". กล่อง is printed in the
    totals only (Access had no box on a row; the box count of a bill was repeated on its lines — DeliveryReports.Boxes); a customer of code 40…
-   (งานรับจ้างผลิต) is shown the pieces and "ชิ้น" on its rows instead. The sign line ผู้รายงาน / หัวหน้าแผนก / ผู้จัดการฝ่าย is in the footer of every
-   page (DeliveryReports.DeliverySignLine). *@
+   (งานรับจ้างผลิต) is shown the pieces and "ชิ้น" on its rows instead. The sign line ผู้รายงาน / หัวหน้าแผนก / ผู้จัดการฝ่าย
+   (DeliveryReports.DeliverySignLine) is printed once, after the last row — on the last page only (แก้ไข 15/12/2569; it was in the footer of every page). *@
 <div class="sub" style="display:flex;justify-content:space-between;text-align:left">
     <span>แผนก <u>&ensp;สโตร์&ensp;</u></span>
     <span>ตั้งแต่วันที่ @ReportText.Date(Report.From)</span>
@@ -80,6 +80,7 @@ else
         </tbody>
     </table>
 }
+<div class="delivery-sign" style="margin-top:12mm;text-align:center;white-space:pre;break-inside:avoid">@DeliveryReports.DeliverySignLine</div>
 
 @code {
     [Parameter, EditorRequired] public DeliveryReport Report { get; set; } = null!;

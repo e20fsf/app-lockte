@@ -63,7 +63,7 @@ public static class DeliveryReports
     public static decimal Boxes(IEnumerable<DeliveryReportRow> rows)
         => rows.GroupBy(r => (r.DeliveryDate, r.InvoiceNo, r.OrderNo)).Sum(bill => bill.Where(r => r.Boxes is not null).Select(r => r.Boxes!.Value).Distinct().Sum());
 
-    /// <summary>The sign line at the foot of every page of ใบรายงานการส่งสินค้า, as รายงานส่งออก2 printed it (print-forms.md "เส้นจุดในบรรทัดท้ายหน้า").</summary>
+    /// <summary>The sign line of ใบรายงานการส่งสินค้า (print-forms.md "เส้นจุดในบรรทัดท้ายหน้า"), printed once after the last row — on the last page only (แก้ไข 15/12/2569).</summary>
     public const string DeliverySignLine = "ผู้รายงาน ..............................   หัวหน้าแผนก ..............................   ผู้จัดการฝ่าย ..............................";
 
     /// <summary>A sample of the boxes of a customer, at most 5 (🔍 min(กล่อง, 5) from the samples; the legacy formula is not recovered).</summary>
@@ -121,8 +121,7 @@ public static class DeliveryReports
 
         group.MapGet("/", async (DateOnly? from, DateOnly? to, HttpContext http, SalesDeliveryReportDirectory deliveries, ReportPrinter printer, CancellationToken ct)
             => HrAttendanceReports.Range(from, to) ?? Pdf(http, await printer.PrintAsync<DeliveryReportView>(DeliveryTitle, Paper.A4Landscape,
-                new() { ["Report"] = await DeliveryAsync(deliveries, from!.Value, to!.Value) }, AccountClaims.DisplayNameOf(http.User), DocumentKeys.DeliveryReport, ct,
-                footerCenter: DeliverySignLine), DeliveryTitle));
+                new() { ["Report"] = await DeliveryAsync(deliveries, from!.Value, to!.Value) }, AccountClaims.DisplayNameOf(http.User), DocumentKeys.DeliveryReport, ct), DeliveryTitle));
 
         group.MapGet("/inspection", async (DateOnly? from, DateOnly? to, HttpContext http, SalesDeliveryReportDirectory deliveries, ReportPrinter printer, CancellationToken ct)
             => HrAttendanceReports.Range(from, to) ?? Pdf(http, await printer.PrintAsync<ShippingInspectionView>(InspectionTitle, Paper.A4Landscape,
