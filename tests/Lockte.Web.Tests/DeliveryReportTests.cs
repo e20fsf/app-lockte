@@ -115,7 +115,7 @@ public sealed class DeliveryReportTests(LocalDbFixture db)
         Assert.Equal((4, 3100m, 7m, 3, 3), (report.Rows, report.Amount, report.Boxes, report.Invoices, report.Orders));
 
         var html = await HtmlAsync<DeliveryReportView>(report);
-        Assert.Contains("รวม 3 รายการ", html);
+        Assert.Contains("<td><b>รวม</b></td><td colspan=\"3\">3 รายการ</td>", html);
         Assert.Contains("รวมทั้งหมด", html);
         Assert.Contains("บิล 3 ใบ", html);
         Assert.Contains("SALE ORDER 3 ใบ", html);
@@ -138,13 +138,38 @@ public sealed class DeliveryReportTests(LocalDbFixture db)
         Assert.Equal((4, 3m), (group.Rows.Count, group.Boxes)); // 2 (repeated on the 3 lines of bill 0200001) + 1
         Assert.Equal(3m, report.Boxes);
         var html = await HtmlAsync<DeliveryReportView>(report);
-        foreach (var head in new[] { "<th>รหัส</th><th>ชื่อลูกค้า</th><th>วันที่ส่ง</th>", "ที่</th>", "ชื่อสินค้า", "จำนวน</th>", "ราคา", "จำนวนเงิน", "ใบORDER", "เลขที่บิล", "LOT NO.", "กล่อง" })
+        foreach (var head in new[] { "<th>รหัส</th><th>ชื่อลูกค้า</th><th>วันที่ส่ง</th><th></th><th>รหัส</th>", "ชื่อสินค้า", "จำนวน</th>", "ราคา", "จำนวนเงิน", "ใบORDER", "เลขที่บิล", "LOT NO.", "กล่อง" })
             Assert.Contains(head, html);
         Assert.Contains("แผนก", html);
         Assert.Contains("สโตร์", html);
         Assert.Equal(3, System.Text.RegularExpressions.Regex.Matches(html, System.Text.RegularExpressions.Regex.Escape(ReportText.Date(month.AddDays(5)))).Count);
-        Assert.Contains("<td class=\"num\">3</td>", html); // ที่ of the third line of the bill
-        Assert.Contains("รวม 4 รายการ", html);
+        Assert.Contains("<td class=\"num u\">3</td>", html); // ที่ of the third line of the bill
+        Assert.Contains(">4 รายการ<", html);
+    }
+
+    [Fact] // แก้ไข 15/12/2569 (รายงานส่งออก2.pdf): the แผนก line with the document number in the head that repeats on every page; the table framed; a line above
+           // every customer; the last row of a customer underlined; รวมทั้งหมด over a double line
+    public async Task The_delivery_report_is_laid_out_as_the_access_pdf()
+    {
+        var f = await NewSetupAsync();
+        var month = NewMonth();
+        var order = await OrderAsync(f, $"{f.TerritoryCode}-72-0001", f.Customer, month, month.AddDays(10), L(f.Product, 10, 2m), L(f.Product, 20, 3m));
+        await DeliverAsync(order, month.AddDays(6), "0100010", 10, 1, line: 1);
+        await DeliverAsync(order, month.AddDays(6), "0100010", 20, 1, line: 2);
+        var report = await AsAsync(s => DeliveryReports.DeliveryAsync(s.Get<SalesDeliveryReportDirectory>(), month, month.AddMonths(1).AddDays(-1)));
+
+        var html = System.Net.WebUtility.HtmlDecode(await ReportBody.RenderAsync<DeliveryReportView>(new() { ["Report"] = report, ["DocumentNumber"] = "WI-ST005-1/2551 ฉบับที่2" }));
+
+        var head = html[html.IndexOf("<thead>", StringComparison.Ordinal)..html.IndexOf("</thead>", StringComparison.Ordinal)];
+        Assert.Contains("<tr class=\"hd\">", head);
+        Assert.Contains("<b>แผนก</b><span class=\"dots\">สโตร์</span>", head);
+        Assert.Contains($"<b>ตั้งแต่วันที่</b>{ReportText.Date(month)}", head);
+        Assert.Contains("WI-ST005-1/2551 ฉบับที่2", head);
+        Assert.Contains("<table class=\"dr\">", html);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, "<tr class=\"cust\">"));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, "<tr class=\"last\">"));
+        Assert.Contains("<tr class=\"grand\">", html);
+        Assert.Contains("border-bottom: 3pt double", html);
     }
 
     [Fact] // UAT-46 / แก้ไข 15/12/2569: the sign line ผู้รายงาน / หัวหน้าแผนก / ผู้จัดการฝ่าย once, after the last row (the last page only), not in the footer

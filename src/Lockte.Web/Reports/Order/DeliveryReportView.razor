@@ -1,32 +1,59 @@
 @* RPT-07 ใบรายงานการส่งสินค้า (รายงานส่งออก2, WI-ST005-1/2551 ฉบับที่2), ระดับ B on A4 นอน, in the columns of the Access report (UAT-46):
    รหัส · ชื่อลูกค้า · วันที่ส่ง · ที่ · รหัส · ชื่อสินค้า · จำนวน + หน่วย · ราคา · จำนวนเงิน · ใบORDER · เลขที่บิล · LOT NO. · กล่อง.
-   Under "แผนก สโตร์  ตั้งแต่วันที่ …  ถึงวันที่ …", a group per customer — its head puts รหัส and ชื่อลูกค้า in their own columns, the rows under it
-   (by วันที่ส่ง → เลขที่บิล) start at วันที่ส่ง, which is printed on every row as Access did; ที่ is the line of the bill (INV_SUF), 1 again at every bill —
-   then "รวม n รายการ Σจำนวนเงิน Σกล่อง". At the end "รวมทั้งหมด Σจำนวนเงิน บิล n ใบ ลูกค้า n ราย SALE ORDER n ใบ Σกล่อง". กล่อง is printed in the
+   A group per customer — its head puts รหัส and ชื่อลูกค้า in their own columns, the rows under it (by วันที่ส่ง → เลขที่บิล) start at
+   วันที่ส่ง, which is printed on every row as Access did; ที่ is the line of the bill (INV_SUF), 1 again at every bill — then
+   "รวม n รายการ Σจำนวนเงิน Σกล่อง". At the end "รวมทั้งหมด Σจำนวนเงิน บิล n ใบ ลูกค้า n ราย SALE ORDER n ใบ Σกล่อง". กล่อง is printed in the
    totals only (Access had no box on a row; the box count of a bill was repeated on its lines — DeliveryReports.Boxes); a customer of code 40…
    (งานรับจ้างผลิต) is shown the pieces and "ชิ้น" on its rows instead. The sign line ผู้รายงาน / หัวหน้าแผนก / ผู้จัดการฝ่าย
-   (DeliveryReports.DeliverySignLine) is printed once, after the last row — on the last page only (แก้ไข 15/12/2569; it was in the footer of every page). *@
-<div class="sub" style="display:flex;justify-content:space-between;text-align:left">
-    <span>แผนก <u>&ensp;สโตร์&ensp;</u></span>
-    <span>ตั้งแต่วันที่ @ReportText.Date(Report.From)</span>
-    <span>ถึงวันที่ @ReportText.Date(Report.To)</span>
-    <span></span>
-</div>
+   (DeliveryReports.DeliverySignLine) is printed once, after the last row — on the last page only (แก้ไข 15/12/2569; it was in the footer of every page).
+   The layout of รายงานส่งออก2.pdf (แก้ไข 15/12/2569): "แผนก....สโตร์....  ตั้งแต่วันที่ …  ถึงวันที่ …  เลขเอกสาร" on every page above the table (the
+   number on that line, not in the corner of the page); the table in a frame (lines left, right, above and under the head); a line across the
+   page above every customer; the last row of a customer underlined from วันที่ส่ง to เลขที่บิล; the label of the head of ที่ is empty;
+   "รวม" bold, "n รายการ" and the sums plain; a double line under รวมทั้งหมด. *@
+<style>
+    table.dr { font-size: 12pt; line-height: 1.05 }
+    .dr th { font-size: 13pt; border-top: 1pt solid #000; border-bottom: 1pt solid #000; padding: 2pt 4pt }
+    .dr tr:not(.hd) > *:first-child { border-left: 1pt solid #000 }
+    .dr tr:not(.hd) > *:last-child { border-right: 1pt solid #000 }
+    /* the marks over Thai letters rise above the line box; with room above them they do not spill onto the page before (#408) */
+    .dr td { padding-top: 2pt }
+    /* the head repeated on the next page: room above its marks (ตั้ง, ที่) or Chromium paints them at the bottom of the page before */
+    .dr .hd td { border: 0; padding: 6pt 0 3pt; white-space: nowrap; font-size: 14pt }
+    .dr .hd b { margin-right: 6pt }
+    .dr .dots { display: inline-block; min-width: 26mm; border-bottom: 1pt dotted #000; text-align: center; font-weight: bold }
+    .dr .cust { break-after: avoid } /* a customer head not alone at the bottom of a page */
+    .dr .cust td { border-top: 0.75pt solid #000; padding-top: 3pt; padding-bottom: 3pt }
+    .dr .last td.u { border-bottom: 0.75pt solid #000 }
+    .dr .sum td { padding-bottom: 2pt }
+    .dr .grand td { border-top: 1pt solid #000; border-bottom: 3pt double #000; padding: 2pt 4pt }
+</style>
 @if (Report.Rows == 0)
 {
+    <div class="sub" style="display:flex;justify-content:space-between;text-align:left">
+        <span>แผนก <u>&ensp;สโตร์&ensp;</u></span>
+        <span>ตั้งแต่วันที่ @ReportText.Date(Report.From)</span>
+        <span>ถึงวันที่ @ReportText.Date(Report.To)</span>
+        <span>@DocumentNumber</span>
+    </div>
     <NoData />
 }
 else
 {
-    <table>
+    <table class="dr">
         <colgroup>
-            <col style="width:6%" /><col style="width:12%" /><col style="width:7%" /><col style="width:3%" /><col style="width:6%" /><col style="width:20%" />
-            <col style="width:5%" /><col style="width:3%" /><col style="width:5%" /><col style="width:8%" /><col style="width:8%" /><col style="width:7%" />
-            <col style="width:6%" /><col style="width:4%" />
+            <col style="width:6%" /><col style="width:12%" /><col style="width:7%" /><col style="width:2%" /><col style="width:5%" /><col style="width:18%" />
+            <col style="width:4%" /><col style="width:3%" /><col style="width:5%" /><col style="width:8%" /><col style="width:8%" /><col style="width:7%" />
+            <col style="width:11%" /><col style="width:4%" />
         </colgroup>
         <thead>
+            <tr class="hd">
+                <td colspan="3"><b>แผนก</b><span class="dots">สโตร์</span></td>
+                <td colspan="4"><b>ตั้งแต่วันที่</b>@ReportText.Date(Report.From)</td>
+                <td colspan="4"><b>ถึงวันที่</b>@ReportText.Date(Report.To)</td>
+                <td colspan="3" class="num">@DocumentNumber</td>
+            </tr>
             <tr>
-                <th>รหัส</th><th>ชื่อลูกค้า</th><th>วันที่ส่ง</th><th class="num">ที่</th><th>รหัส</th><th>ชื่อสินค้า</th><th class="num" colspan="2">จำนวน</th>
+                <th>รหัส</th><th>ชื่อลูกค้า</th><th>วันที่ส่ง</th><th></th><th>รหัส</th><th>ชื่อสินค้า</th><th class="num" colspan="2">จำนวน</th>
                 <th class="num">ราคา</th><th class="num">จำนวนเงิน</th><th>ใบORDER</th><th>เลขที่บิล</th><th>LOT NO.</th><th class="num">กล่อง</th>
             </tr>
         </thead>
@@ -34,54 +61,60 @@ else
             @foreach (var customer in Report.Customers)
             {
                 var pieces = DeliveryReports.ShowsPieces(customer.CustomerCode);
-                <tr><td><b>@customer.CustomerCode</b></td><td colspan="13"><b>@customer.CustomerName</b></td></tr>
+                <tr class="cust"><td>@customer.CustomerCode</td><td colspan="13">@customer.CustomerName</td></tr>
                 DateOnly? lastDate = null;
                 string? lastInvoice = null;
                 var no = 0;
-                foreach (var row in customer.Rows)
+                for (var i = 0; i < customer.Rows.Count; i++)
                 {
+                    var row = customer.Rows[i];
                     if (row.InvoiceNo != lastInvoice || row.DeliveryDate != lastDate) no = 0;
                     no++;
-                    <tr>
+                    <tr class="@(i == customer.Rows.Count - 1 ? "last" : null)">
                         <td></td><td></td>
-                        <td>@ReportText.Date(row.DeliveryDate)</td>
-                        <td class="num">@(row.InvoiceLine ?? no)</td>
-                        <td>@row.ProductCode</td>
-                        <td>@row.ProductName</td>
-                        <td class="num">@OrderReports.Qty(row.Quantity)</td>
-                        <td>@row.Unit</td>
-                        <td class="num">@(row.UnitPrice is { } price ? ReportText.Decimal2(price) : "")</td>
-                        <td class="num">@(row.Amount is { } amount ? ReportText.Decimal2(amount) : "")</td>
-                        <td>@row.OrderNo</td>
-                        <td>@row.InvoiceNo</td>
+                        <td class="u">@ReportText.Date(row.DeliveryDate)</td>
+                        <td class="num u">@(row.InvoiceLine ?? no)</td>
+                        <td class="u">@row.ProductCode</td>
+                        <td class="u">@row.ProductName</td>
+                        <td class="num u">@OrderReports.Qty(row.Quantity)</td>
+                        <td class="u">@row.Unit</td>
+                        <td class="num u">@(row.UnitPrice is { } price ? ReportText.Decimal2(price) : "")</td>
+                        <td class="num u">@(row.Amount is { } amount ? ReportText.Decimal2(amount) : "")</td>
+                        <td class="u">@row.OrderNo</td>
+                        <td class="u">@row.InvoiceNo</td>
                         <td>@row.Lot</td>
                         <td class="num">@(pieces ? $"{OrderReports.Qty(row.Quantity)} ชิ้น" : "")</td>
                     </tr>
                     lastDate = row.DeliveryDate;
                     lastInvoice = row.InvoiceNo;
                 }
-                <tr class="total">
+                <tr class="sum">
                     <td colspan="2"></td>
-                    <td colspan="4"><b>รวม @customer.Rows.Count รายการ</b></td>
+                    <td><b>รวม</b></td>
+                    <td colspan="3">@customer.Rows.Count รายการ</td>
                     <td colspan="3"></td>
-                    <td class="num"><b>@ReportText.Decimal2(customer.Amount)</b></td>
+                    <td class="num">@ReportText.Decimal2(customer.Amount)</td>
                     <td colspan="3"></td>
-                    <td class="num"><b>@OrderReports.Qty(customer.Boxes)</b></td>
+                    <td class="num">@OrderReports.Qty(customer.Boxes)</td>
                 </tr>
             }
-            <tr class="total">
+            <tr class="grand">
                 <td colspan="6"><b>รวมทั้งหมด</b></td>
                 <td colspan="3"></td>
-                <td class="num"><b>@ReportText.Decimal2(Report.Amount)</b></td>
-                <td colspan="3"><b>บิล @Report.Invoices ใบ&ensp;ลูกค้า @Report.Customers.Count ราย&ensp;SALE ORDER @Report.Orders ใบ</b></td>
-                <td class="num"><b>@OrderReports.Qty(Report.Boxes)</b></td>
+                <td class="num">@ReportText.Decimal2(Report.Amount)</td>
+                <td>บิล @Report.Invoices ใบ</td>
+                <td>ลูกค้า @Report.Customers.Count ราย</td>
+                <td>SALE ORDER @Report.Orders ใบ</td>
+                <td class="num">@OrderReports.Qty(Report.Boxes)</td>
             </tr>
-            <tr><td colspan="14" class="end"></td></tr>
         </tbody>
     </table>
 }
-<div class="delivery-sign" style="margin-top:12mm;text-align:center;white-space:pre;break-inside:avoid">@DeliveryReports.DeliverySignLine</div>
+<div class="delivery-sign" style="margin-top:12mm;text-align:center;white-space:pre;break-inside:avoid;font-weight:bold">@DeliveryReports.DeliverySignLine</div>
 
 @code {
     [Parameter, EditorRequired] public DeliveryReport Report { get; set; } = null!;
+
+    /// <summary>เลขเอกสารควบคุม (WI-ST005-1/2551 ฉบับที่2, master data #52), printed on the แผนก line of every page instead of the page's corner.</summary>
+    [Parameter] public string? DocumentNumber { get; set; }
 }
