@@ -12,8 +12,20 @@ public sealed class LeaveQuotaTests
     private const string Saved = "คลิกปุ่ม OK เพื่อทำการบันทึก";
 
     /// <summary>แก้ครั้งที่ 19: the message when ได้ค่าแรง would go over a limit.</summary>
-    internal static string Over(string name, double limit, double used, double days) => FormattableString.Invariant(
-        $"ลาเกินสิทธิ์ ไม่ได้ค่าแรง\n{name}ได้ค่าแรง {limit} วัน ใช้ไปแล้ว {used} วัน เหลือ {Math.Max(0, limit - used)} วัน (ครั้งนี้ {days} วัน)\nบันทึกไม่ได้ ทั้งแบบได้และไม่ได้ค่าแรง");
+    internal static string Over(string name, double limit, double used, double days)
+    {
+        var left = Math.Max(0, limit - used);
+        return FormattableString.Invariant($"ลาเกินสิทธิ์ ไม่ได้ค่าแรง\n{name}ได้ค่าแรง {limit} วัน ใช้ไปแล้ว {used} วัน เหลือ {left} วัน (ครั้งนี้ {days} วัน)\n")
+            + (left == 0 ? "บันทึกได้แบบไม่ได้ค่าแรง (N)" : FormattableString.Invariant($"ให้แยกคีย์: {left} วันเป็น Y และ {days - left} วันเป็น N (ไม่ได้ค่าแรง)"));
+    }
+
+    [Fact] // 15/12/2569: past the right nothing ได้ค่าแรง is left, so it is keyed N; part left: split
+    public void Over_the_right_says_to_key_it_unpaid_or_split()
+    {
+        Assert.EndsWith("\nบันทึกได้แบบไม่ได้ค่าแรง (N)", Check("3", true, 1, new() { ["2"] = 30 }).Message);
+        Assert.EndsWith("\nให้แยกคีย์: 0.5 วันเป็น Y และ 1.5 วันเป็น N (ไม่ได้ค่าแรง)", Check("3", true, 2, new() { ["2"] = 29.5 }).Message);
+        Assert.Equal(new LeaveQuotaCheck(true, Saved), Check("3", false, 5, new() { ["2"] = 49.75 }));
+    }
 
     private static LeaveQuotaCheck Check(string type, bool paid, double days, Dictionary<string, double>? used = null,
         string? sex = "F", bool hasVacation = true)

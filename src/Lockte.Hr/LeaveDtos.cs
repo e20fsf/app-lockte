@@ -40,6 +40,9 @@ public sealed record LeaveSummary(int Year, IReadOnlyDictionary<string, double> 
 public sealed record LeaveQuotaLine(string Name, double Used, double Limit, string? Note, bool PartOfAbove = false)
 {
     public double? Left => Note is null ? Limit - Used : null;
+
+    /// <summary>15/12/2569: ลาเกินสิทธิ์ ไม่ได้ค่าแรง — the days used past the limit (all N); null for a line with a note or a part of the one above.</summary>
+    public double? Over => Note is null && !PartOfAbove ? Math.Max(0, Used - Limit) : null;
 }
 
 /// <summary>ย้ายข้อมูล (SCR-60, UAT 10): the rows in a range not moved yet (<see cref="NotMoved"/>) and already moved (<see cref="Moved"/>).</summary>

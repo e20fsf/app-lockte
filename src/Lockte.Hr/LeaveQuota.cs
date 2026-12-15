@@ -60,6 +60,9 @@ public static class LeaveQuota
     /// <summary>แก้ครั้งที่ 19: the head of the message when ได้ค่าแรง would go over the limit.</summary>
     public const string OverTitle = "ลาเกินสิทธิ์ ไม่ได้ค่าแรง";
 
+    /// <summary>15/12/2569: the last line when nothing ได้ค่าแรง is left — the leave is still kept, as N.</summary>
+    public const string UnpaidOnlyLine = "บันทึกได้แบบไม่ได้ค่าแรง (N)";
+
     /// <summary>The line added when it is the time keyed, not the จำนวนวัน, that passes the limit.</summary>
     public static string ByTimeNote(TimeOnly from, TimeOnly to, double timedDays, double keyedDays) => FormattableString.Invariant(
         $"เวลาที่คีย์ {from:HH\\:mm}–{to:HH\\:mm} เท่ากับ {timedDays:0.###} วัน ({timedDays * 8:0.##} ชม.) แต่ช่องจำนวนวันใส่ {keyedDays:0.###}");
@@ -197,11 +200,15 @@ public sealed record MaternitySpell(DateOnly Start, DateOnly End, double Days, d
 public sealed record LeaveQuotaRule(string Name, IReadOnlyList<string> Types, double Days)
 {
     /// <summary>
-    /// แก้ครั้งที่ 19 (replaces the legacy MsgBox): over the limit — with the ceiling of this employee, what is used and left,
-    /// and that no more of this type can be keyed. Three lines.
+    /// แก้ครั้งที่ 19 (replaces the legacy MsgBox): ได้ค่าแรง over the limit — with the ceiling of this employee, what is used and left.
+    /// 15/12/2569: ลาเกินสิทธิ์ is kept as ไม่ได้ค่าแรง (N), so the last line says how to key it: all N, or the part left as Y and the rest N.
     /// </summary>
     public string OverMessage(double ceiling, double used, double days)
-        => $"{LeaveQuota.OverTitle}\n{Name}ได้ค่าแรง {ceiling:0.###} วัน ใช้ไปแล้ว {used:0.###} วัน เหลือ {Math.Max(0, ceiling - used):0.###} วัน (ครั้งนี้ {days:0.###} วัน)\nบันทึกไม่ได้ ทั้งแบบได้และไม่ได้ค่าแรง";
+    {
+        var left = Math.Max(0, ceiling - used);
+        return $"{LeaveQuota.OverTitle}\n{Name}ได้ค่าแรง {ceiling:0.###} วัน ใช้ไปแล้ว {used:0.###} วัน เหลือ {left:0.###} วัน (ครั้งนี้ {days:0.###} วัน)\n"
+            + (left == 0 ? LeaveQuota.UnpaidOnlyLine : $"ให้แยกคีย์: {left:0.###} วันเป็น Y และ {days - left:0.###} วันเป็น N (ไม่ได้ค่าแรง)");
+    }
 
     public double Used(IReadOnlyDictionary<string, double> usedDays) => Types.Sum(t => usedDays.GetValueOrDefault(t));
 }
