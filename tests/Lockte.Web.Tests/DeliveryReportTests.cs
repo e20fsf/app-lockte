@@ -238,8 +238,30 @@ public sealed class DeliveryReportTests(LocalDbFixture db)
         Assert.Equal((1, 1), (report.Strips.Single(s => s.CustomerCode == f.ContractCode).Boxes, report.Strips.Single(s => s.CustomerCode == f.ContractCode).Sample));
         var html = await HtmlAsync<ShippingInspectionView>(report);
         Assert.Contains("Attribute Data", html);
-        Assert.Contains("จำนวน 40 กล่อง", html);
+        Assert.Contains(">40</span>กล่อง", html); // จำนวน 40 กล่อง
         Assert.Contains("ผู้จัดการฝ่ายสโตร์", html);
+    }
+
+    [Fact] // แก้ไข 15/12/2569 (สินค้าก่อนส่งให้ลูกค้า.pdf): a sheet of three strips a page, each with "LOCKTE CO.,LTD.", the title and the number on top and the
+           // sign boxes at the bottom dated the last day of the range; วันที่ส่งใบสุ่ม and วันที่ตรวจสอบ printed with the delivery date
+    public void The_inspection_is_laid_out_as_the_access_pdf()
+    {
+        var to = new DateOnly(2026, 12, 16);
+        var strips = Enumerable.Range(1, 5).Select(i => new ShippingInspectionStrip($"03-05-00{i}", $"ลูกค้า {i}", to, 1, 1)).ToList();
+
+        var html = System.Net.WebUtility.HtmlDecode(ReportBody.RenderAsync<ShippingInspectionView>(new()
+        {
+            ["Report"] = new ShippingInspectionReport(to.AddDays(-15), to, strips), ["DocumentNumber"] = "WI-QA033-1/2547 ฉบับที่ 3",
+        }).GetAwaiter().GetResult());
+
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(html, "<div class=\"qa\">").Count); // 3 + 2
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(html, "LOCKTE CO.,LTD.").Count);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(html, "<span class=\"no\">WI-QA033-1/2547 ฉบับที่ 3</span>").Count);
+        Assert.Equal(5, System.Text.RegularExpressions.Regex.Matches(html, "วันที่ส่งใบสุ่ม<span class=\"fill\">16/12/2569</span>").Count);
+        Assert.Equal(5, System.Text.RegularExpressions.Regex.Matches(html, "วันที่ตรวจสอบ<span class=\"fill\">16/12/2569</span>").Count);
+        Assert.Equal(2 * 4, System.Text.RegularExpressions.Regex.Matches(html, "<td>16/12/2569</td>").Count); // the date row of the sign boxes, every page
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(html, "ผู้จัดการฝ่ายสโตร์").Count);
+        Assert.Equal(5, System.Text.RegularExpressions.Regex.Matches(html, System.Text.RegularExpressions.Regex.Escape("(Specification)")).Count);
     }
 
     // ---------- RPT-08 ----------

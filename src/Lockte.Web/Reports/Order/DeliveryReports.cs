@@ -125,9 +125,11 @@ public static class DeliveryReports
                 new() { ["Report"] = await DeliveryAsync(deliveries, from!.Value, to!.Value), ["DocumentNumber"] = await numbers.PrintedTextAsync(DocumentKeys.DeliveryReport) },
                 AccountClaims.DisplayNameOf(http.User), cancellationToken: ct), DeliveryTitle));
 
-        group.MapGet("/inspection", async (DateOnly? from, DateOnly? to, HttpContext http, SalesDeliveryReportDirectory deliveries, ReportPrinter printer, CancellationToken ct)
+        // สินค้าก่อนส่งให้ลูกค้า.pdf: every page draws its own head ("LOCKTE CO.,LTD.", the title and the number) and has no footer
+        group.MapGet("/inspection", async (DateOnly? from, DateOnly? to, HttpContext http, SalesDeliveryReportDirectory deliveries, DocumentNumberService numbers, ReportPrinter printer, CancellationToken ct)
             => HrAttendanceReports.Range(from, to) ?? Pdf(http, await printer.PrintAsync<ShippingInspectionView>(InspectionTitle, Paper.A4Landscape,
-                new() { ["Report"] = await InspectionAsync(deliveries, from!.Value, to!.Value) }, AccountClaims.DisplayNameOf(http.User), DocumentKeys.ShippingInspection, ct), InspectionTitle));
+                new() { ["Report"] = await InspectionAsync(deliveries, from!.Value, to!.Value), ["DocumentNumber"] = await numbers.PrintedTextAsync(DocumentKeys.ShippingInspection) },
+                AccountClaims.DisplayNameOf(http.User), cancellationToken: ct, footer: false, header: false), InspectionTitle));
 
         group.MapGet("/manager", async (DateOnly? from, DateOnly? to, HttpContext http, SalesDeliveryReportDirectory deliveries, ReportPrinter printer, CancellationToken ct) =>
         {
