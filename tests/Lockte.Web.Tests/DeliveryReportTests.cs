@@ -115,7 +115,7 @@ public sealed class DeliveryReportTests(LocalDbFixture db)
         Assert.Equal((4, 3100m, 7m, 3, 3), (report.Rows, report.Amount, report.Boxes, report.Invoices, report.Orders));
 
         var html = await HtmlAsync<DeliveryReportView>(report);
-        Assert.Contains("รวม 3 รายการ", html);
+        Assert.Contains("<td><b>รวม</b></td><td colspan=\"3\">3 รายการ</td>", html);
         Assert.Contains("รวมทั้งหมด", html);
         Assert.Contains("บิล 3 ใบ", html);
         Assert.Contains("SALE ORDER 3 ใบ", html);
@@ -138,13 +138,38 @@ public sealed class DeliveryReportTests(LocalDbFixture db)
         Assert.Equal((4, 3m), (group.Rows.Count, group.Boxes)); // 2 (repeated on the 3 lines of bill 0200001) + 1
         Assert.Equal(3m, report.Boxes);
         var html = await HtmlAsync<DeliveryReportView>(report);
-        foreach (var head in new[] { "<th>รหัส</th><th>ชื่อลูกค้า</th><th>วันที่ส่ง</th>", "ที่</th>", "ชื่อสินค้า", "จำนวน</th>", "ราคา", "จำนวนเงิน", "ใบORDER", "เลขที่บิล", "LOT NO.", "กล่อง" })
+        foreach (var head in new[] { "<th>รหัส</th><th>ชื่อลูกค้า</th><th>วันที่ส่ง</th><th></th><th>รหัส</th>", "ชื่อสินค้า", "จำนวน</th>", "ราคา", "จำนวนเงิน", "ใบORDER", "เลขที่บิล", "LOT NO.", "กล่อง" })
             Assert.Contains(head, html);
         Assert.Contains("แผนก", html);
         Assert.Contains("สโตร์", html);
         Assert.Equal(3, System.Text.RegularExpressions.Regex.Matches(html, System.Text.RegularExpressions.Regex.Escape(ReportText.Date(month.AddDays(5)))).Count);
-        Assert.Contains("<td class=\"num\">3</td>", html); // ที่ of the third line of the bill
-        Assert.Contains("รวม 4 รายการ", html);
+        Assert.Contains("<td class=\"num u\">3</td>", html); // ที่ of the third line of the bill
+        Assert.Contains(">4 รายการ<", html);
+    }
+
+    [Fact] // แก้ไข 15/12/2569 (รายงานส่งออก2.pdf): the แผนก line with the document number in the head that repeats on every page; the table framed; a line above
+           // every customer; the last row of a customer underlined; รวมทั้งหมด over a double line
+    public async Task The_delivery_report_is_laid_out_as_the_access_pdf()
+    {
+        var f = await NewSetupAsync();
+        var month = NewMonth();
+        var order = await OrderAsync(f, $"{f.TerritoryCode}-72-0001", f.Customer, month, month.AddDays(10), L(f.Product, 10, 2m), L(f.Product, 20, 3m));
+        await DeliverAsync(order, month.AddDays(6), "0100010", 10, 1, line: 1);
+        await DeliverAsync(order, month.AddDays(6), "0100010", 20, 1, line: 2);
+        var report = await AsAsync(s => DeliveryReports.DeliveryAsync(s.Get<SalesDeliveryReportDirectory>(), month, month.AddMonths(1).AddDays(-1)));
+
+        var html = System.Net.WebUtility.HtmlDecode(await ReportBody.RenderAsync<DeliveryReportView>(new() { ["Report"] = report, ["DocumentNumber"] = "WI-ST005-1/2551 ฉบับที่2" }));
+
+        var head = html[html.IndexOf("<thead>", StringComparison.Ordinal)..html.IndexOf("</thead>", StringComparison.Ordinal)];
+        Assert.Contains("<tr class=\"hd\">", head);
+        Assert.Contains("<b>แผนก</b><span class=\"dots\">สโตร์</span>", head);
+        Assert.Contains($"<b>ตั้งแต่วันที่</b>{ReportText.Date(month)}", head);
+        Assert.Contains("WI-ST005-1/2551 ฉบับที่2", head);
+        Assert.Contains("<table class=\"dr\">", html);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, "<tr class=\"cust\">"));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, "<tr class=\"last\">"));
+        Assert.Contains("<tr class=\"grand\">", html);
+        Assert.Contains("border-bottom: 3pt double", html);
     }
 
     [Fact] // UAT-46 / แก้ไข 15/12/2569: the sign line ผู้รายงาน / หัวหน้าแผนก / ผู้จัดการฝ่าย once, after the last row (the last page only), not in the footer
@@ -213,8 +238,30 @@ public sealed class DeliveryReportTests(LocalDbFixture db)
         Assert.Equal((1, 1), (report.Strips.Single(s => s.CustomerCode == f.ContractCode).Boxes, report.Strips.Single(s => s.CustomerCode == f.ContractCode).Sample));
         var html = await HtmlAsync<ShippingInspectionView>(report);
         Assert.Contains("Attribute Data", html);
-        Assert.Contains("จำนวน 40 กล่อง", html);
+        Assert.Contains(">40</span>กล่อง", html); // จำนวน 40 กล่อง
         Assert.Contains("ผู้จัดการฝ่ายสโตร์", html);
+    }
+
+    [Fact] // แก้ไข 15/12/2569 (สินค้าก่อนส่งให้ลูกค้า.pdf): a sheet of three strips a page, each with "LOCKTE CO.,LTD.", the title and the number on top and the
+           // sign boxes at the bottom dated the last day of the range; วันที่ส่งใบสุ่ม and วันที่ตรวจสอบ printed with the delivery date
+    public void The_inspection_is_laid_out_as_the_access_pdf()
+    {
+        var to = new DateOnly(2026, 12, 16);
+        var strips = Enumerable.Range(1, 5).Select(i => new ShippingInspectionStrip($"03-05-00{i}", $"ลูกค้า {i}", to, 1, 1)).ToList();
+
+        var html = System.Net.WebUtility.HtmlDecode(ReportBody.RenderAsync<ShippingInspectionView>(new()
+        {
+            ["Report"] = new ShippingInspectionReport(to.AddDays(-15), to, strips), ["DocumentNumber"] = "WI-QA033-1/2547 ฉบับที่ 3",
+        }).GetAwaiter().GetResult());
+
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(html, "<div class=\"qa\">").Count); // 3 + 2
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(html, "LOCKTE CO.,LTD.").Count);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(html, "<span class=\"no\">WI-QA033-1/2547 ฉบับที่ 3</span>").Count);
+        Assert.Equal(5, System.Text.RegularExpressions.Regex.Matches(html, "วันที่ส่งใบสุ่ม<span class=\"fill\">16/12/2569</span>").Count);
+        Assert.Equal(5, System.Text.RegularExpressions.Regex.Matches(html, "วันที่ตรวจสอบ<span class=\"fill\">16/12/2569</span>").Count);
+        Assert.Equal(2 * 4, System.Text.RegularExpressions.Regex.Matches(html, "<td>16/12/2569</td>").Count); // the date row of the sign boxes, every page
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(html, "ผู้จัดการฝ่ายสโตร์").Count);
+        Assert.Equal(5, System.Text.RegularExpressions.Regex.Matches(html, System.Text.RegularExpressions.Regex.Escape("(Specification)")).Count);
     }
 
     // ---------- RPT-08 ----------
