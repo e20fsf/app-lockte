@@ -51,6 +51,17 @@ git clone https://github.com/e20fsf/app-lockte.git ~/src/app-lockte   # หร�
 3. ติดตั้งบนเครื่อง Windows ทุกเครื่อง (Chrome/Edge ใช้ที่เก็บของ Windows) — ทีละเครื่อง: PowerShell แบบ Administrator `certutil -addstore -f Root lockte-root.crt` หรือทั้งโดเมนผ่าน Group Policy (Computer Configuration → Policies → Windows Settings → Security Settings → Public Key Policies → Trusted Root Certification Authorities) — Firefox ต้องนำเข้าเองหรือเปิด `security.enterprise_roots.enabled`
 4. เปิด `https://<IP>/` ต้องไม่มีคำเตือนใบรับรอง ลิงก์ `http://` เดิมจะถูกส่งต่อไป HTTPS เอง
 
+เพิ่มพอร์ต HTTPS อื่น (เช่น 8080) คู่กับ 443: ใส่ที่อยู่เพิ่มในบรรทัดเดียวกันของ `Caddyfile` (`https://<IP>, https://<IP>:8080 {`) แล้วเปิดพอร์ตใน `~/lockte/compose.override.yaml` (install.sh ไม่เขียนทับไฟล์นี้)
+
+```yaml
+services:
+  proxy:
+    ports:
+      - "8080:8080"
+```
+
+แล้ว `docker compose up -d proxy` — พอร์ตที่ Docker เปิดไม่ผ่าน ufw จึงเข้าได้ทันทีโดยไม่ต้อง `ufw allow`
+
 ## อัปเดตเวอร์ชัน
 
 ```bash
