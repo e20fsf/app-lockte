@@ -63,7 +63,7 @@ public static class DeliveryReports
     public static decimal Boxes(IEnumerable<DeliveryReportRow> rows)
         => rows.GroupBy(r => (r.DeliveryDate, r.InvoiceNo, r.OrderNo)).Sum(bill => bill.Where(r => r.Boxes is not null).Select(r => r.Boxes!.Value).Distinct().Sum());
 
-    /// <summary>The sign line of ใบรายงานการส่งสินค้า (print-forms.md "เส้นจุดในบรรทัดท้ายหน้า"), printed once after the last row — on the last page only (แก้ไข 15/12/2569).</summary>
+    /// <summary>The sign line of ใบรายงานการส่งสินค้า (print-forms.md "เส้นจุดในบรรทัดท้ายหน้า"), in the footer of every page as Access printed it (แก้ไข 16/12/2569).</summary>
     public const string DeliverySignLine = "ผู้รายงาน ..............................   หัวหน้าแผนก ..............................   ผู้จัดการฝ่าย ..............................";
 
     /// <summary>A sample of the boxes of a customer, at most 5 (🔍 min(กล่อง, 5) from the samples; the legacy formula is not recovered).</summary>
@@ -123,7 +123,7 @@ public static class DeliveryReports
         group.MapGet("/", async (DateOnly? from, DateOnly? to, HttpContext http, SalesDeliveryReportDirectory deliveries, DocumentNumberService numbers, ReportPrinter printer, CancellationToken ct)
             => HrAttendanceReports.Range(from, to) ?? Pdf(http, await printer.PrintAsync<DeliveryReportView>(DeliveryTitle, Paper.A4Landscape,
                 new() { ["Report"] = await DeliveryAsync(deliveries, from!.Value, to!.Value), ["DocumentNumber"] = await numbers.PrintedTextAsync(DocumentKeys.DeliveryReport) },
-                AccountClaims.DisplayNameOf(http.User), cancellationToken: ct), DeliveryTitle));
+                AccountClaims.DisplayNameOf(http.User), cancellationToken: ct, footerCenter: DeliverySignLine), DeliveryTitle));
 
         // สินค้าก่อนส่งให้ลูกค้า.pdf: every page draws its own head ("LOCKTE CO.,LTD.", the title and the number) and has no footer
         group.MapGet("/inspection", async (DateOnly? from, DateOnly? to, HttpContext http, SalesDeliveryReportDirectory deliveries, DocumentNumberService numbers, ReportPrinter printer, CancellationToken ct)

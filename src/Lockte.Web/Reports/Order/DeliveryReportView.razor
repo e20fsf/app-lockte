@@ -5,7 +5,8 @@
    "รวม n รายการ Σจำนวนเงิน Σกล่อง". At the end "รวมทั้งหมด Σจำนวนเงิน บิล n ใบ ลูกค้า n ราย SALE ORDER n ใบ Σกล่อง". กล่อง is printed in the
    totals only (Access had no box on a row; the box count of a bill was repeated on its lines — DeliveryReports.Boxes); a customer of code 40…
    (งานรับจ้างผลิต) is shown the pieces and "ชิ้น" on its rows instead. The sign line ผู้รายงาน / หัวหน้าแผนก / ผู้จัดการฝ่าย
-   (DeliveryReports.DeliverySignLine) is printed once, after the last row — on the last page only (แก้ไข 15/12/2569; it was in the footer of every page).
+   (DeliveryReports.DeliverySignLine) is in the footer of every page, between the print date and the page number, as Access printed it (the endpoint passes it as
+   footerCenter; แก้ไข 16/12/2569 — the user went back to every page after one day of the last page only).
    The layout of รายงานส่งออก2.pdf (แก้ไข 15/12/2569): "แผนก....สโตร์....  ตั้งแต่วันที่ …  ถึงวันที่ …  เลขเอกสาร" on every page above the table (the
    number on that line, not in the corner of the page); the table in a frame (lines left, right, above and under the head); a line across the
    page above every customer; the last row of a customer underlined from วันที่ส่ง to เลขที่บิล; the label of the head of ที่ is empty;
@@ -110,7 +111,6 @@ else
         </tbody>
     </table>
 }
-<div class="delivery-sign" style="margin-top:12mm;text-align:center;white-space:pre;break-inside:avoid;font-weight:bold">@DeliveryReports.DeliverySignLine</div>
 
 @code {
     [Parameter, EditorRequired] public DeliveryReport Report { get; set; } = null!;

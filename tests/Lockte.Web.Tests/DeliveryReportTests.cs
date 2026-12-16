@@ -172,8 +172,8 @@ public sealed class DeliveryReportTests(LocalDbFixture db)
         Assert.Contains("border-bottom: 3pt double", html);
     }
 
-    [Fact] // UAT-46 / แก้ไข 15/12/2569: the sign line ผู้รายงาน / หัวหน้าแผนก / ผู้จัดการฝ่าย once, after the last row (the last page only), not in the footer
-    public async Task The_sign_line_is_printed_once_after_the_last_row()
+    [Fact] // UAT-46 / แก้ไข 16/12/2569: the sign line ผู้รายงาน / หัวหน้าแผนก / ผู้จัดการฝ่าย in the footer of every page (bold, between the date and the page number), not in the body
+    public async Task The_sign_line_is_in_the_footer_of_every_page()
     {
         var f = await NewSetupAsync();
         var month = NewMonth();
@@ -181,11 +181,13 @@ public sealed class DeliveryReportTests(LocalDbFixture db)
         await DeliverAsync(order, month.AddDays(6), "0100009", 10, 1);
         var report = await AsAsync(s => DeliveryReports.DeliveryAsync(s.Get<SalesDeliveryReportDirectory>(), month, month.AddMonths(1).AddDays(-1)));
 
-        var html = await HtmlAsync<DeliveryReportView>(report);
+        var body = await HtmlAsync<DeliveryReportView>(report);
+        var page = ReportHtml.Compose(new ReportDocument(DeliveryReports.DeliveryTitle, Paper.A4Landscape, FooterCenter: DeliveryReports.DeliverySignLine),
+            new PrintStamp(DateTimeOffset.Now, "ทดสอบ"), body);
 
-        Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, "ผู้รายงาน"));
-        Assert.True(html.IndexOf("ผู้รายงาน", StringComparison.Ordinal) > html.IndexOf("รวมทั้งหมด", StringComparison.Ordinal));
-        Assert.Contains("ผู้จัดการฝ่าย", html);
+        Assert.DoesNotContain("ผู้รายงาน", body);
+        Assert.Contains("@bottom-center{content:\"ผู้รายงาน", page);
+        Assert.Contains("font-weight:bold;vertical-align:top", page[page.IndexOf("@bottom-center", StringComparison.Ordinal)..]);
     }
 
     [Fact] // a customer of code 40… is shown the pieces and "ชิ้น" in the box column; Σกล่อง counts real boxes only

@@ -128,7 +128,7 @@ public static class ReportHtml
             css.Append($"@bottom-left{{content:{CssString(PrintDate(stamp.PrintedAt))};{margin}vertical-align:top;padding-top:2mm}}");
             css.Append($"@bottom-right{{content:\"หน้า \" counter(page) \" จาก \" counter(pages);text-align:right;{margin}vertical-align:top;padding-top:2mm}}");
             if (!string.IsNullOrWhiteSpace(document.FooterCenter))
-                css.Append($"@bottom-center{{content:{CssString(document.FooterCenter)};white-space:pre;text-align:center;{margin}vertical-align:top;padding-top:2mm}}");
+                css.Append($"@bottom-center{{content:{CssString(document.FooterCenter)};white-space:pre;text-align:center;{margin}font-weight:bold;vertical-align:top;padding-top:2mm}}");
         }
         css.Append('}');
         css.Append(BaseCss(font));
