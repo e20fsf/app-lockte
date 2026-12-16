@@ -33,7 +33,7 @@ if [ ! -f .env ]; then
 fi
 chmod 600 .env                          # the database password: read by docker compose only
 
-# The server as /monitor shows it (the container sees only its own name and OS).
+# The server as /admin/monitor shows it (the container sees only its own name and OS).
 set_env() { if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=\"$2\"|" .env; else printf '%s="%s"\n' "$1" "$2" >> .env; fi; }
 set_env LOCKTE_HOST_NAME "$(hostname)"
 set_env LOCKTE_HOST_IP "$(hostname -I | awk '{print $1}')"

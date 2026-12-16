@@ -24,7 +24,7 @@ public sealed record MonitorSnapshot(
     DateTimeOffset At, HostInfo Host, double? CpuPercent, double[]? Load, MemoryStats? Memory, DiskStats? Disk,
     DatabaseStats? Database, string? DatabaseError, BackupStatus Backup, string AppVersion, DateTimeOffset AppStartedAt);
 
-/// <summary>What <c>/monitor</c> shows: the server (CPU, RAM, disk), the database and the backups, read fresh each time.</summary>
+/// <summary>What <c>/admin/monitor</c> shows: the server (CPU, RAM, disk), the database and the backups, read fresh each time.</summary>
 public sealed class ServerMonitor(MonitorOptions options, string connectionString, AppVersion version, ILogger<ServerMonitor> logger)
 {
     private static readonly TimeSpan CpuSample = TimeSpan.FromMilliseconds(400);
