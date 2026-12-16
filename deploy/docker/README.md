@@ -37,10 +37,19 @@ git clone https://github.com/e20fsf/app-lockte.git ~/src/app-lockte   # หร�
 |---|---|
 | `.env` | รหัสผ่านฐานข้อมูล, รุ่นที่ใช้อยู่ (`LOCKTE_VERSION`), เวลา backup |
 | `appsettings.Production.json` | ค่าเดียวกับบน IIS เดิม: `Employer:*` ที่อยู่/เบอร์โทร/เลขประกันสังคม, `PurchLetterhead`, `Auth:IdleTimeoutMinutes` ฯลฯ (ห้าม commit) |
-| `Caddyfile` | HTTP พอร์ต 80 ถ้าจะใช้ HTTPS ดูตัวอย่างในไฟล์ |
+| `Caddyfile` | ค่าตั้งต้น HTTP พอร์ต 80 — เปิด HTTPS ดูหัวข้อถัดไป |
 | `fonts/` | **Angsana New** — ฟอนต์ลิขสิทธิ์ Microsoft จึงไม่อยู่ใน image/repo คัดลอก `angsana.ttc` (หรือ `angsa*.ttf`) จาก `C:\Windows\Fonts` ของเครื่อง Windows ที่มีสิทธิ์ใช้ มาใส่โฟลเดอร์นี้ ถ้าไม่มี เอกสารพิมพ์เป็น TH Sarabun New และ log เตือน `Font Angsana New is NOT installed` |
 
 แก้ไฟล์แล้วให้เริ่มแอปใหม่: `cd ~/lockte && docker compose up -d --force-recreate app`
+
+## เปิด HTTPS
+
+ใช้ CA ของ Caddy เอง (`tls internal`) ไม่ต้องซื้อใบรับรอง Caddy ต่ออายุใบรับรองของเว็บเอง แต่ทุกเครื่องที่เปิดเว็บต้องเชื่อ root certificate ของ Caddy (อายุ 10 ปี อยู่ใน volume `lockte_caddy-data` อย่าลบ volume นี้)
+
+1. แก้ `~/lockte/Caddyfile` ตามตัวอย่างในไฟล์ ใส่ IP หรือชื่อเครื่องที่ user พิมพ์ แล้ว `docker compose restart proxy`
+2. เอา root certificate ออกมา: `docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt ./lockte-root.crt`
+3. ติดตั้งบนเครื่อง Windows ทุกเครื่อง (Chrome/Edge ใช้ที่เก็บของ Windows) — ทีละเครื่อง: PowerShell แบบ Administrator `certutil -addstore -f Root lockte-root.crt` หรือทั้งโดเมนผ่าน Group Policy (Computer Configuration → Policies → Windows Settings → Security Settings → Public Key Policies → Trusted Root Certification Authorities) — Firefox ต้องนำเข้าเองหรือเปิด `security.enterprise_roots.enabled`
+4. เปิด `https://<IP>/` ต้องไม่มีคำเตือนใบรับรอง ลิงก์ `http://` เดิมจะถูกส่งต่อไป HTTPS เอง
 
 ## อัปเดตเวอร์ชัน
 

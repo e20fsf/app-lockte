@@ -1,9 +1,15 @@
-# Plain HTTP on the factory network, as on IIS before. For HTTPS put the server's name instead of :80, e.g.
-#   lockte.example.local {
-#       tls internal
+# Plain HTTP on the factory network, as on IIS before. To use HTTPS see README.md ("เปิด HTTPS"): replace the
+# block below with (172.31.255.22 = the server's IP or name that users type):
+#   {
+#       default_sni 172.31.255.22      # browsers send no SNI for an IP address
+#   }
+#   https://172.31.255.22 {
+#       tls internal                   # Caddy's own CA: the PCs must trust its root certificate
 #       reverse_proxy app:8080
 #   }
-# (tls internal = Caddy's own CA; install its root certificate on the PCs, or give Caddy the company certificate).
+#   http:// {
+#       redir https://172.31.255.22{uri} permanent
+#   }
 :80 {
 	reverse_proxy app:8080
 }
