@@ -60,6 +60,17 @@ services:
       - "8080:8080"
 ```
 
+ให้พิมพ์ `http://<IP>:8080` แล้วถูกส่งต่อไป `https://<IP>:8080` ด้วย ใส่ในบล็อก `{ ... }` บนสุดของ `Caddyfile`:
+
+```
+servers {
+	listener_wrappers {
+		http_redirect
+		tls
+	}
+}
+```
+
 แล้ว `docker compose up -d proxy` — พอร์ตที่ Docker เปิดไม่ผ่าน ufw จึงเข้าได้ทันทีโดยไม่ต้อง `ufw allow`
 
 ## อัปเดตเวอร์ชัน
