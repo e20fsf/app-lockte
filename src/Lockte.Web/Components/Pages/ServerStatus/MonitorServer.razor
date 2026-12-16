@@ -7,88 +7,89 @@ else
 {
     <div class="monitor-grid">
         <section class="monitor-card">
-            <h2><MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" /> นาฬิกา</h2>
+            <h2><MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" /> @Tx["นาฬิกา", "Clock"]</h2>
             @if (d.Clock is null)
             {
-                <p class="monitor-muted">ไม่ได้ตั้ง <code>Monitor:NtpServer</code></p>
+                <p class="monitor-muted">@Tx["ไม่ได้ตั้ง", "Not set:"] <code>Monitor:NtpServer</code></p>
             }
             else if (d.Clock.Offset is { } offset)
             {
                 var off = Math.Abs(offset.TotalSeconds) > 1;
                 <MudAlert Severity="@(off ? Severity.Warning : Severity.Success)" Dense="true" Class="mb-2">
-                    @(off ? $"นาฬิกาคลาดไป {offset.TotalSeconds:0.00} วินาที — เวลาในเอกสาร/ประวัติอาจเพี้ยน" : "นาฬิกาตรง")
+                    @(off ? Tx[$"นาฬิกาคลาดไป {offset.TotalSeconds:0.00} วินาที — เวลาในเอกสาร/ประวัติอาจเพี้ยน", $"The clock is {offset.TotalSeconds:0.00} s off — times on documents and history may be wrong"] : Tx["นาฬิกาตรง", "The clock is right"])
                 </MudAlert>
                 <dl>
-                    <dt>เทียบกับ</dt><dd>@d.Clock.Server</dd>
-                    <dt>คลาด</dt><dd>@offset.TotalMilliseconds.ToString("0") ms</dd>
-                    <dt>เวลาเครื่อง</dt><dd>@MonitorFormat.When(Snapshot.At) (@TimeZoneInfo.Local.Id)</dd>
+                    <dt>@Tx["เทียบกับ", "Compared with"]</dt><dd>@d.Clock.Server</dd>
+                    <dt>@Tx["คลาด", "Off by"]</dt><dd>@offset.TotalMilliseconds.ToString("0") ms</dd>
+                    <dt>@Tx["เวลาเครื่อง", "Server time"]</dt><dd>@Tx.When(Snapshot.At) (@TimeZoneInfo.Local.Id)</dd>
                 </dl>
             }
             else
             {
-                <p class="monitor-bad">ตรวจไม่ได้: @d.Clock.Error</p>
+                <p class="monitor-bad">@Tx["ตรวจไม่ได้", "Cannot check"]: @d.Clock.Error</p>
             }
         </section>
 
         <section class="monitor-card">
-            <h2><MudIcon Icon="@Icons.Material.Filled.Lan" Size="Size.Small" /> เครือข่ายของแอป</h2>
+            <h2><MudIcon Icon="@Icons.Material.Filled.Lan" Size="Size.Small" /> @Tx["เครือข่ายของแอป", "App network"]</h2>
             <dl>
                 @if (Snapshot.Network is { } net)
                 {
-                    <dt>รับ / ส่ง ตอนนี้</dt><dd>@MonitorFormat.PerSecond(net.ReadPerSecond) / @MonitorFormat.PerSecond(net.WritePerSecond)</dd>
+                    <dt>@Tx["รับ / ส่ง ตอนนี้", "In / out now"]</dt><dd>@Tx.PerSecond(net.ReadPerSecond) / @Tx.PerSecond(net.WritePerSecond)</dd>
                 }
                 @if (d.NetworkTotal is { } total)
                 {
-                    <dt>รับ / ส่ง ตั้งแต่ container เริ่ม</dt><dd>@MonitorFormat.Bytes((long)total.ReceivedBytes) / @MonitorFormat.Bytes((long)total.SentBytes)</dd>
+                    <dt>@Tx["รับ / ส่ง ตั้งแต่ container เริ่ม", "In / out since start"]</dt><dd>@Tx.Bytes((long)total.ReceivedBytes) / @Tx.Bytes((long)total.SentBytes)</dd>
                 }
             </dl>
-            <p class="monitor-muted">นับเฉพาะ container ของแอป (ผู้ใช้ ↔ แอป ↔ ฐานข้อมูล) ไม่ใช่ทั้งเครื่อง</p>
+            <p class="monitor-muted">@Tx["นับเฉพาะ container ของแอป (ผู้ใช้ ↔ แอป ↔ ฐานข้อมูล) ไม่ใช่ทั้งเครื่อง", "The app container only (users ↔ app ↔ database), not the whole server"]</p>
         </section>
 
         <section class="monitor-card">
-            <h2><MudIcon Icon="@Icons.Material.Filled.Memory" Size="Size.Small" /> CPU และดิสก์ ตอนนี้</h2>
+            <h2><MudIcon Icon="@Icons.Material.Filled.Memory" Size="Size.Small" /> @Tx["CPU และดิสก์ ตอนนี้", "CPU and disk now"]</h2>
             <dl>
                 @if (Snapshot.Cpu is { } b)
                 {
-                    <dt>แอป/โปรแกรม · ระบบ</dt><dd>@b.User.ToString("0.0")% · @b.System.ToString("0.0")%</dd>
-                    <dt>รอดิสก์ · ถูกแย่ง</dt><dd>@b.IoWait.ToString("0.0")% · @b.Steal.ToString("0.0")%</dd>
+                    <dt>@Tx["แอป/โปรแกรม · ระบบ", "User · system"]</dt><dd>@b.User.ToString("0.0")% · @b.System.ToString("0.0")%</dd>
+                    <dt>@Tx["รอดิสก์ · ถูกแย่ง", "iowait · steal"]</dt><dd>@b.IoWait.ToString("0.0")% · @b.Steal.ToString("0.0")%</dd>
                 }
                 @if (Snapshot.DiskIo is { } io)
                 {
-                    <dt>ดิสก์ อ่าน / เขียน</dt><dd>@MonitorFormat.PerSecond(io.ReadPerSecond) / @MonitorFormat.PerSecond(io.WritePerSecond)</dd>
+                    <dt>@Tx["ดิสก์ อ่าน / เขียน", "Disk read / write"]</dt><dd>@Tx.PerSecond(io.ReadPerSecond) / @Tx.PerSecond(io.WritePerSecond)</dd>
                 }
             </dl>
         </section>
     </div>
 
-    <h2 class="monitor-subhead">พื้นที่ดิสก์</h2>
+    <h2 class="monitor-subhead">@Tx["พื้นที่ดิสก์", "Disk space"]</h2>
     @if (d.Mounts.Count == 0)
     {
-        <p class="monitor-muted">อ่านไม่ได้ (ไม่ใช่ Linux)</p>
+        <p class="monitor-muted">@Tx["อ่านไม่ได้ (ไม่ใช่ Linux)", "Not available (not Linux)"]</p>
     }
     else
     {
         <MudSimpleTable Dense="true" Class="monitor-table">
-            <thead><tr><th>ที่</th><th>ชนิด</th><th class="num">ใช้ / ทั้งหมด</th><th style="width:30%">พื้นที่</th><th class="num">inode</th></tr></thead>
+            <thead><tr><th>@Tx["ที่", "Mount"]</th><th>@Tx["ชนิด", "Type"]</th><th class="num">@Tx["ใช้ / ทั้งหมด", "Used / total"]</th><th>@Tx["พื้นที่", "Space"]</th><th class="num">inode</th></tr></thead>
             <tbody>
                 @foreach (var mount in d.Mounts)
                 {
                     <tr>
                         <td><code>@mount.Mount</code></td><td>@mount.Type</td>
-                        <td class="num">@MonitorFormat.Bytes(mount.UsedBytes) / @MonitorFormat.Bytes(mount.TotalBytes)</td>
-                        <td><Meter Percent="mount.UsedPercent" Text="@($"{mount.UsedPercent:0}%")" /></td>
+                        <td class="num">@Tx.Bytes(mount.UsedBytes) / @Tx.Bytes(mount.TotalBytes)</td>
+                        <td class="meter"><Meter Percent="mount.UsedPercent" Text="@($"{mount.UsedPercent:0}%")" /></td>
                         <td class="num @(mount.InodesPercent >= 85 ? "monitor-bad" : "")">@(mount.Inodes == 0 ? "-" : $"{mount.InodesPercent:0}%")</td>
                     </tr>
                 }
             </tbody>
         </MudSimpleTable>
-        <p class="monitor-muted">inode = จำนวนไฟล์ที่สร้างได้ ถ้าเต็ม ดิสก์จะเขียนไม่ได้แม้มีที่ว่าง</p>
+        <p class="monitor-muted">@Tx["inode = จำนวนไฟล์ที่สร้างได้ ถ้าเต็ม ดิสก์จะเขียนไม่ได้แม้มีที่ว่าง", "inode = how many files can exist; when full the disk cannot be written even with free space"]</p>
     }
 
     <h2 class="monitor-subhead">Container</h2>
-    <Pending Title="สถานะ container (db, app, proxy, backup) และจำนวนครั้งที่ restart" Tag="รออัปเดต">
-        ต้องให้แอปอ่านข้อมูลจาก Docker ซึ่งมีสิทธิ์เท่ากับ root ของเครื่อง — ต้องออกแบบตัวกลางที่อ่านได้อย่างเดียวก่อน
-        ระหว่างนี้ดูที่เซิร์ฟเวอร์: <code>cd ~/lockte && docker compose ps</code>
+    <Pending Title="@Tx["สถานะ container (db, app, proxy, backup) และจำนวนครั้งที่ restart", "Container state (db, app, proxy, backup) and restarts"]">
+        @Tx["ต้องให้แอปอ่านข้อมูลจาก Docker ซึ่งมีสิทธิ์เท่ากับ root ของเครื่อง — ต้องออกแบบตัวกลางที่อ่านได้อย่างเดียวก่อน ระหว่างนี้ดูที่เซิร์ฟเวอร์:",
+            "The app would need Docker access, which equals root on the server — a read-only go-between comes first. Meanwhile, on the server:"]
+        <code>cd ~/lockte && docker compose ps</code>
     </Pending>
 }
 
@@ -96,4 +97,5 @@ else
     [Parameter, EditorRequired] public MonitorSnapshot Snapshot { get; set; } = default!;
     [Parameter] public ServerDetails? Details { get; set; }
     [Parameter] public string? Error { get; set; }
+    [CascadingParameter] public MonitorText Tx { get; set; } = new(false);
 }

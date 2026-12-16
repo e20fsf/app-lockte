@@ -1,82 +1,84 @@
 @using Lockte.Web.Monitoring
 <div class="monitor-grid">
     <section class="monitor-card">
-        <h2><MudIcon Icon="@Icons.Material.Filled.Backup" Size="Size.Small" /> Backup ทุกคืน</h2>
+        <h2><MudIcon Icon="@Icons.Material.Filled.Backup" Size="Size.Small" /> @Tx["Backup ทุกคืน", "Nightly backup"]</h2>
         <BackupSummary Backup="Backup" Now="Now" />
         <dl>
-            <dt>ครั้งถัดไป</dt><dd>@(NextRun is { } next ? $"{MonitorFormat.When(next)}" : "-")</dd>
-            <dt>เก็บไว้</dt><dd>@KeepDays วัน — ลบไฟล์ที่เก่ากว่านี้ทุกครั้งหลัง backup</dd>
-            <dt>ประวัติการแก้ไข</dt><dd>เก็บในฐานข้อมูล @HistoryDays วัน (ลบทุกวันตอน 03:00)</dd>
+            <dt>@Tx["ครั้งถัดไป", "Next"]</dt><dd>@(NextRun is { } next ? Tx.When(next) : "-")</dd>
+            <dt>@Tx["เก็บไว้", "Kept"]</dt><dd>@Tx[$"{KeepDays} วัน — ลบไฟล์ที่เก่ากว่านี้ทุกครั้งหลัง backup", $"{KeepDays} days — older files are deleted after every backup"]</dd>
+            <dt>@Tx["ประวัติการแก้ไข", "Change history"]</dt><dd>@Tx[$"เก็บในฐานข้อมูล {HistoryDays} วัน (ลบทุกวันตอน 03:00)", $"kept {HistoryDays} days in the database (pruned daily at 03:00)"]</dd>
         </dl>
     </section>
 
     <section class="monitor-card">
-        <h2><MudIcon Icon="@Icons.Material.Filled.History" Size="Size.Small" /> ครั้งล่าสุด</h2>
+        <h2><MudIcon Icon="@Icons.Material.Filled.History" Size="Size.Small" /> @Tx["ครั้งล่าสุด", "Last run"]</h2>
         @if (Backup.LastRun is { } run)
         {
             <MudAlert Severity="@(run.Ok ? Severity.Success : Severity.Error)" Dense="true" Class="mb-2">
-                @(run.Ok ? "สำเร็จ" : $"ล้มเหลว: {run.Error}")
+                @(run.Ok ? Tx["สำเร็จ", "Succeeded"] : Tx[$"ล้มเหลว: {run.Error}", $"Failed: {run.Error}"])
             </MudAlert>
             <dl>
-                <dt>เวลา</dt><dd>@MonitorFormat.When(run.At) (@(run.Kind == "nightly" ? "ตามเวลา" : "สั่งเอง/ก่อนอัปเดต"))</dd>
-                <dt>ใช้เวลา</dt><dd>@(run.Seconds is { } sec ? $"{sec} วินาที" : "-")</dd>
+                <dt>@Tx["เวลา", "Time"]</dt><dd>@Tx.When(run.At) (@(run.Kind == "nightly" ? Tx["ตามเวลา", "scheduled"] : Tx["สั่งเอง/ก่อนอัปเดต", "manual / before an update"]))</dd>
+                <dt>@Tx["ใช้เวลา", "Took"]</dt><dd>@(run.Seconds is { } sec ? Tx[$"{sec} วินาที", $"{sec} s"] : "-")</dd>
                 @if (run.File is { } file)
                 {
-                    <dt>ไฟล์</dt><dd>@file — @MonitorFormat.Bytes(run.Bytes)</dd>
+                    <dt>@Tx["ไฟล์", "File"]</dt><dd>@file — @Tx.Bytes(run.Bytes)</dd>
                 }
             </dl>
         }
         else
         {
-            <p class="monitor-muted">ยังไม่มีบันทึก (เริ่มบันทึกตั้งแต่รุ่นนี้)</p>
+            <p class="monitor-muted">@Tx["ยังไม่มีบันทึก (เริ่มบันทึกตั้งแต่รุ่นนี้)", "Nothing recorded yet (recorded from this version on)"]</p>
         }
     </section>
 
     <section class="monitor-card">
-        <h2><MudIcon Icon="@Icons.Material.Filled.Restore" Size="Size.Small" /> ทดสอบกู้คืน (ทุกวันอาทิตย์)</h2>
+        <h2><MudIcon Icon="@Icons.Material.Filled.Restore" Size="Size.Small" /> @Tx["ทดสอบกู้คืน (ทุกวันอาทิตย์)", "Restore test (Sundays)"]</h2>
         @if (Backup.LastRestoreTest is { } test)
         {
             <MudAlert Severity="@(test.Ok ? Severity.Success : Severity.Error)" Dense="true" Class="mb-2">
-                @(test.Ok ? "กู้คืนได้ จำนวนแถวตรงกับฐานข้อมูลจริงทุกตาราง" : "ไม่ผ่าน")
+                @(test.Ok ? Tx["กู้คืนได้ จำนวนแถวตรงกับฐานข้อมูลจริงทุกตาราง", "Restored; every table's row count matches the live database"] : Tx["ไม่ผ่าน", "Failed"])
             </MudAlert>
             <dl>
-                <dt>เวลา</dt><dd>@MonitorFormat.When(test.At) (@MonitorFormat.Ago(test.At, Now))</dd>
-                <dt>ไฟล์</dt><dd>@test.File</dd>
-                <dt>ตาราง / แถว</dt><dd>@test.Tables / @MonitorFormat.Number(test.Rows ?? 0)</dd>
-                <dt>ใช้เวลา</dt><dd>@test.Seconds วินาที</dd>
+                <dt>@Tx["เวลา", "Time"]</dt><dd>@Tx.When(test.At) (@Tx.Ago(test.At, Now))</dd>
+                <dt>@Tx["ไฟล์", "File"]</dt><dd>@test.File</dd>
+                <dt>@Tx["ตาราง / แถว", "Tables / rows"]</dt><dd>@test.Tables / @Tx.Number(test.Rows ?? 0)</dd>
+                <dt>@Tx["ใช้เวลา", "Took"]</dt><dd>@Tx[$"{test.Seconds} วินาที", $"{test.Seconds} s"]</dd>
                 @if (test.Error is { } e)
                 {
-                    <dt>ข้อผิดพลาด</dt><dd class="monitor-bad">@e</dd>
+                    <dt>@Tx["ข้อผิดพลาด", "Error"]</dt><dd class="monitor-bad">@e</dd>
                 }
                 @if (test.Mismatches is { } mm)
                 {
-                    <dt>ไม่ตรง</dt><dd class="monitor-bad"><code>@mm</code></dd>
+                    <dt>@Tx["ไม่ตรง", "Mismatches"]</dt><dd class="monitor-bad"><code>@mm</code></dd>
                 }
             </dl>
         }
         else
         {
-            <p class="monitor-muted">ยังไม่เคยทดสอบ — ทดสอบเองได้ที่เซิร์ฟเวอร์: <code>cd ~/lockte && docker compose exec backup sh /backup.sh restore-test</code></p>
+            <p class="monitor-muted">@Tx["ยังไม่เคยทดสอบ — ทดสอบเองได้ที่เซิร์ฟเวอร์:", "Not tested yet — run it on the server:"] <code>cd ~/lockte && docker compose exec backup sh /backup.sh restore-test</code></p>
         }
     </section>
 </div>
 
 <div class="mt-4">
-    <Pending Title="สำเนานอกเครื่อง (off-site)" Tag="รอตั้งค่า">
-        ตอนนี้ไฟล์ backup อยู่บนเครื่องนี้เท่านั้น ถ้าดิสก์เสียหรือเครื่องหาย จะไม่มี backup เหลือ — ต้องเลือกที่เก็บก่อน (NAS ในโรงงาน, Google Drive, เครื่องอื่น) แล้วหน้านี้จะแสดงว่าคัดลอกล่าสุดเมื่อไร
+    <Pending Title="@Tx["สำเนานอกเครื่อง (off-site)", "Off-site copy"]" Tag="@Tx["รอตั้งค่า", "needs setup"]">
+        @Tx["ตอนนี้ไฟล์ backup อยู่บนเครื่องนี้เท่านั้น ถ้าดิสก์เสียหรือเครื่องหาย จะไม่มี backup เหลือ — ต้องเลือกที่เก็บก่อน (NAS ในโรงงาน, Google Drive, เครื่องอื่น) แล้วหน้านี้จะแสดงว่าคัดลอกล่าสุดเมื่อไร",
+            "The backups are on this server only: if its disk fails, none are left. Choose where to copy them first (a NAS, Google Drive, another machine); this page will then show the last copy."]
     </Pending>
-    <Pending Title="ปุ่ม &quot;backup ตอนนี้&quot;" Tag="รออัปเดต">
-        แอปยังสั่ง container backup ไม่ได้ (ต้องให้สิทธิ์เพิ่ม) — ระหว่างนี้สั่งที่เซิร์ฟเวอร์: <code>cd ~/lockte && docker compose exec backup sh /backup.sh now</code>
+    <Pending Title="@Tx["ปุ่ม \"backup ตอนนี้\"", "\"Back up now\" button"]">
+        @Tx["แอปยังสั่ง container backup ไม่ได้ (ต้องให้สิทธิ์เพิ่ม) — ระหว่างนี้สั่งที่เซิร์ฟเวอร์:", "The app cannot start the backup container yet (it needs more rights) — meanwhile, on the server:"]
+        <code>cd ~/lockte && docker compose exec backup sh /backup.sh now</code>
     </Pending>
 </div>
 
 @if (Backup.Files.Count > 0)
 {
-    <h2 class="monitor-subhead">ไฟล์ backup ทั้งหมด (@Backup.Files.Count ไฟล์ รวม @MonitorFormat.Bytes(Backup.TotalBytes))</h2>
-    <LineChart Title="ขนาดไฟล์ backup" Points="@Backup.Files.OrderBy(f => f.WrittenAt).Select(f => (f.WrittenAt, (double?)f.SizeBytes)).ToList()"
+    <h2 class="monitor-subhead">@Tx[$"ไฟล์ backup ทั้งหมด ({Backup.Files.Count} ไฟล์ รวม {Tx.Bytes(Backup.TotalBytes)})", $"All backup files ({Backup.Files.Count} files, {Tx.Bytes(Backup.TotalBytes)})"]</h2>
+    <LineChart Title="@Tx["ขนาดไฟล์ backup", "Backup file size"]" Points="@Backup.Files.OrderBy(f => f.WrittenAt).Select(f => (f.WrittenAt, (double?)f.SizeBytes)).ToList()"
                Format="@(v => MonitorFormat.Bytes((long)v))" />
     <MudSimpleTable Dense="true" Class="monitor-table">
-        <thead><tr><th>ไฟล์</th><th>เวลา</th><th class="num">ขนาด</th><th class="num">เทียบครั้งก่อน</th></tr></thead>
+        <thead><tr><th>@Tx["ไฟล์", "File"]</th><th>@Tx["เวลา", "Time"]</th><th class="num">@Tx["ขนาด", "Size"]</th><th class="num">@Tx["เทียบครั้งก่อน", "vs previous"]</th></tr></thead>
         <tbody>
             @for (var i = 0; i < Backup.Files.Count; i++)
             {
@@ -84,8 +86,8 @@
                 var previous = i + 1 < Backup.Files.Count ? Backup.Files[i + 1] : null;
                 var change = previous is null || previous.SizeBytes == 0 ? (double?)null : 100.0 * (f.SizeBytes - previous.SizeBytes) / previous.SizeBytes;
                 <tr class="@(change < -20 ? "monitor-row-bad" : "")">
-                    <td>@f.Name</td><td>@MonitorFormat.When(f.WrittenAt)</td><td class="num">@MonitorFormat.Bytes(f.SizeBytes)</td>
-                    <td class="num">@(change is { } c ? $"{c:+0;-0;0}%" : "")@(change < -20 ? " — เล็กลงผิดปกติ" : "")</td>
+                    <td><code>@f.Name</code></td><td class="num">@Tx.When(f.WrittenAt)</td><td class="num">@Tx.Bytes(f.SizeBytes)</td>
+                    <td class="num">@(change is { } c ? $"{c:+0;-0;0}%" : "")@(change < -20 ? Tx[" — เล็กลงผิดปกติ", " — unusually smaller"] : "")</td>
                 </tr>
             }
         </tbody>
@@ -98,4 +100,5 @@
     [Parameter, EditorRequired] public DateTimeOffset Now { get; set; }
     [Parameter] public int KeepDays { get; set; }
     [Parameter] public int HistoryDays { get; set; }
+    [CascadingParameter] public MonitorText Tx { get; set; } = new(false);
 }

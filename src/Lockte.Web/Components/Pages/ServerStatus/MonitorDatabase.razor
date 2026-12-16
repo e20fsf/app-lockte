@@ -9,20 +9,20 @@ else
     var blocked = d.Running.Where(q => q.BlockedBy.Length > 0).ToList();
     <div class="monitor-grid">
         <section class="monitor-card">
-            <h2><MudIcon Icon="@Icons.Material.Filled.Speed" Size="Size.Small" /> ประสิทธิภาพ</h2>
+            <h2><MudIcon Icon="@Icons.Material.Filled.Speed" Size="Size.Small" /> @Tx["ประสิทธิภาพ", "Performance"]</h2>
             <dl>
                 <dt>Cache hit</dt>
                 <dd class="@(d.CacheHitPercent < 99 ? "monitor-bad" : "")">
-                    @(d.CacheHitPercent is { } hit ? $"{hit:0.00}%" : "-") @(d.CacheHitPercent < 99 ? "— ต่ำกว่า 99% ควรเพิ่ม RAM/shared_buffers" : "")
+                    @(d.CacheHitPercent is { } hit ? $"{hit:0.00}%" : "-") @(d.CacheHitPercent < 99 ? Tx["— ต่ำกว่า 99% ควรเพิ่ม RAM/shared_buffers", "— below 99%: add RAM / shared_buffers"] : "")
                 </dd>
-                <dt>Transaction สำเร็จ / ยกเลิก</dt><dd>@MonitorFormat.Number(d.Commits) / @MonitorFormat.Number(d.Rollbacks)</dd>
-                <dt>Deadlock</dt><dd class="@(d.Deadlocks > 0 ? "monitor-bad" : "")">@d.Deadlocks ครั้ง</dd>
-                <dt>ไฟล์ชั่วคราว (เรียงข้อมูลไม่พอ RAM)</dt><dd>@MonitorFormat.Bytes(d.TempBytes)</dd>
-                <dt>นับตั้งแต่</dt><dd>@MonitorFormat.When(d.StatsSince)</dd>
-                <dt>WAL</dt><dd>@(d.WalFiles is { } wal ? $"{wal} ไฟล์ {MonitorFormat.Bytes(d.WalBytes)}" : "อ่านไม่ได้")</dd>
+                <dt>@Tx["Transaction สำเร็จ / ยกเลิก", "Commits / rollbacks"]</dt><dd>@Tx.Number(d.Commits) / @Tx.Number(d.Rollbacks)</dd>
+                <dt>Deadlock</dt><dd class="@(d.Deadlocks > 0 ? "monitor-bad" : "")">@d.Deadlocks</dd>
+                <dt>@Tx["ไฟล์ชั่วคราว (เรียงข้อมูลไม่พอ RAM)", "Temp files (sorts larger than RAM)"]</dt><dd>@Tx.Bytes(d.TempBytes)</dd>
+                <dt>@Tx["นับตั้งแต่", "Counted since"]</dt><dd>@Tx.When(d.StatsSince)</dd>
+                <dt>WAL</dt><dd>@(d.WalFiles is { } wal ? $"{wal} {Tx["ไฟล์", "files"]} {Tx.Bytes(d.WalBytes)}" : Tx["อ่านไม่ได้", "Cannot read"])</dd>
                 @if (d.Checkpoints is { } cp)
                 {
-                    <dt>Checkpoint ตามเวลา / ถูกบังคับ</dt><dd class="@(cp.Requested > cp.Timed ? "monitor-bad" : "")">@cp.Timed / @cp.Requested</dd>
+                    <dt>@Tx["Checkpoint ตามเวลา / ถูกบังคับ", "Checkpoints timed / requested"]</dt><dd class="@(cp.Requested > cp.Timed ? "monitor-bad" : "")">@cp.Timed / @cp.Requested</dd>
                 }
             </dl>
         </section>
@@ -36,66 +36,66 @@ else
             <dl>
                 @foreach (var c in d.Connections)
                 {
-                    <dt>@MonitorFormat.ConnectionState(c.State)</dt><dd class="@(c.State.StartsWith("idle in transaction") ? "monitor-bad" : "")">@c.Count</dd>
+                    <dt>@Tx.ConnectionState(c.State)</dt><dd class="@(c.State.StartsWith("idle in transaction") ? "monitor-bad" : "")">@c.Count</dd>
                 }
                 @if (d.LongestIdleInTransaction is { } idle)
                 {
-                    <dt>ค้างใน transaction นานสุด</dt><dd class="@(idle.TotalMinutes >= 5 ? "monitor-bad" : "")">@MonitorFormat.Duration(idle)</dd>
+                    <dt>@Tx["ค้างใน transaction นานสุด", "Longest idle in transaction"]</dt><dd class="@(idle.TotalMinutes >= 5 ? "monitor-bad" : "")">@Tx.Duration(idle)</dd>
                 }
-                <dt>คำสั่งนานเกิน @DatabaseDetails.LongQuery.TotalSeconds วินาที</dt><dd class="@(longOnes.Count > 0 ? "monitor-bad" : "")">@longOnes.Count</dd>
-                <dt>คำสั่งที่รอ lock</dt><dd class="@(blocked.Count > 0 ? "monitor-bad" : "")">@blocked.Count</dd>
+                <dt>@Tx[$"คำสั่งนานเกิน {DatabaseDetails.LongQuery.TotalSeconds} วินาที", $"Queries over {DatabaseDetails.LongQuery.TotalSeconds} s"]</dt><dd class="@(longOnes.Count > 0 ? "monitor-bad" : "")">@longOnes.Count</dd>
+                <dt>@Tx["คำสั่งที่รอ lock", "Waiting for a lock"]</dt><dd class="@(blocked.Count > 0 ? "monitor-bad" : "")">@blocked.Count</dd>
             </dl>
         </section>
 
         <section class="monitor-card">
-            <h2><MudIcon Icon="@Icons.Material.Filled.PieChart" Size="Size.Small" /> ขนาดแยกตามโปรแกรม</h2>
+            <h2><MudIcon Icon="@Icons.Material.Filled.PieChart" Size="Size.Small" /> @Tx["ขนาดแยกตามโปรแกรม", "Size by module"]</h2>
             <MudSimpleTable Dense="true" Class="monitor-table">
                 <tbody>
                     @foreach (var schema in d.Schemas)
                     {
-                        <tr><td>@SchemaName(schema.Schema)</td><td class="num">@schema.Tables ตาราง</td><td class="num">@MonitorFormat.Bytes(schema.SizeBytes)</td></tr>
+                        <tr><td>@SchemaName(schema.Schema)</td><td class="num">@schema.Tables @Tx["ตาราง", "tables"]</td><td class="num">@Tx.Bytes(schema.SizeBytes)</td></tr>
                     }
                 </tbody>
             </MudSimpleTable>
         </section>
     </div>
 
-    <h2 class="monitor-subhead">คำสั่งที่กำลังทำงาน</h2>
+    <h2 class="monitor-subhead">@Tx["คำสั่งที่กำลังทำงาน", "Running queries"]</h2>
     @if (d.Running.Count == 0)
     {
-        <p class="monitor-muted">ไม่มี (มีแต่ connection ว่าง)</p>
+        <p class="monitor-muted">@Tx["ไม่มี (มีแต่ connection ว่าง)", "None (only idle connections)"]</p>
     }
     else
     {
         <MudSimpleTable Dense="true" Class="monitor-table">
-            <thead><tr><th>pid</th><th>สถานะ</th><th>นาน</th><th>รอ</th><th>คำสั่ง</th><th></th></tr></thead>
+            <thead><tr><th>pid</th><th>@Tx["สถานะ", "State"]</th><th>@Tx["นาน", "For"]</th><th>@Tx["รอ", "Waiting on"]</th><th>@Tx["คำสั่ง", "Query"]</th><th></th></tr></thead>
             <tbody>
                 @foreach (var q in d.Running)
                 {
                     <tr class="@(q.Running >= DatabaseDetails.LongQuery || q.BlockedBy.Length > 0 ? "monitor-row-bad" : "")">
-                        <td>@q.Pid</td>
-                        <td>@MonitorFormat.ConnectionState(q.State)</td>
-                        <td>@MonitorFormat.Duration(q.Running)</td>
-                        <td>@(q.BlockedBy.Length > 0 ? $"lock ของ pid {string.Join(", ", q.BlockedBy)}" : q.WaitingOn ?? "")</td>
+                        <td class="num">@q.Pid</td>
+                        <td>@Tx.ConnectionState(q.State)</td>
+                        <td class="num">@Tx.Duration(q.Running)</td>
+                        <td>@(q.BlockedBy.Length > 0 ? Tx[$"lock ของ pid {string.Join(", ", q.BlockedBy)}", $"lock of pid {string.Join(", ", q.BlockedBy)}"] : q.WaitingOn ?? "")</td>
                         <td><code class="monitor-sql">@q.Query</code></td>
-                        <td><MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" OnClick="() => OnCancelQuery.InvokeAsync(q)">หยุด</MudButton></td>
+                        <td><MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" OnClick="() => OnCancelQuery.InvokeAsync(q)">@Tx["หยุด", "Stop"]</MudButton></td>
                     </tr>
                 }
             </tbody>
         </MudSimpleTable>
     }
 
-    <h2 class="monitor-subhead">คำสั่งที่ใช้เวลารวมมากที่สุด 10 อันดับ</h2>
+    <h2 class="monitor-subhead">@Tx["คำสั่งที่ใช้เวลารวมมากที่สุด 10 อันดับ", "Top 10 queries by total time"]</h2>
     @if (d.SlowStatements is { } slow)
     {
         <MudSimpleTable Dense="true" Class="monitor-table">
-            <thead><tr><th class="num">ครั้ง</th><th class="num">รวม</th><th class="num">เฉลี่ย</th><th class="num">แถว</th><th>คำสั่ง</th></tr></thead>
+            <thead><tr><th class="num">@Tx["ครั้ง", "Calls"]</th><th class="num">@Tx["รวม", "Total"]</th><th class="num">@Tx["เฉลี่ย", "Mean"]</th><th class="num">@Tx["แถว", "Rows"]</th><th>@Tx["คำสั่ง", "Query"]</th></tr></thead>
             <tbody>
                 @foreach (var q in slow)
                 {
                     <tr>
-                        <td class="num">@MonitorFormat.Number(q.Calls)</td><td class="num">@MonitorFormat.Ms(q.Total)</td>
-                        <td class="num">@MonitorFormat.Ms(q.Mean)</td><td class="num">@MonitorFormat.Number(q.Rows)</td>
+                        <td class="num">@Tx.Number(q.Calls)</td><td class="num">@Tx.Ms(q.Total)</td>
+                        <td class="num">@Tx.Ms(q.Mean)</td><td class="num">@Tx.Number(q.Rows)</td>
                         <td><code class="monitor-sql">@q.Query</code></td>
                     </tr>
                 }
@@ -104,34 +104,34 @@ else
     }
     else
     {
-        <Pending Title="pg_stat_statements" Tag="ยังไม่ได้เปิด">@d.SlowStatementsNote</Pending>
+        <Pending Title="pg_stat_statements" Tag="@Tx["ยังไม่ได้เปิด", "not on"]">@d.SlowStatementsNote</Pending>
     }
 
-    <h2 class="monitor-subhead">ตารางที่มีแถวขยะ (dead rows) มากสุด</h2>
+    <h2 class="monitor-subhead">@Tx["ตารางที่มีแถวขยะ (dead rows) มากสุด", "Tables with the most dead rows"]</h2>
     <MudSimpleTable Dense="true" Class="monitor-table">
-        <thead><tr><th>ตาราง</th><th class="num">แถว</th><th class="num">แถวขยะ</th><th>vacuum ล่าสุด</th><th>analyze ล่าสุด</th></tr></thead>
+        <thead><tr><th>@Tx["ตาราง", "Table"]</th><th class="num">@Tx["แถว", "Rows"]</th><th class="num">@Tx["แถวขยะ", "Dead rows"]</th><th>@Tx["vacuum ล่าสุด", "Last vacuum"]</th><th>@Tx["analyze ล่าสุด", "Last analyze"]</th></tr></thead>
         <tbody>
             @foreach (var t in d.MostDeadRows)
             {
                 <tr class="@(t.DeadPercent >= 20 && t.DeadRows > 1000 ? "monitor-row-bad" : "")">
-                    <td>@t.Schema.@t.Table</td><td class="num">@MonitorFormat.Number(t.LiveRows)</td>
-                    <td class="num">@MonitorFormat.Number(t.DeadRows) (@t.DeadPercent.ToString("0")%)</td>
-                    <td>@MonitorFormat.When(t.LastVacuum)</td><td>@MonitorFormat.When(t.LastAnalyze)</td>
+                    <td>@t.Schema.@t.Table</td><td class="num">@Tx.Number(t.LiveRows)</td>
+                    <td class="num">@Tx.Number(t.DeadRows) (@t.DeadPercent.ToString("0")%)</td>
+                    <td class="num">@Tx.When(t.LastVacuum)</td><td class="num">@Tx.When(t.LastAnalyze)</td>
                 </tr>
             }
         </tbody>
     </MudSimpleTable>
-    <p class="monitor-muted">PostgreSQL ล้างแถวขยะเอง (autovacuum) ถ้าแถวขยะเกิน 20% นาน ๆ แปลว่า autovacuum ตามไม่ทัน</p>
+    <p class="monitor-muted">@Tx["PostgreSQL ล้างแถวขยะเอง (autovacuum) ถ้าแถวขยะเกิน 20% นาน ๆ แปลว่า autovacuum ตามไม่ทัน", "PostgreSQL removes dead rows itself (autovacuum); over 20% for long means autovacuum is falling behind"]</p>
 
     @if (Stats is { LargestTables.Count: > 0 } withTables)
     {
-        <h2 class="monitor-subhead">ตารางใหญ่สุด 10 ตาราง</h2>
+        <h2 class="monitor-subhead">@Tx["ตารางใหญ่สุด 10 ตาราง", "10 largest tables"]</h2>
         <MudSimpleTable Dense="true" Class="monitor-table">
-            <thead><tr><th>ตาราง</th><th class="num">ขนาด</th><th class="num">จำนวนแถว (ประมาณ)</th></tr></thead>
+            <thead><tr><th>@Tx["ตาราง", "Table"]</th><th class="num">@Tx["ขนาด", "Size"]</th><th class="num">@Tx["จำนวนแถว (ประมาณ)", "Rows (approx.)"]</th></tr></thead>
             <tbody>
                 @foreach (var t in withTables.LargestTables)
                 {
-                    <tr><td>@t.Schema.@t.Table</td><td class="num">@MonitorFormat.Bytes(t.SizeBytes)</td><td class="num">@MonitorFormat.Number(t.Rows)</td></tr>
+                    <tr><td>@t.Schema.@t.Table</td><td class="num">@Tx.Bytes(t.SizeBytes)</td><td class="num">@Tx.Number(t.Rows)</td></tr>
                 }
             </tbody>
         </MudSimpleTable>
@@ -143,20 +143,21 @@ else
     [Parameter] public DatabaseDetails? Details { get; set; }
     [Parameter] public string? Error { get; set; }
     [Parameter] public EventCallback<RunningQuery> OnCancelQuery { get; set; }
+    [CascadingParameter] public MonitorText Tx { get; set; } = new(false);
 
-    private static string SchemaName(string schema) => schema switch
+    private string SchemaName(string schema) => schema switch
     {
-        "audit" => "audit — ประวัติการแก้ไข",
-        "auth" => "auth — ผู้ใช้",
-        "report" => "report — เลขที่เอกสาร",
-        "org" => "org — โครงสร้างบริษัท",
-        "hr" => "hr — พนักงาน/ค่าจ้าง",
-        "sales" => "sales — ใบสั่งขาย/ส่งของ",
-        "prod" => "prod — ผลิต/สต็อก",
-        "purch" => "purch — จัดซื้อ/วัตถุดิบ",
-        "calib" => "calib — สอบเทียบ",
-        "cash" => "cash — เงินสดย่อย",
-        "monitor" => "monitor — สถานะเซิร์ฟเวอร์",
+        "audit" => Tx["audit — ประวัติการแก้ไข", "audit — change history"],
+        "auth" => Tx["auth — ผู้ใช้", "auth — users"],
+        "report" => Tx["report — เลขที่เอกสาร", "report — document numbers"],
+        "org" => Tx["org — โครงสร้างบริษัท", "org — company structure"],
+        "hr" => Tx["hr — พนักงาน/ค่าจ้าง", "hr — employees / pay"],
+        "sales" => Tx["sales — ใบสั่งขาย/ส่งของ", "sales — orders / deliveries"],
+        "prod" => Tx["prod — ผลิต/สต็อก", "prod — production / stock"],
+        "purch" => Tx["purch — จัดซื้อ/วัตถุดิบ", "purch — purchasing / materials"],
+        "calib" => Tx["calib — สอบเทียบ", "calib — calibration"],
+        "cash" => Tx["cash — เงินสดย่อย", "cash — petty cash"],
+        "monitor" => Tx["monitor — สถานะเซิร์ฟเวอร์", "monitor — server status"],
         _ => schema,
     };
 }

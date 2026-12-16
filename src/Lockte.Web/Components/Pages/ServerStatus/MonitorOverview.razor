@@ -2,22 +2,22 @@
 @{ var m = Snapshot; }
 <div class="monitor-grid">
     <section class="monitor-card">
-        <h2><MudIcon Icon="@Icons.Material.Filled.Dns" Size="Size.Small" /> เซิร์ฟเวอร์</h2>
+        <h2><MudIcon Icon="@Icons.Material.Filled.Dns" Size="Size.Small" /> @Tx["เซิร์ฟเวอร์", "Server"]</h2>
         <dl>
-            <dt>ชื่อเครื่อง</dt><dd><strong>@m.Host.Name</strong></dd>
+            <dt>@Tx["ชื่อเครื่อง", "Host name"]</dt><dd><strong>@m.Host.Name</strong></dd>
             @if (m.Host.Ip is { } ip)
             {
                 <dt>IP</dt><dd>@ip</dd>
             }
-            <dt>ระบบปฏิบัติการ</dt><dd>@m.Host.Os</dd>
+            <dt>@Tx["ระบบปฏิบัติการ", "OS"]</dt><dd>@m.Host.Os</dd>
             @if (m.Host.Kernel is { } kernel)
             {
                 <dt>Kernel</dt><dd>@kernel</dd>
             }
-            <dt>เปิดเครื่องมาแล้ว</dt><dd>@MonitorFormat.Duration(m.Host.Uptime)</dd>
-            <dt>LOCKTE รุ่น</dt><dd>@m.AppVersion</dd>
-            <dt>แอปเริ่มทำงาน</dt><dd>@MonitorFormat.When(m.AppStartedAt)</dd>
-            <dt>ผู้ใช้ออนไลน์</dt><dd>@m.OnlineUsers หน้าต่าง</dd>
+            <dt>@Tx["เปิดเครื่องมาแล้ว", "Uptime"]</dt><dd>@Tx.Duration(m.Host.Uptime)</dd>
+            <dt>@Tx["LOCKTE รุ่น", "LOCKTE version"]</dt><dd>@m.AppVersion</dd>
+            <dt>@Tx["แอปเริ่มทำงาน", "App started"]</dt><dd>@Tx.When(m.AppStartedAt)</dd>
+            <dt>@Tx["ผู้ใช้ออนไลน์", "Online"]</dt><dd>@m.OnlineUsers @Tx["หน้าต่าง", "window(s)"]</dd>
         </dl>
     </section>
 
@@ -29,20 +29,20 @@
         }
         else
         {
-            <p class="monitor-muted">อ่านไม่ได้ (ไม่ใช่ Linux)</p>
+            <p class="monitor-muted">@NotLinux</p>
         }
         <dl>
-            <dt>จำนวนคอร์</dt><dd>@m.Host.Cores</dd>
+            <dt>@Tx["จำนวนคอร์", "Cores"]</dt><dd>@m.Host.Cores</dd>
             @if (m.Load is { } load)
             {
-                <dt>Load 1 / 5 / 15 นาที</dt><dd>@load[0].ToString("0.00") / @load[1].ToString("0.00") / @load[2].ToString("0.00")</dd>
+                <dt>@Tx["Load 1 / 5 / 15 นาที", "Load 1 / 5 / 15 min"]</dt><dd>@load[0].ToString("0.00") / @load[1].ToString("0.00") / @load[2].ToString("0.00")</dd>
             }
             @if (m.Cpu is { } b)
             {
-                <dt>แอป/โปรแกรม</dt><dd>@b.User.ToString("0.0")%</dd>
-                <dt>ระบบ (kernel)</dt><dd>@b.System.ToString("0.0")%</dd>
-                <dt>รอดิสก์ (iowait)</dt><dd class="@(b.IoWait >= 20 ? "monitor-bad" : "")">@b.IoWait.ToString("0.0")% @(b.IoWait >= 20 ? "— ดิสก์ช้า" : "")</dd>
-                <dt>ถูก Hyper-V แย่ง (steal)</dt><dd class="@(b.Steal >= 10 ? "monitor-bad" : "")">@b.Steal.ToString("0.0")% @(b.Steal >= 10 ? "— เครื่องจริงงานหนัก" : "")</dd>
+                <dt>@Tx["แอป/โปรแกรม", "User"]</dt><dd>@b.User.ToString("0.0")%</dd>
+                <dt>@Tx["ระบบ (kernel)", "System (kernel)"]</dt><dd>@b.System.ToString("0.0")%</dd>
+                <dt>@Tx["รอดิสก์ (iowait)", "Waiting for disk (iowait)"]</dt><dd class="@(b.IoWait >= 20 ? "monitor-bad" : "")">@b.IoWait.ToString("0.0")% @(b.IoWait >= 20 ? Tx["— ดิสก์ช้า", "— slow disk"] : "")</dd>
+                <dt>@Tx["ถูก Hyper-V แย่ง (steal)", "Taken by Hyper-V (steal)"]</dt><dd class="@(b.Steal >= 10 ? "monitor-bad" : "")">@b.Steal.ToString("0.0")% @(b.Steal >= 10 ? Tx["— เครื่องจริงงานหนัก", "— host is busy"] : "")</dd>
             }
         </dl>
     </section>
@@ -53,52 +53,52 @@
         {
             <Meter Percent="mem.UsedPercent" Text="@($"{mem.UsedPercent:0}%")" />
             <dl>
-                <dt>ใช้อยู่</dt><dd>@MonitorFormat.Bytes(mem.UsedBytes) จาก @MonitorFormat.Bytes(mem.TotalBytes)</dd>
-                <dt>ว่าง</dt><dd>@MonitorFormat.Bytes(mem.AvailableBytes)</dd>
-                <dt>Swap</dt><dd>@(mem.SwapTotalBytes == 0 ? "ไม่มี" : $"{MonitorFormat.Bytes(mem.SwapUsedBytes)} จาก {MonitorFormat.Bytes(mem.SwapTotalBytes)}")</dd>
-                <dt>แอป LOCKTE ใช้</dt><dd>@MonitorFormat.Bytes(m.AppMemoryBytes)</dd>
+                <dt>@Tx["ใช้อยู่", "Used"]</dt><dd>@Tx.Bytes(mem.UsedBytes) @Tx["จาก", "of"] @Tx.Bytes(mem.TotalBytes)</dd>
+                <dt>@Tx["ว่าง", "Available"]</dt><dd>@Tx.Bytes(mem.AvailableBytes)</dd>
+                <dt>Swap</dt><dd>@(mem.SwapTotalBytes == 0 ? Tx["ไม่มี", "none"] : $"{Tx.Bytes(mem.SwapUsedBytes)} {Tx["จาก", "of"]} {Tx.Bytes(mem.SwapTotalBytes)}")</dd>
+                <dt>@Tx["แอป LOCKTE ใช้", "LOCKTE app uses"]</dt><dd>@Tx.Bytes(m.AppMemoryBytes)</dd>
             </dl>
         }
         else
         {
-            <p class="monitor-muted">อ่านไม่ได้ (ไม่ใช่ Linux)</p>
+            <p class="monitor-muted">@NotLinux</p>
         }
     </section>
 
     <section class="monitor-card">
-        <h2><MudIcon Icon="@Icons.Material.Filled.Storage" Size="Size.Small" /> ดิสก์</h2>
+        <h2><MudIcon Icon="@Icons.Material.Filled.Storage" Size="Size.Small" /> @Tx["ดิสก์", "Disk"]</h2>
         @if (m.Disk is { } disk)
         {
             <Meter Percent="disk.UsedPercent" Text="@($"{disk.UsedPercent:0}%")" />
             <dl>
-                <dt>ใช้อยู่</dt><dd>@MonitorFormat.Bytes(disk.UsedBytes) จาก @MonitorFormat.Bytes(disk.TotalBytes)</dd>
-                <dt>ว่าง</dt><dd>@MonitorFormat.Bytes(disk.FreeBytes)</dd>
+                <dt>@Tx["ใช้อยู่", "Used"]</dt><dd>@Tx.Bytes(disk.UsedBytes) @Tx["จาก", "of"] @Tx.Bytes(disk.TotalBytes)</dd>
+                <dt>@Tx["ว่าง", "Free"]</dt><dd>@Tx.Bytes(disk.FreeBytes)</dd>
                 @if (m.DiskIo is { } io)
                 {
-                    <dt>อ่าน / เขียน</dt><dd>@MonitorFormat.PerSecond(io.ReadPerSecond) / @MonitorFormat.PerSecond(io.WritePerSecond)</dd>
+                    <dt>@Tx["อ่าน / เขียน", "Read / write"]</dt><dd>@Tx.PerSecond(io.ReadPerSecond) / @Tx.PerSecond(io.WritePerSecond)</dd>
                 }
             </dl>
         }
         else
         {
-            <p class="monitor-muted">อ่านไม่ได้</p>
+            <p class="monitor-muted">@Tx["อ่านไม่ได้", "Cannot read"]</p>
         }
     </section>
 
     <section class="monitor-card">
-        <h2><MudIcon Icon="@Icons.Material.Filled.TableChart" Size="Size.Small" /> ฐานข้อมูล</h2>
+        <h2><MudIcon Icon="@Icons.Material.Filled.TableChart" Size="Size.Small" /> @Tx["ฐานข้อมูล", "Database"]</h2>
         @if (m.Database is { } db)
         {
             <dl>
-                <dt>ฐานข้อมูล</dt><dd><strong>@db.Name</strong> (PostgreSQL @db.Version)</dd>
-                <dt>ขนาด</dt><dd>@MonitorFormat.Bytes(db.SizeBytes)</dd>
-                <dt>Connection</dt><dd>@db.Connections จากสูงสุด @db.MaxConnections</dd>
-                <dt>เริ่มทำงาน</dt><dd>@MonitorFormat.When(db.StartedAt)</dd>
+                <dt>@Tx["ฐานข้อมูล", "Database"]</dt><dd><strong>@db.Name</strong> (PostgreSQL @db.Version)</dd>
+                <dt>@Tx["ขนาด", "Size"]</dt><dd>@Tx.Bytes(db.SizeBytes)</dd>
+                <dt>Connection</dt><dd>@db.Connections @Tx["จากสูงสุด", "of max"] @db.MaxConnections</dd>
+                <dt>@Tx["เริ่มทำงาน", "Started"]</dt><dd>@Tx.When(db.StartedAt)</dd>
             </dl>
         }
         else
         {
-            <MudAlert Severity="Severity.Error" Dense="true">ต่อฐานข้อมูลไม่ได้: @m.DatabaseError</MudAlert>
+            <MudAlert Severity="Severity.Error" Dense="true">@Tx["ต่อฐานข้อมูลไม่ได้", "Cannot reach the database"]: @m.DatabaseError</MudAlert>
         }
     </section>
 
@@ -110,4 +110,7 @@
 
 @code {
     [Parameter, EditorRequired] public MonitorSnapshot Snapshot { get; set; } = default!;
+    [CascadingParameter] public MonitorText Tx { get; set; } = new(false);
+
+    private string NotLinux => Tx["อ่านไม่ได้ (ไม่ใช่ Linux)", "Not available (not Linux)"];
 }

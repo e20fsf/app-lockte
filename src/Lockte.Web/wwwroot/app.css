@@ -384,6 +384,15 @@ tr.prod-line-carried > td { background: color-mix(in srgb, var(--mud-palette-inf
 .monitor-bad { color: var(--mud-palette-error); font-weight: 500; }
 .monitor-table tr.monitor-row-bad td { background: color-mix(in srgb, var(--mud-palette-error) 8%, transparent); }
 .monitor-table td { vertical-align: top; }
+.monitor-table th, .monitor-table td { padding: .4rem .75rem !important; }
+.monitor-table th { white-space: nowrap; text-align: left; }
+.monitor-table .num, .monitor-table th.num { white-space: nowrap; text-align: right; }
+.monitor-table td.meter { min-width: 12rem; }
+.monitor-table code { white-space: nowrap; }
+.monitor-table .monitor-sql { white-space: pre-wrap; }
+.monitor-lang { display: inline-flex; border: 1px solid var(--mud-palette-lines-inputs); border-radius: 999px; overflow: hidden; margin-right: .5rem; }
+.monitor-lang button { font: inherit; font-size: .85rem; padding: .25rem .8rem; border: 0; background: transparent; cursor: pointer; color: var(--mud-palette-text-secondary); }
+.monitor-lang button.on { background: var(--mud-palette-primary); color: var(--mud-palette-primary-text); }
 .monitor-sql { display: block; max-width: 48rem; max-height: 6rem; overflow: auto; white-space: pre-wrap; font-size: .78rem; }
 .monitor-list { margin: .2rem 0; padding-left: 1.2rem; }
 .monitor-list li { margin: .15rem 0; }

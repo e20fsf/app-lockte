@@ -8,29 +8,35 @@
 @inject ISnackbar Snackbar
 @inject IDialogService Dialogs
 @inject AuthenticationStateProvider Auth
+@inject Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage.ProtectedLocalStorage Storage
 
-<PageTitle>สถานะเซิร์ฟเวอร์ — LOCKTE</PageTitle>
+<PageTitle>@Tx["สถานะเซิร์ฟเวอร์", "Server status"] — LOCKTE</PageTitle>
+<CascadingValue Value="Tx">
 <div class="monitor-head">
     <div>
-        <h1>สถานะเซิร์ฟเวอร์</h1>
+        <h1>@Tx["สถานะเซิร์ฟเวอร์", "Server status"]</h1>
         <MudText Typo="Typo.body2" Class="monitor-muted">
             @if (snapshot is { } s)
             {
-                <span>@s.Host.Name — อ่านล่าสุด @MonitorFormat.Time(s.At) — </span>
+                <span>@s.Host.Name — @Tx["อ่านล่าสุด", "read at"] @Tx.Time(s.At) — </span>
             }
-            @(autoRefresh ? $"อัปเดตเองทุก {RefreshSeconds} วินาที" : "หยุดอัปเดตอัตโนมัติ")
+            @(autoRefresh ? Tx[$"อัปเดตเองทุก {RefreshSeconds} วินาที", $"refreshes every {RefreshSeconds} s"] : Tx["หยุดอัปเดตอัตโนมัติ", "auto refresh off"])
         </MudText>
     </div>
-    <div class="d-flex align-center">
-        <MudSwitch T="bool" @bind-Value="autoRefresh" Color="Color.Primary" Label="อัปเดตอัตโนมัติ" />
-        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" OnClick="RefreshAsync" Disabled="busy" Class="ml-2">อ่านใหม่</MudButton>
+    <div class="d-flex align-center flex-wrap">
+        <div class="monitor-lang" role="group" aria-label="ภาษา / Language">
+            <button type="button" class="@(Tx.En ? "" : "on")" aria-pressed="@(Tx.En ? "false" : "true")" @onclick="() => SetLanguageAsync(false)">ไทย</button>
+            <button type="button" class="@(Tx.En ? "on" : "")" aria-pressed="@(Tx.En ? "true" : "false")" @onclick="() => SetLanguageAsync(true)">English</button>
+        </div>
+        <MudSwitch T="bool" @bind-Value="autoRefresh" Color="Color.Primary" Label="@Tx["อัปเดตอัตโนมัติ", "Auto refresh"]" />
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" OnClick="RefreshAsync" Disabled="busy" Class="ml-2">@Tx["อ่านใหม่", "Refresh"]</MudButton>
     </div>
 </div>
 
 @if (Alerts.Active is { Count: > 0 } active)
 {
     <MudAlert Severity="Severity.Error" Class="mb-3">
-        <strong>มีปัญหา @active.Count เรื่อง:</strong> @string.Join(" · ", active.Select(a => a.Message))
+        <strong>@Tx[$"มีปัญหา {active.Count} เรื่อง:", $"{active.Count} problem(s):"]</strong> @string.Join(" · ", active.Select(a => a.Message))
     </MudAlert>
 }
 
@@ -41,33 +47,36 @@
 else
 {
     <MudTabs @bind-ActivePanelIndex="tab" Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pt-4" Class="monitor-tabs">
-        <MudTabPanel Text="ภาพรวม" Icon="@Icons.Material.Filled.Dashboard">
+        <MudTabPanel Text="@Tx["ภาพรวม", "Overview"]" Icon="@Icons.Material.Filled.Dashboard">
             <MonitorOverview Snapshot="m" />
         </MudTabPanel>
-        <MudTabPanel Text="ความปลอดภัย" Icon="@Icons.Material.Filled.Security">
+        <MudTabPanel Text="@Tx["ความปลอดภัย", "Security"]" Icon="@Icons.Material.Filled.Security">
             <MonitorSecurity Details="security" Error="@error" OnUnlock="UnlockAsync" />
         </MudTabPanel>
-        <MudTabPanel Text="ฐานข้อมูล" Icon="@Icons.Material.Filled.TableChart">
+        <MudTabPanel Text="@Tx["ฐานข้อมูล", "Database"]" Icon="@Icons.Material.Filled.TableChart">
             <MonitorDatabase Stats="m.Database" Details="database" Error="@error" OnCancelQuery="CancelQueryAsync" />
         </MudTabPanel>
         <MudTabPanel Text="Backup" Icon="@Icons.Material.Filled.Backup">
             <MonitorBackups Backup="m.Backup" NextRun="BackupStatus.NextRun(ServerMonitor.Options.BackupAt, m.At)" Now="m.At"
                             KeepDays="@keepDays" HistoryDays="@historyDays" />
         </MudTabPanel>
-        <MudTabPanel Text="แอป" Icon="@Icons.Material.Filled.Apps">
+        <MudTabPanel Text="@Tx["แอป", "App"]" Icon="@Icons.Material.Filled.Apps">
             <MonitorApp Snapshot="m" Details="app" Error="@error" />
         </MudTabPanel>
-        <MudTabPanel Text="เซิร์ฟเวอร์" Icon="@Icons.Material.Filled.Dns">
+        <MudTabPanel Text="@Tx["เซิร์ฟเวอร์", "Server"]" Icon="@Icons.Material.Filled.Dns">
             <MonitorServer Snapshot="m" Details="server" Error="@error" />
         </MudTabPanel>
-        <MudTabPanel Text="กราฟและแจ้งเตือน" Icon="@Icons.Material.Filled.ShowChart">
+        <MudTabPanel Text="@Tx["กราฟและแจ้งเตือน", "Graphs & alerts"]" Icon="@Icons.Material.Filled.ShowChart">
             <MonitorHistory Samples="samples" Range="range" RangeChanged="SetRangeAsync" Alerts="Alerts" OnSendTest="SendTestAsync" />
         </MudTabPanel>
     </MudTabs>
 }
+</CascadingValue>
 
 @code {
     private const int RefreshSeconds = 10;
+    private const string LanguageKey = "monitor-language";
+    private MonitorText Tx = new(false);
 
     [Inject] private IConfiguration Configuration { get; set; } = default!;
 
@@ -103,6 +112,24 @@ else
         historyDays = Lockte.Web.Audit.HistoryRetention.Days(Configuration);
         await RefreshAsync();
         loop = RefreshLoopAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            var saved = await Storage.GetAsync<string>(LanguageKey);
+            if (saved is { Success: true, Value: "en" }) { Tx = new(true); StateHasChanged(); }
+        }
+        catch (Exception e) when (e is System.Security.Cryptography.CryptographicException or InvalidOperationException or JSException) { }
+    }
+
+    private async Task SetLanguageAsync(bool english)
+    {
+        Tx = new(english);
+        try { await Storage.SetAsync(LanguageKey, english ? "en" : "th"); }
+        catch (Exception e) when (e is InvalidOperationException or JSException) { }
     }
 
     private async Task RefreshLoopAsync()
@@ -150,19 +177,20 @@ else
     private async Task UnlockAsync(LockedUser user)
     {
         var result = await ServerMonitor.UnlockAsync(user.Id, await AdminAsync());
-        if (result.Succeeded) Snackbar.Add($"ปลดล็อก {user.UserName} แล้ว", Severity.Success);
+        if (result.Succeeded) Snackbar.Add(Tx[$"ปลดล็อก {user.UserName} แล้ว", $"{user.UserName} unlocked"], Severity.Success);
         else Snackbar.Add(string.Join(" ", result.Errors), Severity.Error);
         await RefreshAsync();
     }
 
     private async Task CancelQueryAsync(RunningQuery query)
     {
-        var ok = await Dialogs.ShowMessageBoxAsync("หยุดคำสั่งฐานข้อมูล",
-            $"หยุดคำสั่งของ connection {query.Pid} ที่ทำงานมา {MonitorFormat.Duration(query.Running)}? งานที่ค้างอยู่จะถูกยกเลิก (ไม่บันทึก)",
-            yesText: "หยุดคำสั่ง", cancelText: "ไม่หยุด");
+        var ok = await Dialogs.ShowMessageBoxAsync(Tx["หยุดคำสั่งฐานข้อมูล", "Stop database query"],
+            Tx[$"หยุดคำสั่งของ connection {query.Pid} ที่ทำงานมา {Tx.Duration(query.Running)}? งานที่ค้างอยู่จะถูกยกเลิก (ไม่บันทึก)",
+               $"Stop the query of connection {query.Pid}, running for {Tx.Duration(query.Running)}? Its unsaved work is rolled back."],
+            yesText: Tx["หยุดคำสั่ง", "Stop query"], cancelText: Tx["ไม่หยุด", "Keep running"]);
         if (ok != true) return;
         var done = await ServerMonitor.CancelQueryAsync(query.Pid, await AdminAsync());
-        Snackbar.Add(done ? "ส่งคำสั่งหยุดแล้ว" : "คำสั่งนี้จบไปแล้ว", done ? Severity.Success : Severity.Info);
+        Snackbar.Add(done ? Tx["ส่งคำสั่งหยุดแล้ว", "Stop sent"] : Tx["คำสั่งนี้จบไปแล้ว", "The query had already finished"], done ? Severity.Success : Severity.Info);
         await RefreshAsync();
     }
 
