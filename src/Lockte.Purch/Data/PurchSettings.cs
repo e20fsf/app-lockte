@@ -385,6 +385,11 @@ internal sealed class PurchaseOrderLine : IAudited
     /// ผู้ขายยกเลิกการส่ง (BR-033): the line is no longer waited for — it leaves ยอดค้างรับ — but stays on the order, whose number is untouched (AC-37).
     /// </summary>
     public bool ReceivingCancelled { get; set; }
+    /// <summary>เหตุผลที่ยกเลิกยอดค้างรับ (ไม่บังคับ). Null while the line is waited for.</summary>
+    public string? ReceivingCancelReason { get; set; }
+    /// <summary>ใครยกเลิกยอดค้างรับ; null when the line was closed by the system (history corrected after a full receipt, AC-38) or imported.</summary>
+    public string? ReceivingCancelledBy { get; set; }
+    public DateTimeOffset? ReceivingCancelledAt { get; set; }
 
     public string CreatedBy { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }

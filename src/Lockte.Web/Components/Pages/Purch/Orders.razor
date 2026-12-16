@@ -37,7 +37,11 @@
 @if (form is not null)
 {
     <MudPaper Class="pa-4 mt-4" Outlined="true">
-        <MudText Typo="Typo.h6" Class="mb-2">ใบสั่งซื้อ @form.OriginalNo</MudText>
+        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mb-2">
+            <MudText Typo="Typo.h6">ใบสั่งซื้อ @form.OriginalNo</MudText>
+            @{ var (statusText, statusColor) = OrderStatus(); }
+            <MudChip T="string" Size="Size.Small" Color="statusColor" Variant="Variant.Text">@statusText</MudChip>
+        </MudStack>
         <MudGrid Spacing="2">
             <MudItem xs="12" sm="3"><MudTextField @bind-Value="form.No" Label="เลขที่ใบสั่งซื้อ" MaxLength="PurchaseOrderRegistry.NumberLength" /></MudItem>
             <MudItem xs="12" sm="3"><MudDatePicker Editable="true" @bind-Date="form.Date" Label="วันที่สั่งซื้อ" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" /></MudItem>
@@ -78,7 +82,35 @@
                 <MudTextField @bind-Value="line.Unit" Label="หน่วย" Margin="Margin.Dense" MaxLength="MaterialRegistry.UnitLength" Style="width:6rem" />
                 <MudNumericField T="decimal?" @bind-Value="line.Price" Label="ราคา/หน่วย" Min="0" Margin="Margin.Dense" Style="width:8rem" />
                 <MudText Style="min-width:8rem">= @line.Net.ToString("N2") · ขอ @line.Source.RequestedQuantity.ToString("#,0.####")</MudText>
-                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="@(() => DeleteLineAsync(line))" aria-label="ลบรายการนี้" />
+                <div class="po-receive-status">
+                    @{ var s = line.Source; }
+                    @if (s.ReceivingCancelled)
+                    {
+                        <MudText Typo="Typo.body2">รับแล้ว @s.ReceivedQuantity.ToString("#,0.####")</MudText>
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">ยกเลิกค้าง @s.CancelledQuantity.ToString("#,0.####")@CancelledByText(s)</MudChip>
+                        @if (!string.IsNullOrEmpty(s.CancelReason)) { <MudText Typo="Typo.caption">เหตุผล: @s.CancelReason</MudText> }
+                        @if (s.CancelledQuantity > 0)
+                        {
+                            <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Undo" OnClick="@(() => ReopenAsync(line))" Disabled="busy">เปิดรับค้างอีกครั้ง</MudButton>
+                        }
+                    }
+                    else if (s.Outstanding > 0)
+                    {
+                        <MudText Typo="Typo.body2">รับแล้ว @s.ReceivedQuantity.ToString("#,0.####") · <span class="po-outstanding">ค้างรับ @s.Outstanding.ToString("#,0.####")</span></MudText>
+                        @if (s.HasReceipts)
+                        {
+                            <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.HighlightOff" OnClick="@(() => CancelOutstandingAsync(line))" Disabled="busy">ยกเลิกยอดค้างรับ</MudButton>
+                        }
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2" Color="Color.Success">รับครบ @s.ReceivedQuantity.ToString("#,0.####")</MudText>
+                    }
+                </div>
+                @if (!line.Source.HasReceipts)
+                {
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="@(() => DeleteLineAsync(line))" aria-label="ลบรายการนี้" />
+                }
             </MudStack>
         }
         <MudDivider Class="my-2" />
@@ -200,6 +232,57 @@
             await OpenAsync(orderId);
         }
         await SearchAsync();
+    }
+
+    /// <summary>สถานะของใบ: จบแล้ว when nothing is waited for any more; รับบางส่วน once something was received or cancelled; else ยังไม่รับ.</summary>
+    private (string, Color) OrderStatus()
+    {
+        var lines = form!.Lines.Select(l => l.Source).ToList();
+        if (lines.Count > 0 && lines.All(l => l.Outstanding == 0)) return ("จบแล้ว", Color.Success);
+        if (lines.Any(l => l.ReceivedQuantity > 0 || l.ReceivingCancelled)) return ("รับบางส่วน", Color.Warning);
+        return ("ยังไม่รับ", Color.Default);
+    }
+
+    private static string CancelledByText(PurchaseOrderLineDto s)
+        => s.CancelledAt is { } at ? $" · {ThaiDate.Format(DateOnly.FromDateTime(at.ToLocalTime().DateTime))} {s.CancelledBy}" : "";
+
+    private async Task CancelOutstandingAsync(LineForm line)
+    {
+        if (form is null) return;
+        var parameters = new DialogParameters<CancelOutstandingDialog> { { d => d.Line, line.Source }, { d => d.OrderNo, form.OriginalNo } };
+        var dialog = await Dialogs.ShowAsync<CancelOutstandingDialog>("ยกเลิกยอดค้างรับ", parameters, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        if (await dialog.Result is not { Canceled: false, Data: string reason }) return;
+        await RunLineAsync(r => r.CancelOutstandingAsync(line.Id, line.RowVersion, reason), $"ยกเลิกยอดค้างรับ {line.Source.MaterialCode} แล้ว");
+    }
+
+    private async Task ReopenAsync(LineForm line)
+    {
+        if (form is null) return;
+        var confirmed = await Dialogs.ShowMessageBoxAsync("เปิดรับค้างอีกครั้ง",
+            $"เปิดรับ {line.Source.MaterialCode} {line.Name} อีกครั้ง? ยอดที่ยังไม่ได้รับ {line.Source.CancelledQuantity:#,0.####} {line.Source.Unit} จะกลับไปรอรับ", yesText: "เปิดรับ", cancelText: "ไม่ทำ");
+        if (confirmed != true) return;
+        await RunLineAsync(r => r.ReopenOutstandingAsync(line.Id, line.RowVersion), $"เปิดรับ {line.Source.MaterialCode} อีกครั้งแล้ว");
+    }
+
+    private async Task RunLineAsync(Func<GoodsReceiptRegistry, Task<ServiceResult>> action, string done)
+    {
+        var orderId = form!.Id;
+        busy = true;
+        try
+        {
+            var result = await Services.RunAsync<GoodsReceiptRegistry, ServiceResult>(action);
+            foreach (var e in result.Errors) Snackbar.Add(e, Severity.Error);
+            if (result.Succeeded) Snackbar.Add(done, Severity.Success);
+        }
+        catch (ConcurrencyConflictException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        finally
+        {
+            busy = false;
+        }
+        await OpenAsync(orderId);
     }
 
     private void Print()

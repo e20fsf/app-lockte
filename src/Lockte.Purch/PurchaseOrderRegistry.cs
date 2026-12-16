@@ -43,7 +43,19 @@ public sealed record PurchaseOrderLineDto(
     decimal TaxIncludedAmount,
     DateOnly? DesiredDate,
     int DepartmentId,
-    byte[] RowVersion);
+    byte[] RowVersion,
+    decimal ReceivedQuantity = 0,
+    bool HasReceipts = false,
+    bool ReceivingCancelled = false,
+    string? CancelReason = null,
+    string? CancelledBy = null,
+    DateTimeOffset? CancelledAt = null)
+{
+    /// <summary>ยอดค้างรับ: what is still waited for — 0 once the outstanding was cancelled.</summary>
+    public decimal Outstanding => ReceivingCancelled ? 0 : Math.Max(0, Quantity - ReceivedQuantity);
+    /// <summary>ส่วนที่ยกเลิกไป (สั่ง − รับ) of a cancelled line.</summary>
+    public decimal CancelledQuantity => ReceivingCancelled ? Math.Max(0, Quantity - ReceivedQuantity) : 0;
+}
 
 public sealed record PurchaseOrderDto(
     int Id,
@@ -413,12 +425,21 @@ public sealed class PurchaseOrderDirectory(PurchDbContext db)
         => await db.PurchaseOrderLines.AsNoTracking().Where(l => l.PurchaseRequestLineId == requestLineId).SumAsync(l => (decimal?)l.Quantity) ?? 0;
 
     public async Task<PurchaseOrderDto?> GetAsync(int id)
-        => await Query().FirstOrDefaultAsync(o => o.Id == id) is { } o ? ToDto(o) : null;
+        => await Query().FirstOrDefaultAsync(o => o.Id == id) is { } o ? ToDto(o, await ReceiptsAsync(o)) : null;
 
     public async Task<PurchaseOrderDto?> FindByNoAsync(string orderNo)
     {
         var no = orderNo.Trim();
-        return await Query().FirstOrDefaultAsync(o => o.OrderNo == no) is { } o ? ToDto(o) : null;
+        return await Query().FirstOrDefaultAsync(o => o.OrderNo == no) is { } o ? ToDto(o, await ReceiptsAsync(o)) : null;
+    }
+
+    /// <summary>Per line: received quantity (not ไม่ผ่าน, as ยอดค้างรับ counts it) and whether any receipt exists (which blocks deleting the line).</summary>
+    private async Task<Dictionary<int, (decimal Received, bool Any)>> ReceiptsAsync(PurchaseOrder o)
+    {
+        var ids = o.Lines.Select(l => l.Id).ToList();
+        return (await db.GoodsReceipts.AsNoTracking().Where(r => ids.Contains(r.PurchaseOrderLineId))
+                .GroupBy(r => r.PurchaseOrderLineId).Select(g => new { g.Key, Received = g.Where(r => !r.Failed).Sum(r => (decimal?)r.Quantity) ?? 0 }).ToListAsync())
+            .ToDictionary(g => g.Key, g => (g.Received, true));
     }
 
     private async Task<Dictionary<int, decimal>> OrderedByRequestLineAsync(IReadOnlyList<int> requestLineIds)
@@ -429,11 +450,12 @@ public sealed class PurchaseOrderDirectory(PurchDbContext db)
         => db.PurchaseOrders.AsNoTracking().Include(o => o.Lines).ThenInclude(l => l.Material)
             .Include(o => o.Lines).ThenInclude(l => l.PurchaseRequestLine).ThenInclude(r => r!.PurchaseRequest);
 
-    private static PurchaseOrderDto ToDto(PurchaseOrder o) => new(
+    private static PurchaseOrderDto ToDto(PurchaseOrder o, Dictionary<int, (decimal Received, bool Any)> receipts) => new(
         o.Id, o.OrderNo, o.OrderDate, o.SupplierId, o.SupplierName, o.SupplierAddress1, o.SupplierAddress2, o.SupplierTel, o.SupplierFax, o.CreditDays, o.ChargesVat,
         o.PurchasingLocation, o.Reason, o.Note, o.Subtotal, o.Tax, o.Total, PurchaseOrderMath.InWords(o.Total),
         o.Lines.OrderBy(l => l.LineNo).ThenBy(l => l.Id).Select(l => new PurchaseOrderLineDto(
             l.Id, l.LineNo, l.PurchaseRequestLineId, l.PurchaseRequestLine!.PurchaseRequest!.RequestNo, l.MaterialId, l.Material!.Code, l.MaterialName, l.Unit, l.RequestedQuantity, l.Quantity, l.UnitPrice, l.NetAmount,
-            l.TaxIncludedAmount, l.DesiredDate, l.DepartmentId, l.RowVersion)).ToList(),
+            l.TaxIncludedAmount, l.DesiredDate, l.DepartmentId, l.RowVersion, receipts.GetValueOrDefault(l.Id).Received, receipts.GetValueOrDefault(l.Id).Any,
+            l.ReceivingCancelled, l.ReceivingCancelReason, l.ReceivingCancelledBy, l.ReceivingCancelledAt)).ToList(),
         o.RowVersion);
 }

@@ -165,8 +165,10 @@ public static class GoodsReceiptMath
 /// (AC-12), another does not (AC-14); the register's latest price and supplier of the material received are set by its id (AC-15), not by its name. What was
 /// ordered and not received stays as ยอดค้างรับ; received in full or over, the line is closed. Saving twice does not post twice — each save is its own delivery.
 /// </summary>
-public sealed class GoodsReceiptRegistry(PurchDbContext db, StockLedger ledger)
+public sealed class GoodsReceiptRegistry(PurchDbContext db, StockLedger ledger, ICurrentUser user, TimeProvider clock)
 {
+    public const int CancelReasonLength = 200;
+
     public async Task<ServiceResult> ReceiveAsync(IReadOnlyList<GoodsReceiptInput> inputs)
     {
         var errors = new List<string>();
@@ -219,11 +221,33 @@ public sealed class GoodsReceiptRegistry(PurchDbContext db, StockLedger ledger)
     /// ลบรายการค้างรับ (BR-033, ผู้ขายยกเลิกการส่ง): the line leaves ยอดค้างรับ. It stays on the order, whose number is untouched (AC-37); what was already
     /// received stays too.
     /// </summary>
-    public async Task<ServiceResult> CancelOutstandingAsync(int orderLineId, byte[] loadedRowVersion)
+    public async Task<ServiceResult> CancelOutstandingAsync(int orderLineId, byte[] loadedRowVersion, string? reason = null)
     {
         if (await db.PurchaseOrderLines.FirstOrDefaultAsync(l => l.Id == orderLineId) is not { } line) return ServiceResult.Ok();
         line.ExpectRowVersion(loadedRowVersion);
+        if (line.ReceivingCancelled) return ServiceResult.Ok();
         line.ReceivingCancelled = true;
+        line.ReceivingCancelReason = Clean(reason) is { } r && r.Length > CancelReasonLength ? r[..CancelReasonLength] : Clean(reason);
+        line.ReceivingCancelledBy = user.UserName;
+        line.ReceivingCancelledAt = clock.GetUtcNow();
+        await db.SaveChangesAsync();
+        return ServiceResult.Ok();
+    }
+
+    /// <summary>
+    /// เปิดรับค้างอีกครั้ง: undoes <see cref="CancelOutstandingAsync"/> (pressed by mistake, or the supplier delivers after all) — what is still not received is
+    /// waited for again. A line that has nothing left to receive cannot be reopened.
+    /// </summary>
+    public async Task<ServiceResult> ReopenOutstandingAsync(int orderLineId, byte[] loadedRowVersion)
+    {
+        if (await db.PurchaseOrderLines.FirstOrDefaultAsync(l => l.Id == orderLineId) is not { } line) return ServiceResult.Fail("ไม่พบรายการใบสั่งซื้อ (อาจถูกลบไปแล้ว)");
+        line.ExpectRowVersion(loadedRowVersion);
+        if (!line.ReceivingCancelled) return ServiceResult.Ok();
+        if (await OutstandingAsync(line) <= 0) return ServiceResult.Fail("รายการนี้รับครบแล้ว ไม่มียอดค้างให้เปิดรับ");
+        line.ReceivingCancelled = false;
+        line.ReceivingCancelReason = null;
+        line.ReceivingCancelledBy = null;
+        line.ReceivingCancelledAt = null;
         await db.SaveChangesAsync();
         return ServiceResult.Ok();
     }
