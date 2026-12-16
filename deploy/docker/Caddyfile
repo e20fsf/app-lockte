@@ -1,0 +1,31 @@
+# Plain HTTP on the factory network, as on IIS before. To use HTTPS see README.md ("เปิด HTTPS"): put the global { } block
+# at the very top of this file and replace the :80 site with the rest
+# (172.31.255.22 = the server's IP or name that users type):
+#   {
+#       default_sni 172.31.255.22      # browsers send no SNI for an IP address
+#   }
+#   https://172.31.255.22 {
+#       tls internal                   # Caddy's own CA: the PCs must trust its root certificate
+#       import access_log
+#       reverse_proxy app:8080
+#   }
+#   http:// {
+#       redir https://172.31.255.22{uri} permanent
+#   }
+
+# The access log /admin/monitor reads (requests by IP, errors, scans): JSON, rolled at 10 MB, 5 files kept.
+(access_log) {
+	log {
+		output file /var/log/caddy/access.log {
+			roll_size 10MiB
+			roll_keep 5
+			mode 644
+		}
+		format json
+	}
+}
+
+:80 {
+	import access_log
+	reverse_proxy app:8080
+}

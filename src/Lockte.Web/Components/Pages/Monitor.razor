@@ -1,0 +1,209 @@
+@page "/admin/monitor"
+@attribute [Authorize(Policy = AuthPolicies.Admin)]
+@using Lockte.Web.Monitoring
+@using Lockte.Web.Components.Pages.ServerStatus
+@implements IAsyncDisposable
+@inject ServerMonitor ServerMonitor
+@inject MonitorAlerts Alerts
+@inject ISnackbar Snackbar
+@inject IDialogService Dialogs
+@inject AuthenticationStateProvider Auth
+@inject Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage.ProtectedLocalStorage Storage
+
+<PageTitle>@Tx["สถานะเซิร์ฟเวอร์", "Server status"] — LOCKTE</PageTitle>
+<CascadingValue Value="Tx">
+<div class="monitor-head">
+    <div>
+        <h1>@Tx["สถานะเซิร์ฟเวอร์", "Server status"]</h1>
+        <MudText Typo="Typo.body2" Class="monitor-muted">
+            @if (snapshot is { } s)
+            {
+                <span>@s.Host.Name — @Tx["อ่านล่าสุด", "read at"] @Tx.Time(s.At) — </span>
+            }
+            @(autoRefresh ? Tx[$"อัปเดตเองทุก {RefreshSeconds} วินาที", $"refreshes every {RefreshSeconds} s"] : Tx["หยุดอัปเดตอัตโนมัติ", "auto refresh off"])
+        </MudText>
+    </div>
+    <div class="d-flex align-center flex-wrap">
+        <div class="monitor-lang" role="group" aria-label="ภาษา / Language">
+            <button type="button" class="@(Tx.En ? "" : "on")" aria-pressed="@(Tx.En ? "false" : "true")" @onclick="() => SetLanguageAsync(false)">ไทย</button>
+            <button type="button" class="@(Tx.En ? "on" : "")" aria-pressed="@(Tx.En ? "true" : "false")" @onclick="() => SetLanguageAsync(true)">English</button>
+        </div>
+        <MudSwitch T="bool" @bind-Value="autoRefresh" Color="Color.Primary" Label="@Tx["อัปเดตอัตโนมัติ", "Auto refresh"]" />
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" OnClick="RefreshAsync" Disabled="busy" Class="ml-2">@Tx["อ่านใหม่", "Refresh"]</MudButton>
+    </div>
+</div>
+
+@if (Alerts.Active is { Count: > 0 } active)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-3">
+        <strong>@Tx[$"มีปัญหา {active.Count} เรื่อง:", $"{active.Count} problem(s):"]</strong> @string.Join(" · ", active.Select(a => a.Message))
+    </MudAlert>
+}
+
+@if (snapshot is not { } m)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <MudTabs @bind-ActivePanelIndex="tab" Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pt-4" Class="monitor-tabs">
+        <MudTabPanel Text="@Tx["ภาพรวม", "Overview"]" Icon="@Icons.Material.Filled.Dashboard">
+            <MonitorOverview Snapshot="m" />
+        </MudTabPanel>
+        <MudTabPanel Text="@Tx["ความปลอดภัย", "Security"]" Icon="@Icons.Material.Filled.Security">
+            <MonitorSecurity Details="security" Error="@error" OnUnlock="UnlockAsync" />
+        </MudTabPanel>
+        <MudTabPanel Text="@Tx["ฐานข้อมูล", "Database"]" Icon="@Icons.Material.Filled.TableChart">
+            <MonitorDatabase Stats="m.Database" Details="database" Error="@error" OnCancelQuery="CancelQueryAsync" />
+        </MudTabPanel>
+        <MudTabPanel Text="Backup" Icon="@Icons.Material.Filled.Backup">
+            <MonitorBackups Backup="m.Backup" NextRun="BackupStatus.NextRun(ServerMonitor.Options.BackupAt, m.At)" Now="m.At"
+                            KeepDays="@keepDays" HistoryDays="@historyDays" />
+        </MudTabPanel>
+        <MudTabPanel Text="@Tx["แอป", "App"]" Icon="@Icons.Material.Filled.Apps">
+            <MonitorApp Snapshot="m" Details="app" Error="@error" />
+        </MudTabPanel>
+        <MudTabPanel Text="@Tx["เซิร์ฟเวอร์", "Server"]" Icon="@Icons.Material.Filled.Dns">
+            <MonitorServer Snapshot="m" Details="server" Error="@error" />
+        </MudTabPanel>
+        <MudTabPanel Text="@Tx["กราฟและแจ้งเตือน", "Graphs & alerts"]" Icon="@Icons.Material.Filled.ShowChart">
+            <MonitorHistory Samples="samples" Range="range" RangeChanged="SetRangeAsync" Alerts="Alerts" OnSendTest="SendTestAsync" />
+        </MudTabPanel>
+    </MudTabs>
+}
+</CascadingValue>
+
+@code {
+    private const int RefreshSeconds = 10;
+    private const string LanguageKey = "monitor-language";
+    private MonitorText Tx = new(false);
+
+    [Inject] private IConfiguration Configuration { get; set; } = default!;
+
+    private MonitorSnapshot? snapshot;
+    private SecurityDetails? security;
+    private DatabaseDetails? database;
+    private AppDetails? app;
+    private ServerDetails? server;
+    private IReadOnlyList<MonitorSample>? samples;
+    private TimeSpan range = TimeSpan.FromHours(24);
+    private string? error;
+    private bool busy;
+    private bool autoRefresh = true;
+    private int activeTab;
+    private int keepDays, historyDays;
+    private readonly CancellationTokenSource stop = new();
+    private Task? loop;
+
+    private int tab
+    {
+        get => activeTab;
+        set
+        {
+            if (activeTab == value) return;
+            activeTab = value;
+            _ = InvokeAsync(RefreshAsync);
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        keepDays = Configuration.GetValue("Monitor:BackupKeepDays", 30);
+        historyDays = Lockte.Web.Audit.HistoryRetention.Days(Configuration);
+        await RefreshAsync();
+        loop = RefreshLoopAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            var saved = await Storage.GetAsync<string>(LanguageKey);
+            if (saved is { Success: true, Value: "en" }) { Tx = new(true); StateHasChanged(); }
+        }
+        catch (Exception e) when (e is System.Security.Cryptography.CryptographicException or InvalidOperationException or JSException) { }
+    }
+
+    private async Task SetLanguageAsync(bool english)
+    {
+        Tx = new(english);
+        try { await Storage.SetAsync(LanguageKey, english ? "en" : "th"); }
+        catch (Exception e) when (e is InvalidOperationException or JSException) { }
+    }
+
+    private async Task RefreshLoopAsync()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(RefreshSeconds));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(stop.Token))
+                if (autoRefresh) await InvokeAsync(RefreshAsync);
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            error = null;
+            snapshot = await ServerMonitor.ReadAsync(stop.Token);
+            switch (activeTab)
+            {
+                case 1: security = await ServerMonitor.ReadSecurityAsync(stop.Token); break;
+                case 2: database = await ServerMonitor.ReadDatabaseDetailsAsync(stop.Token); break;
+                case 4: app = await ServerMonitor.ReadAppAsync(stop.Token); break;
+                case 5: server = await ServerMonitor.ReadServerAsync(stop.Token); break;
+                case 6: samples = await ServerMonitor.SamplesAsync(range, stop.Token); break;
+            }
+        }
+        catch (OperationCanceledException) { return; }
+        catch (Exception e) when (e is Npgsql.NpgsqlException or InvalidOperationException or IOException) { error = e.Message; }
+        finally { busy = false; }
+        StateHasChanged();
+    }
+
+    private async Task SetRangeAsync(TimeSpan value)
+    {
+        range = value;
+        samples = await ServerMonitor.SamplesAsync(range, stop.Token);
+    }
+
+    private async Task<string> AdminAsync() => (await Auth.GetAuthenticationStateAsync()).User.Identity?.Name ?? "admin";
+
+    private async Task UnlockAsync(LockedUser user)
+    {
+        var result = await ServerMonitor.UnlockAsync(user.Id, await AdminAsync());
+        if (result.Succeeded) Snackbar.Add(Tx[$"ปลดล็อก {user.UserName} แล้ว", $"{user.UserName} unlocked"], Severity.Success);
+        else Snackbar.Add(string.Join(" ", result.Errors), Severity.Error);
+        await RefreshAsync();
+    }
+
+    private async Task CancelQueryAsync(RunningQuery query)
+    {
+        var ok = await Dialogs.ShowMessageBoxAsync(Tx["หยุดคำสั่งฐานข้อมูล", "Stop database query"],
+            Tx[$"หยุดคำสั่งของ connection {query.Pid} ที่ทำงานมา {Tx.Duration(query.Running)}? งานที่ค้างอยู่จะถูกยกเลิก (ไม่บันทึก)",
+               $"Stop the query of connection {query.Pid}, running for {Tx.Duration(query.Running)}? Its unsaved work is rolled back."],
+            yesText: Tx["หยุดคำสั่ง", "Stop query"], cancelText: Tx["ไม่หยุด", "Keep running"]);
+        if (ok != true) return;
+        var done = await ServerMonitor.CancelQueryAsync(query.Pid, await AdminAsync());
+        Snackbar.Add(done ? Tx["ส่งคำสั่งหยุดแล้ว", "Stop sent"] : Tx["คำสั่งนี้จบไปแล้ว", "The query had already finished"], done ? Severity.Success : Severity.Info);
+        await RefreshAsync();
+    }
+
+    private async Task SendTestAsync()
+    {
+        var result = await Alerts.SendTestAsync(snapshot?.Host.Name ?? "", await AdminAsync());
+        Snackbar.Add(result, result.Contains("ไม่ได้") ? Severity.Warning : Severity.Success);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await stop.CancelAsync();
+        if (loop is not null) await loop;
+        stop.Dispose();
+    }
+}

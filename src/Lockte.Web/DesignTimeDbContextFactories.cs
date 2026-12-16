@@ -13,7 +13,7 @@ internal static class DesignTime
     public static DbContextOptions<T> Options<T>(string schema) where T : DbContext
     {
         var options = new DbContextOptionsBuilder<T>();
-        options.UseLockteSqlServer(@"Server=(localdb)\MSSQLLocalDB;Database=Lockte;Integrated Security=true",
+        options.UseLockteDatabase("Host=localhost;Database=lockte;Username=lockte",
             schema, new AuditInterceptor(new SystemUser(), TimeProvider.System, new AuditScope()));
         return options.Options;
     }
@@ -32,4 +32,9 @@ internal sealed class AuditDbContextFactory : IDesignTimeDbContextFactory<AuditD
 internal sealed class ReportsDbContextFactory : IDesignTimeDbContextFactory<ReportsDbContext>
 {
     public ReportsDbContext CreateDbContext(string[] args) => new(DesignTime.Options<ReportsDbContext>(ReportsDbContext.Schema));
+}
+
+internal sealed class MonitorDbContextFactory : IDesignTimeDbContextFactory<Monitoring.MonitorDbContext>
+{
+    public Monitoring.MonitorDbContext CreateDbContext(string[] args) => new(DesignTime.Options<Monitoring.MonitorDbContext>(Monitoring.MonitorDbContext.Schema));
 }

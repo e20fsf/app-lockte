@@ -8,6 +8,7 @@ using Lockte.Purch;
 using Lockte.Sales;
 using Lockte.SharedKernel.Persistence;
 using Lockte.Web.Accounts;
+using Lockte.Web.Monitoring;
 using Lockte.Web.Reports;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -17,12 +18,13 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 namespace Lockte.Web.Tests;
 
 /// <summary>
-/// A fresh database on SQL Server LocalDB for the test run, built by the real migrations and dropped afterwards.
-/// Override the server with env <c>LOCKTE_TEST_SQL</c> (a connection string without Database).
+/// A fresh PostgreSQL database for the test run, built by the real migrations and dropped afterwards.
+/// The server is env <c>LOCKTE_TEST_PG</c> (a connection string without Database); by default the development server
+/// through an SSH tunnel on localhost:15432.
 /// </summary>
 public class LocalDbFixture : IAsyncLifetime
 {
-    private const string DefaultServer = @"Server=(localdb)\MSSQLLocalDB;Integrated Security=true;TrustServerCertificate=true";
+    private const string DefaultServer = "Host=localhost;Port=15432;Username=lockte";
 
     private ServiceProvider services = null!;
 
@@ -30,10 +32,10 @@ public class LocalDbFixture : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        var server = Environment.GetEnvironmentVariable("LOCKTE_TEST_SQL") ?? DefaultServer;
+        var server = Environment.GetEnvironmentVariable("LOCKTE_TEST_PG") ?? DefaultServer;
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
-            [$"ConnectionStrings:{AccountsRegistration.ConnectionStringName}"] = $"{server};Database=LockteTests_{Guid.NewGuid():N}",
+            [$"ConnectionStrings:{AccountsRegistration.ConnectionStringName}"] = $"{server};Database=lockte_tests_{Guid.NewGuid():N}",
         }).Build();
 
         var collection = new ServiceCollection();
@@ -51,6 +53,7 @@ public class LocalDbFixture : IAsyncLifetime
         collection.AddCalibModule(AccountsRegistration.ConnectionString(config));
         collection.AddCashModule(AccountsRegistration.ConnectionString(config));
         collection.AddReportData(AccountsRegistration.ConnectionString(config));
+        collection.AddMonitorData(AccountsRegistration.ConnectionString(config));
         collection.AddMasterDataMigration();
         collection.AddModuleDbContext<WidgetDbContext>(AccountsRegistration.ConnectionString(config), WidgetDbContext.Schema);
         services = collection.BuildServiceProvider(validateScopes: true);

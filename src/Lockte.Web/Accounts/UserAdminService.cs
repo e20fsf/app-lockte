@@ -159,6 +159,16 @@ public sealed class UserAdminService(UserManager<AppUser> users, AccountsDbConte
         return await ApplyTemporaryPasswordAsync(user, temporaryPassword);
     }
 
+    /// <summary>Lifts a lockout (too many wrong passwords) now instead of when it runs out; the password stays (/admin/monitor).</summary>
+    public async Task<AccountResult> UnlockAsync(string userId)
+    {
+        var user = await users.FindByIdAsync(userId);
+        if (user is null) return AccountResult.Fail("ไม่พบผู้ใช้");
+        user.LockoutEnd = null;
+        user.AccessFailedCount = 0;
+        return AccountResult.From(await users.UpdateAsync(user));
+    }
+
     /// <summary>
     /// The server command <c>Lockte.Web reset-admin</c>: creates the admin account if missing, otherwise
     /// re-enables and unlocks it. Either way the password is temporary.

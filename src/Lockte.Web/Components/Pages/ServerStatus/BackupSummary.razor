@@ -1,0 +1,33 @@
+@using Lockte.Web.Monitoring
+@switch (Backup.State)
+{
+    case BackupState.NotConfigured:
+        <p class="monitor-muted">@Tx["ไม่ได้ตั้ง", "Not set:"] <code>Monitor:BackupsPath</code></p>
+        break;
+    case BackupState.Missing:
+        <MudAlert Severity="Severity.Error" Dense="true">@Tx["ไม่พบไฟล์ backup ใน", "No backup files in"] @Backup.Folder</MudAlert>
+        break;
+    default:
+        var latest = Backup.Latest!;
+        <MudAlert Severity="@(Backup.State == BackupState.Ok ? Severity.Success : Severity.Error)" Dense="true" Class="mb-2">
+            @(Backup.State == BackupState.Ok
+                ? Tx["backup ล่าสุดยังใหม่", "The latest backup is recent"]
+                : Tx[$"backup ล่าสุดเก่ากว่า {BackupStatus.StaleAfter.TotalHours:0} ชั่วโมง — ตรวจ container backup", $"The latest backup is older than {BackupStatus.StaleAfter.TotalHours:0} h — check the backup container"])
+        </MudAlert>
+        <dl>
+            <dt>@Tx["ล่าสุด", "Latest"]</dt><dd>@Tx.When(latest.WrittenAt) (@Tx.Ago(latest.WrittenAt, Now))</dd>
+            <dt>@Tx["ไฟล์", "File"]</dt><dd>@latest.Name — @Tx.Bytes(latest.SizeBytes)</dd>
+            <dt>@Tx["เก็บไว้", "Kept"]</dt><dd>@Backup.Count @Tx["ไฟล์ รวม", "files,"] @Tx.Bytes(Backup.TotalBytes)</dd>
+            @if (Backup.LastRestoreTest is { } test)
+            {
+                <dt>@Tx["ทดสอบกู้คืน", "Restore test"]</dt><dd class="@(test.Ok ? "" : "monitor-bad")">@(test.Ok ? Tx["ผ่าน", "passed"] : Tx["ไม่ผ่าน", "failed"]) — @Tx.When(test.At)</dd>
+            }
+        </dl>
+        break;
+}
+
+@code {
+    [Parameter, EditorRequired] public BackupStatus Backup { get; set; } = default!;
+    [Parameter, EditorRequired] public DateTimeOffset Now { get; set; }
+    [CascadingParameter] public MonitorText Tx { get; set; } = new(false);
+}

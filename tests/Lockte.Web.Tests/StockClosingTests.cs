@@ -163,7 +163,7 @@ public sealed class StockClosingTests(LocalDbFixture db)
         {
             var context = holder.Get<ProdDbContext>();
             await using var transaction = await context.Database.BeginTransactionAsync();
-            await context.Database.ExecuteSqlRawAsync("DECLARE @r int; EXEC @r = sp_getapplock @Resource = 'lockte:prod:stock-close', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 0;");
+            await context.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(hashtextextended('lockte:prod:stock-close', 0))");
             busy = await CutAsync(new DateOnly(y, 12, 31));
             await transaction.RollbackAsync();
         }
@@ -179,10 +179,9 @@ public sealed class StockClosingTests(LocalDbFixture db)
         await AsAsync(async s =>
         {
             await s.Get<ProdDbContext>().Database.ExecuteSqlAsync($"""
-                INSERT INTO prod.StockEntries (Date, DocumentNo, [LineNo], ProductId, Quantity, Kind, ClosedOn, CreatedBy, CreatedAt, UpdatedBy, UpdatedAt)
-                SELECT TOP (20000) DATEFROMPARTS({y}, 1 + (ROW_NUMBER() OVER (ORDER BY (SELECT 1)) % 12), 15), 'P' + CAST(ROW_NUMBER() OVER (ORDER BY (SELECT 1)) AS varchar(10)), 1,
-                       {product}, 1, 1, NULL, 'test', SYSDATETIMEOFFSET(), 'test', SYSDATETIMEOFFSET()
-                FROM sys.all_objects a CROSS JOIN sys.all_objects b
+                INSERT INTO prod."StockEntries" ("Date", "DocumentNo", "LineNo", "ProductId", "Quantity", "Kind", "ClosedOn", "CreatedBy", "CreatedAt", "UpdatedBy", "UpdatedAt")
+                SELECT make_date({y}, 1 + (n % 12), 15), 'P' || n, 1, {product}, 1, 1, NULL, 'test', now(), 'test', now()
+                FROM generate_series(1, 20000) AS n
                 """);
             return 0;
         });

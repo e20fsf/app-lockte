@@ -1,0 +1,129 @@
+@using Lockte.Web.Monitoring
+@if (Details is not { } d)
+{
+    <Loading Error="@Error" />
+}
+else
+{
+    var p = d.Printing;
+    var r = d.Runtime;
+    <div class="monitor-grid">
+        <section class="monitor-card">
+            <h2><MudIcon Icon="@Icons.Material.Filled.Print" Size="Size.Small" /> @Tx["พิมพ์ PDF", "PDF printing"]</h2>
+            <dl>
+                <dt>Chromium</dt><dd class="@(p.BrowserRunning ? "" : "monitor-muted")">@(p.BrowserRunning ? Tx["ทำงานอยู่", "running"] : Tx["ยังไม่เปิด (เปิดเมื่อพิมพ์ครั้งแรก)", "not started (starts on the first print)"])</dd>
+                <dt>@Tx["หน้าพร้อมพิมพ์", "Pages"]</dt><dd>@Tx[$"ว่าง {p.IdlePages} · กำลังพิมพ์ {p.BusyPages} · สูงสุด {p.PoolSize} พร้อมกัน", $"idle {p.IdlePages} · printing {p.BusyPages} · up to {p.PoolSize} at once"]</dd>
+                <dt>@Tx["วันนี้", "Today"]</dt><dd>@p.PrintedToday @Tx["ฉบับ", "documents"]</dd>
+                <dt>@Tx["ตั้งแต่แอปเริ่ม", "Since the app started"]</dt><dd>@p.Printed @Tx["ฉบับ", "documents,"] @Tx.Bytes(p.Bytes)</dd>
+                <dt>@Tx["เวลาเฉลี่ย / นานสุด", "Average / slowest"]</dt><dd>@Tx.Ms(p.Average) / @Tx.Ms(p.Slowest)</dd>
+                <dt>@Tx["พิมพ์ล่าสุด", "Last printed"]</dt><dd>@Tx.When(p.LastAt)</dd>
+                <dt>@Tx["พิมพ์ไม่สำเร็จ", "Failed"]</dt><dd class="@(p.Failed > 0 ? "monitor-bad" : "")">@p.Failed</dd>
+                @if (p.LastError is { } pe)
+                {
+                    <dt>@Tx["ผิดพลาดล่าสุด", "Last error"]</dt><dd class="monitor-bad">@Tx.When(p.LastErrorAt): @pe</dd>
+                }
+            </dl>
+        </section>
+
+        <section class="monitor-card">
+            <h2><MudIcon Icon="@Icons.Material.Filled.DeveloperBoard" Size="Size.Small" /> .NET</h2>
+            <dl>
+                <dt>@Tx["รุ่น", "Version"]</dt><dd>@r.Dotnet</dd>
+                <dt>@Tx["หน่วยความจำของแอป", "App memory"]</dt><dd>@Tx.Bytes(r.WorkingSet)</dd>
+                <dt>@Tx["Heap ที่ใช้ / ทั้งหมด", "Heap used / size"]</dt><dd>@Tx.Bytes(r.ManagedHeap) / @Tx.Bytes(r.GcHeapSize)</dd>
+                <dt>@Tx["GC รุ่น 0 / 1 / 2", "GC gen 0 / 1 / 2"]</dt><dd>@r.Gen0 / @r.Gen1 / @r.Gen2 (@Tx["หยุดรวม", "paused"] @Tx.Ms(r.GcPause))</dd>
+                <dt>@Tx["Thread / thread pool", "Threads / pool"]</dt><dd>@r.Threads / @r.PoolThreads</dd>
+                <dt>@Tx["งานรอคิว", "Queued work"]</dt><dd class="@(r.PendingWork > 100 ? "monitor-bad" : "")">@r.PendingWork</dd>
+                <dt>Handle</dt><dd>@r.Handles</dd>
+            </dl>
+        </section>
+
+        <section class="monitor-card">
+            <h2><MudIcon Icon="@Icons.Material.Filled.People" Size="Size.Small" /> @Tx["การใช้งานวันนี้", "Use today"]</h2>
+            @if (d.Activity is { } a)
+            {
+                <dl>
+                    <dt>@Tx["login สำเร็จ", "Logins"]</dt><dd>@a.LoginsToday</dd>
+                    <dt>@Tx["ผู้ใช้ที่บันทึกข้อมูล", "Users who saved"]</dt><dd>@a.UsersToday</dd>
+                    <dt>@Tx["บันทึก", "Saves"]</dt><dd>@Tx.Number(a.ChangesToday)</dd>
+                    <dt>@Tx["ผู้ใช้ออนไลน์ตอนนี้", "Online now"]</dt><dd>@Snapshot.OnlineUsers @Tx["หน้าต่าง", "window(s)"]</dd>
+                </dl>
+            }
+            else
+            {
+                <p class="monitor-bad">@Tx["อ่านไม่ได้", "Cannot read"]: @d.ActivityError</p>
+            }
+        </section>
+    </div>
+
+    @if (d.Activity is { } activity)
+    {
+        <div class="monitor-grid two mt-4">
+            <section>
+                <h2 class="monitor-subhead">@Tx["บันทึกวันนี้ แยกตามตาราง", "Saved today, by table"]</h2>
+                @if (activity.Today.Count == 0)
+                {
+                    <p class="monitor-muted">@Tx["วันนี้ยังไม่มีใครบันทึกข้อมูล", "Nobody has saved anything today"]</p>
+                }
+                else
+                {
+                    <MudSimpleTable Dense="true" Class="monitor-table">
+                        <thead><tr><th>@Tx["ตาราง", "Table"]</th><th class="num">@Tx["บันทึก", "Saves"]</th><th class="num">@Tx["ผู้ใช้", "Users"]</th><th class="num">@Tx["ล่าสุด", "Last"]</th></tr></thead>
+                        <tbody>
+                            @foreach (var t in activity.Today)
+                            {
+                                <tr><td>@t.Table</td><td class="num">@t.Changes</td><td class="num">@t.Users</td><td class="num">@Tx.Time(t.Last)</td></tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                }
+            </section>
+            <section>
+                <h2 class="monitor-subhead">@Tx["ข้อมูลล่าสุดของแต่ละตาราง", "Last change per table"]</h2>
+                <MudSimpleTable Dense="true" Class="monitor-table">
+                    <thead><tr><th>@Tx["ตาราง", "Table"]</th><th class="num">@Tx["แก้ไขล่าสุด", "Last change"]</th></tr></thead>
+                    <tbody>
+                        @foreach (var t in activity.Latest)
+                        {
+                            <tr><td>@t.Table</td><td class="num">@Tx.When(t.Last) (@Tx.Ago(t.Last, DateTimeOffset.UtcNow))</td></tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </section>
+        </div>
+    }
+
+    <h2 class="monitor-subhead">@Tx["ข้อผิดพลาดล่าสุด", "Recent errors"]</h2>
+    <p class="monitor-muted">
+        @Tx[$"ตั้งแต่แอปเริ่ม {Tx.When(d.ErrorsSince)}: error {d.ErrorsSinceStart} ครั้ง, คำเตือน {d.WarningsSinceStart} ครั้ง — เก็บในหน่วยความจำ {RecentErrors.Capacity} รายการล่าสุด (log ทั้งหมด:",
+            $"Since the app started {Tx.When(d.ErrorsSince)}: {d.ErrorsSinceStart} errors, {d.WarningsSinceStart} warnings — the last {RecentErrors.Capacity} kept in memory (full log:"]
+        <code>docker compose logs app</code>)
+    </p>
+    @if (d.Errors.Count == 0)
+    {
+        <p>@Tx["ไม่มี", "None"]</p>
+    }
+    else
+    {
+        <MudSimpleTable Dense="true" Class="monitor-table">
+            <thead><tr><th>@Tx["เวลา", "Time"]</th><th>@Tx["ระดับ", "Level"]</th><th>@Tx["ที่มา", "Source"]</th><th>@Tx["ข้อความ", "Message"]</th></tr></thead>
+            <tbody>
+                @foreach (var e in d.Errors)
+                {
+                    <tr class="@(e.Level >= LogLevel.Error ? "monitor-row-bad" : "")">
+                        <td class="num">@Tx.When(e.At)</td><td>@(e.Level >= LogLevel.Error ? "error" : Tx["คำเตือน", "warning"])</td>
+                        <td><code>@e.Category.Split('.').Last()</code></td>
+                        <td>@e.Message @if (e.Exception is { } ex) { <div class="monitor-muted">@ex</div> }</td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public MonitorSnapshot Snapshot { get; set; } = default!;
+    [Parameter] public AppDetails? Details { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [CascadingParameter] public MonitorText Tx { get; set; } = new(false);
+}

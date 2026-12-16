@@ -60,7 +60,7 @@ internal sealed class PurchDbContextFactory : IDesignTimeDbContextFactory<PurchD
     public PurchDbContext CreateDbContext(string[] args)
     {
         var options = new DbContextOptionsBuilder<PurchDbContext>();
-        options.UseLockteSqlServer(@"Server=(localdb)\MSSQLLocalDB;Database=Lockte;Integrated Security=true",
+        options.UseLockteDatabase("Host=localhost;Database=lockte;Username=lockte",
             PurchDbContext.Schema, new AuditInterceptor(new SystemUser(), TimeProvider.System, new AuditScope()));
         return new PurchDbContext(options.Options);
     }

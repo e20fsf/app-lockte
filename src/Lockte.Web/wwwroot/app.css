@@ -360,3 +360,58 @@ tr.prod-line-carried > td { background: color-mix(in srgb, var(--mud-palette-inf
 .order-no-value { font-size: 1.15rem; font-weight: 700; letter-spacing: .02em; }
 .order-no-help { color: var(--lk-muted); }
 .order-no-changed { text-align: center; font-size: 1.7rem; font-weight: 700; color: var(--mud-palette-error); border: 1px solid var(--mud-palette-error); border-radius: var(--lk-radius, 6px); padding: .4rem; margin: .5rem 0; }
+
+/* /admin/monitor — สถานะเซิร์ฟเวอร์ (เพิ่ม 16/12/2569) */
+.monitor-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.monitor-muted { color: var(--mud-palette-text-secondary); font-size: .85rem; }
+.monitor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; }
+.monitor-card { background: var(--mud-palette-surface); border: 1px solid var(--lk-line); border-radius: 10px; padding: .9rem 1.1rem; }
+.monitor-card h2 { display: flex; align-items: center; gap: .4rem; font-size: 1.05rem; margin: 0 0 .6rem; }
+.monitor-card dl { display: grid; grid-template-columns: max-content 1fr; gap: .2rem .9rem; margin: .4rem 0 0; }
+.monitor-card dt { color: var(--mud-palette-text-secondary); }
+.monitor-card dd { margin: 0; overflow-wrap: anywhere; }
+.monitor-meter { display: flex; align-items: center; gap: .7rem; margin-bottom: .3rem; }
+.monitor-meter .bar { flex: 1; height: .7rem; border-radius: 999px; background: var(--lk-line); overflow: hidden; }
+.monitor-meter .bar span { display: block; height: 100%; border-radius: 999px; transition: width .4s; }
+.monitor-meter.low .bar span { background: var(--mud-palette-success); }
+.monitor-meter.mid .bar span { background: var(--mud-palette-warning); }
+.monitor-meter.high .bar span { background: var(--mud-palette-error); }
+.monitor-meter strong { font-size: 1.4rem; min-width: 3.5rem; text-align: right; }
+.monitor-subhead { font-size: 1.05rem; margin: 1.5rem 0 .5rem; }
+.monitor-table .num { text-align: right; }
+.monitor-grid.two { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); }
+.monitor-card h3, .monitor-grid h3 { font-size: .95rem; margin: .2rem 0 .5rem; }
+.monitor-bad { color: var(--mud-palette-error); font-weight: 500; }
+.monitor-table tr.monitor-row-bad td { background: color-mix(in srgb, var(--mud-palette-error) 8%, transparent); }
+.monitor-table td { vertical-align: top; }
+.monitor-table th, .monitor-table td { padding: .4rem .75rem !important; }
+.monitor-table th { white-space: nowrap; text-align: left; }
+.monitor-table .num, .monitor-table th.num { white-space: nowrap; text-align: right; }
+.monitor-table td.meter { min-width: 12rem; }
+.monitor-table code { white-space: nowrap; }
+.monitor-table .monitor-sql { white-space: pre-wrap; }
+.monitor-lang { display: inline-flex; border: 1px solid var(--mud-palette-lines-inputs); border-radius: 999px; overflow: hidden; margin-right: .5rem; }
+.monitor-lang button { font: inherit; font-size: .85rem; padding: .25rem .8rem; border: 0; background: transparent; cursor: pointer; color: var(--mud-palette-text-secondary); }
+.monitor-lang button.on { background: var(--mud-palette-primary); color: var(--mud-palette-primary-text); }
+.monitor-sql { display: block; max-width: 48rem; max-height: 6rem; overflow: auto; white-space: pre-wrap; font-size: .78rem; }
+.monitor-list { margin: .2rem 0; padding-left: 1.2rem; }
+.monitor-list li { margin: .15rem 0; }
+.monitor-tabs .mud-tabs-tabbar { border-bottom: 1px solid var(--lk-line); }
+/* a check not done yet: greyed, with why (สีเทา = รออัปเดต/รอตั้งค่า) */
+.monitor-pending { display: flex; gap: .6rem; align-items: flex-start; padding: .6rem .9rem; margin: .4rem 0; border: 1px dashed var(--mud-palette-lines-inputs); border-radius: 8px; color: var(--mud-palette-text-disabled); background: var(--mud-palette-background-gray); }
+.monitor-pending strong { color: var(--mud-palette-text-secondary); }
+.monitor-pending .tag { font-size: .72rem; padding: .05rem .5rem; border-radius: 999px; border: 1px solid var(--mud-palette-lines-inputs); margin-left: .3rem; }
+.monitor-pending code { color: var(--mud-palette-text-secondary); }
+.monitor-stats { display: flex; flex-wrap: wrap; gap: .7rem; margin: .3rem 0 1rem; }
+.monitor-stats > div { border: 1px solid var(--lk-line); border-radius: 8px; padding: .4rem .9rem; min-width: 8rem; background: var(--mud-palette-surface); }
+.monitor-stats span { display: block; font-size: .8rem; color: var(--mud-palette-text-secondary); }
+.monitor-stats strong { font-size: 1.25rem; }
+.monitor-stats .bad strong { color: var(--mud-palette-error); }
+.monitor-charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 1rem; }
+.monitor-chart { margin: 0 0 1rem; background: var(--mud-palette-surface); border: 1px solid var(--lk-line); border-radius: 10px; padding: .6rem .9rem; }
+.monitor-chart figcaption { display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; font-size: .9rem; }
+.monitor-chart figcaption span { color: var(--mud-palette-text-secondary); font-size: .8rem; }
+.monitor-chart svg { width: 100%; height: 120px; display: block; margin: .3rem 0; }
+.monitor-chart .grid { stroke: var(--lk-line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.monitor-chart .line { fill: none; stroke: var(--mud-palette-primary); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.monitor-chart .axis { display: flex; justify-content: space-between; font-size: .72rem; color: var(--mud-palette-text-secondary); }

@@ -3,8 +3,8 @@ using System;
 using Lockte.Sales.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
@@ -18,110 +18,111 @@ namespace Lockte.Sales.Data.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("sales")
-                .HasAnnotation("ProductVersion", "10.0.13")
-                .HasAnnotation("Relational:MaxIdentifierLength", 128);
+                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
-            SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "citext");
+            NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("Lockte.Sales.Data.Customer", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Address")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("citext")
                         .HasAnnotation("Lockte:AuditName", "ที่อยู่");
 
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
+                        .HasColumnType("citext")
                         .HasAnnotation("Lockte:AuditName", "รหัสลูกค้า");
 
                     b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("CreatedBy")
                         .IsRequired()
                         .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
+                        .HasColumnType("citext");
 
                     b.Property<int?>("CreditDays")
-                        .HasColumnType("int")
+                        .HasColumnType("integer")
                         .HasAnnotation("Lockte:AuditName", "เครดิต (วัน)");
 
                     b.Property<string>("District")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("citext")
                         .HasAnnotation("Lockte:AuditName", "อำเภอ");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("citext")
                         .HasAnnotation("Lockte:AuditName", "ชื่อลูกค้า");
 
                     b.Property<string>("Phone1")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("citext")
                         .HasAnnotation("Lockte:AuditName", "โทร 1");
 
                     b.Property<string>("Phone2")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("citext")
                         .HasAnnotation("Lockte:AuditName", "โทร 2");
 
                     b.Property<string>("PostalCode")
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
+                        .HasColumnType("citext")
                         .HasAnnotation("Lockte:AuditName", "รหัสไปรษณีย์");
 
                     b.Property<string>("Province")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("citext")
                         .HasAnnotation("Lockte:AuditName", "จังหวัด");
 
                     b.Property<string>("Remark")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("citext")
                         .HasAnnotation("Lockte:AuditName", "หมายเหตุ");
 
-                    b.Property<byte[]>("RowVersion")
+                    b.Property<uint>("RowVersion")
                         .IsConcurrencyToken()
-                        .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("rowversion");
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.Property<int?>("SalesTerritoryId")
-                        .HasColumnType("int")
+                        .HasColumnType("integer")
                         .HasAnnotation("Lockte:AuditName", "เขตการขาย");
 
                     b.Property<string>("TransportAddress")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("citext")
                         .HasAnnotation("Lockte:AuditName", "ที่อยู่ขนส่ง");
 
                     b.Property<string>("TransportName")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("citext")
                         .HasAnnotation("Lockte:AuditName", "ชื่อขนส่ง");
 
                     b.Property<string>("TransportPhone")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("citext")
                         .HasAnnotation("Lockte:AuditName", "โทรขนส่ง");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("UpdatedBy")
                         .IsRequired()
                         .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
+                        .HasColumnType("citext");
 
                     b.HasKey("Id");
 
@@ -141,40 +142,40 @@ namespace Lockte.Sales.Data.Migrations
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<decimal?>("Amount")
                         .HasPrecision(24, 8)
-                        .HasColumnType("decimal(24,8)")
+                        .HasColumnType("numeric(24,8)")
                         .HasAnnotation("Lockte:AuditName", "มูลค่าส่ง");
 
                     b.Property<decimal?>("Boxes")
                         .HasPrecision(18, 4)
-                        .HasColumnType("decimal(18,4)")
+                        .HasColumnType("numeric(18,4)")
                         .HasAnnotation("Lockte:AuditName", "จำนวนกล่อง");
 
                     b.Property<bool>("Complete")
-                        .HasColumnType("bit")
+                        .HasColumnType("boolean")
                         .HasAnnotation("Lockte:AuditName", "ส่งครบ");
 
                     b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("CreatedBy")
                         .IsRequired()
                         .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
+                        .HasColumnType("citext");
 
                     b.Property<int>("CustomerId")
-                        .HasColumnType("int")
+                        .HasColumnType("integer")
                         .HasAnnotation("Lockte:AuditName", "ลูกค้า");
 
                     b.Property<string>("CustomerName")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("citext")
                         .HasAnnotation("Lockte:AuditName", "ชื่อลูกค้า");
 
                     b.Property<DateOnly?>("DeliveryDate")
@@ -186,21 +187,21 @@ namespace Lockte.Sales.Data.Migrations
                         .HasAnnotation("Lockte:AuditName", "กำหนดส่ง");
 
                     b.Property<int?>("InvoiceLine")
-                        .HasColumnType("int")
+                        .HasColumnType("integer")
                         .HasAnnotation("Lockte:AuditName", "ลำดับในบิล");
 
                     b.Property<string>("InvoiceNo")
                         .HasMaxLength(11)
-                        .HasColumnType("nvarchar(11)")
+                        .HasColumnType("citext")
                         .HasAnnotation("Lockte:AuditName", "เลขที่บิล");
 
                     b.Property<int>("LineNo")
-                        .HasColumnType("int")
+                        .HasColumnType("integer")
                         .HasAnnotation("Lockte:AuditName", "ลำดับ");
 
                     b.Property<string>("Lot")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("citext")
                         .HasAnnotation("Lockte:AuditName", "Lot");
 
                     b.Property<DateOnly?>("OrderDate")
@@ -210,51 +211,51 @@ namespace Lockte.Sales.Data.Migrations
                     b.Property<string>("OrderNo")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
+                        .HasColumnType("citext")
                         .HasAnnotation("Lockte:AuditName", "เลขที่ ORDER");
 
                     b.Property<int>("ProductId")
-                        .HasColumnType("int")
+                        .HasColumnType("integer")
                         .HasAnnotation("Lockte:AuditName", "สินค้า");
 
                     b.Property<string>("ProductName")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("citext")
                         .HasAnnotation("Lockte:AuditName", "ชื่อสินค้า");
 
                     b.Property<decimal>("Quantity")
                         .HasPrecision(18, 4)
-                        .HasColumnType("decimal(18,4)")
+                        .HasColumnType("numeric(18,4)")
                         .HasAnnotation("Lockte:AuditName", "จำนวนส่ง");
 
-                    b.Property<byte[]>("RowVersion")
+                    b.Property<uint>("RowVersion")
                         .IsConcurrencyToken()
-                        .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("rowversion");
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.Property<int?>("SalesTerritoryId")
-                        .HasColumnType("int")
+                        .HasColumnType("integer")
                         .HasAnnotation("Lockte:AuditName", "เขตการขาย");
 
                     b.Property<string>("Unit")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("citext")
                         .HasAnnotation("Lockte:AuditName", "หน่วย");
 
                     b.Property<decimal?>("UnitPrice")
                         .HasPrecision(18, 4)
-                        .HasColumnType("decimal(18,4)")
+                        .HasColumnType("numeric(18,4)")
                         .HasAnnotation("Lockte:AuditName", "ราคา");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("UpdatedBy")
                         .IsRequired()
                         .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
+                        .HasColumnType("citext");
 
                     b.HasKey("Id");
 
@@ -277,26 +278,26 @@ namespace Lockte.Sales.Data.Migrations
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("CreatedBy")
                         .IsRequired()
                         .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
+                        .HasColumnType("citext");
 
                     b.Property<int>("CustomerId")
-                        .HasColumnType("int")
+                        .HasColumnType("integer")
                         .HasAnnotation("Lockte:AuditName", "ลูกค้า");
 
                     b.Property<string>("CustomerName")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("citext")
                         .HasAnnotation("Lockte:AuditName", "ชื่อลูกค้า");
 
                     b.Property<DateOnly?>("DeliveryDate")
@@ -310,45 +311,45 @@ namespace Lockte.Sales.Data.Migrations
                     b.Property<string>("OrderNo")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
+                        .HasColumnType("citext")
                         .HasAnnotation("Lockte:AuditName", "เลขที่ ORDER");
 
                     b.Property<string>("OriginalNo")
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
+                        .HasColumnType("citext")
                         .HasAnnotation("Lockte:AuditName", "เลขเดิม");
 
                     b.Property<string>("PaymentTerms")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("citext")
                         .HasAnnotation("Lockte:AuditName", "เงื่อนไขการชำระเงิน");
 
                     b.Property<DateTimeOffset?>("RecordedAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasAnnotation("Lockte:AuditName", "เข้าประวัติเมื่อ");
 
                     b.Property<string>("Remark")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("citext")
                         .HasAnnotation("Lockte:AuditName", "หมายเหตุ");
 
-                    b.Property<byte[]>("RowVersion")
+                    b.Property<uint>("RowVersion")
                         .IsConcurrencyToken()
-                        .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("rowversion");
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.Property<int?>("SalesTerritoryId")
-                        .HasColumnType("int")
+                        .HasColumnType("integer")
                         .HasAnnotation("Lockte:AuditName", "เขตการขาย");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("UpdatedBy")
                         .IsRequired()
                         .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
+                        .HasColumnType("citext");
 
                     b.HasKey("Id");
 
@@ -372,40 +373,40 @@ namespace Lockte.Sales.Data.Migrations
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("CreatedBy")
                         .IsRequired()
                         .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
+                        .HasColumnType("citext");
 
                     b.Property<int>("LineNo")
-                        .HasColumnType("int")
+                        .HasColumnType("integer")
                         .HasAnnotation("Lockte:AuditName", "ลำดับ");
 
                     b.Property<decimal?>("OutstandingAmount")
                         .HasPrecision(24, 8)
-                        .HasColumnType("decimal(24,8)")
+                        .HasColumnType("numeric(24,8)")
                         .HasAnnotation("Lockte:AuditName", "มูลค่าค้างส่ง");
 
                     b.Property<decimal>("OutstandingQuantity")
                         .HasPrecision(18, 4)
-                        .HasColumnType("decimal(18,4)")
+                        .HasColumnType("numeric(18,4)")
                         .HasAnnotation("Lockte:AuditName", "ยอดค้างส่ง");
 
                     b.Property<decimal?>("PendingAmount")
                         .HasPrecision(24, 8)
-                        .HasColumnType("decimal(24,8)")
+                        .HasColumnType("numeric(24,8)")
                         .HasAnnotation("Lockte:AuditName", "มูลค่าส่ง (ยังไม่บันทึก)");
 
                     b.Property<decimal?>("PendingBoxes")
                         .HasPrecision(18, 4)
-                        .HasColumnType("decimal(18,4)")
+                        .HasColumnType("numeric(18,4)")
                         .HasAnnotation("Lockte:AuditName", "จำนวนกล่อง (ยังไม่บันทึก)");
 
                     b.Property<DateOnly?>("PendingDeliveryDate")
@@ -413,70 +414,70 @@ namespace Lockte.Sales.Data.Migrations
                         .HasAnnotation("Lockte:AuditName", "วันที่ส่ง (ยังไม่บันทึก)");
 
                     b.Property<int?>("PendingInvoiceLine")
-                        .HasColumnType("int")
+                        .HasColumnType("integer")
                         .HasAnnotation("Lockte:AuditName", "ลำดับในบิล (ยังไม่บันทึก)");
 
                     b.Property<string>("PendingInvoiceNo")
                         .HasMaxLength(11)
-                        .HasColumnType("nvarchar(11)")
+                        .HasColumnType("citext")
                         .HasAnnotation("Lockte:AuditName", "เลขที่บิล (ยังไม่บันทึก)");
 
                     b.Property<string>("PendingLot")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("citext")
                         .HasAnnotation("Lockte:AuditName", "Lot (ยังไม่บันทึก)");
 
                     b.Property<decimal?>("PendingQuantity")
                         .HasPrecision(18, 4)
-                        .HasColumnType("decimal(18,4)")
+                        .HasColumnType("numeric(18,4)")
                         .HasAnnotation("Lockte:AuditName", "จำนวนส่ง (ยังไม่บันทึก)");
 
                     b.Property<int>("ProductId")
-                        .HasColumnType("int")
+                        .HasColumnType("integer")
                         .HasAnnotation("Lockte:AuditName", "สินค้า");
 
                     b.Property<string>("ProductName")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("citext")
                         .HasAnnotation("Lockte:AuditName", "ชื่อสินค้า");
 
                     b.Property<decimal?>("ReceivedAmount")
                         .HasPrecision(24, 8)
-                        .HasColumnType("decimal(24,8)")
+                        .HasColumnType("numeric(24,8)")
                         .HasAnnotation("Lockte:AuditName", "มูลค่าที่รับ");
 
                     b.Property<decimal?>("ReceivedQuantity")
                         .HasPrecision(18, 4)
-                        .HasColumnType("decimal(18,4)")
+                        .HasColumnType("numeric(18,4)")
                         .HasAnnotation("Lockte:AuditName", "จำนวนที่รับ");
 
-                    b.Property<byte[]>("RowVersion")
+                    b.Property<uint>("RowVersion")
                         .IsConcurrencyToken()
-                        .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("rowversion");
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.Property<int>("SalesOrderId")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<string>("Unit")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("citext")
                         .HasAnnotation("Lockte:AuditName", "หน่วย");
 
                     b.Property<decimal?>("UnitPrice")
                         .HasPrecision(18, 4)
-                        .HasColumnType("decimal(18,4)")
+                        .HasColumnType("numeric(18,4)")
                         .HasAnnotation("Lockte:AuditName", "ราคา");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("UpdatedBy")
                         .IsRequired()
                         .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
+                        .HasColumnType("citext");
 
                     b.HasKey("Id");
 
@@ -494,47 +495,47 @@ namespace Lockte.Sales.Data.Migrations
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(4)
-                        .HasColumnType("nvarchar(4)")
+                        .HasColumnType("citext")
                         .HasAnnotation("Lockte:AuditName", "รหัสเขตการขาย");
 
                     b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("CreatedBy")
                         .IsRequired()
                         .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
+                        .HasColumnType("citext");
 
                     b.Property<int?>("EmployeeId")
-                        .HasColumnType("int")
+                        .HasColumnType("integer")
                         .HasAnnotation("Lockte:AuditName", "พนักงานขาย");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("citext")
                         .HasAnnotation("Lockte:AuditName", "ชื่อเขตการขาย");
 
-                    b.Property<byte[]>("RowVersion")
+                    b.Property<uint>("RowVersion")
                         .IsConcurrencyToken()
-                        .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("rowversion");
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("UpdatedBy")
                         .IsRequired()
                         .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
+                        .HasColumnType("citext");
 
                     b.HasKey("Id");
 
@@ -552,50 +553,50 @@ namespace Lockte.Sales.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<string>("Action")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("citext");
 
                     b.Property<DateTimeOffset>("At")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid?>("ChangeSet")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Column")
                         .HasMaxLength(128)
-                        .HasColumnType("nvarchar(128)");
+                        .HasColumnType("citext");
 
                     b.Property<string>("Detail")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("citext");
 
                     b.Property<int>("Kind")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<string>("NewValue")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("citext");
 
                     b.Property<string>("OldValue")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("citext");
 
                     b.Property<int?>("RowCount")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<string>("RowKey")
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("citext");
 
                     b.Property<string>("Table")
                         .HasMaxLength(128)
-                        .HasColumnType("nvarchar(128)");
+                        .HasColumnType("citext");
 
                     b.Property<string>("UserName")
                         .IsRequired()
                         .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
+                        .HasColumnType("citext");
 
                     b.HasKey("Id");
 

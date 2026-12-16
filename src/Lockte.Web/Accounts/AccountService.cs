@@ -1,21 +1,23 @@
 using Lockte.Web.Audit;
+using Lockte.Web.Monitoring;
 using Microsoft.AspNetCore.Identity;
 
 namespace Lockte.Web.Accounts;
 
 /// <summary>What a user does with their own account: log in and change password.</summary>
-public sealed class AccountService(UserManager<AppUser> users, SignInManager<AppUser> signIn, HistoryService history)
+public sealed class AccountService(UserManager<AppUser> users, SignInManager<AppUser> signIn, HistoryService history, LoginAttemptLog attempts)
 {
     /// <summary>
     /// Checks the password and counts failures toward lockout (5 wrong → locked 15 minutes).
     /// Does not write the login cookie — the login page does that when <see cref="LoginResult.CanSignIn"/>.
-    /// Every attempt goes into the history.
+    /// Every attempt goes into the history, and with the browser's <paramref name="ip"/> into <c>monitor.LoginAttempts</c> (/admin/monitor).
     /// </summary>
-    public async Task<LoginResult> CheckLoginAsync(string userName, string password)
+    public async Task<LoginResult> CheckLoginAsync(string userName, string password, string? ip = null)
     {
         userName = userName.Trim();
         var (result, detail) = await CheckPasswordAsync(userName, password);
         await history.RecordLoginAsync(userName, result.CanSignIn, detail);
+        await attempts.RecordAsync(userName, ip, result.CanSignIn, detail);
         return result;
     }
 

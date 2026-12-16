@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using Lockte.Prod;
 using Lockte.Sales;
-using Microsoft.Data.SqlClient;
+using Npgsql;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Lockte.Migration;
@@ -264,17 +264,17 @@ public static class Comparison
 
     private static async Task<RegisterCodes> RegisterCodesAsync(string connectionString)
     {
-        await using var connection = new SqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         async Task<HashSet<string>> CodesAsync(string sql)
         {
-            await using var command = new SqlCommand(sql, connection);
+            await using var command = new NpgsqlCommand(sql, connection);
             await using var reader = await command.ExecuteReaderAsync();
             var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             while (await reader.ReadAsync()) set.Add(reader.GetString(0).Trim());
             return set;
         }
-        return new RegisterCodes(await CodesAsync("SELECT Code FROM prod.Products"), await CodesAsync("SELECT Code FROM sales.Customers"), await CodesAsync("SELECT Code FROM prod.Molds"));
+        return new RegisterCodes(await CodesAsync("SELECT \"Code\" FROM prod.\"Products\""), await CodesAsync("SELECT \"Code\" FROM sales.\"Customers\""), await CodesAsync("SELECT \"Code\" FROM prod.\"Molds\""));
     }
 
     // ---------- report ----------

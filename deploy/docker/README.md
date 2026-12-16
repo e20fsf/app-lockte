@@ -1,0 +1,145 @@
+# ติดตั้งระบบ Lockte บน Ubuntu (container)
+
+ใช้แทน `Install-Lockte.ps1` / `Build-Package.ps1` (IIS + SQL Server) ตั้งแต่ย้ายไป PostgreSQL ใช้ทั้งติดตั้งครั้งแรกและอัปเดต
+
+## สิ่งที่อยู่ในชุดนี้
+
+| service | ทำอะไร |
+|---|---|
+| `db` | PostgreSQL 17 ข้อมูลอยู่ใน volume `lockte_pgdata` ไม่เปิดพอร์ตออกนอกเครื่อง |
+| `app` | เว็บแอป (image `lockte-web:<รุ่น>`) มี Chromium สำหรับพิมพ์ PDF และฟอนต์ TH Sarabun New อยู่ใน image แล้ว key ของ cookie login อยู่ใน volume `lockte_keys` อัปเดตแล้ว user ไม่หลุด |
+| `proxy` | Caddy รับพอร์ต 80 (และ 443 ถ้าเปิด HTTPS) ส่งต่อให้แอป |
+| `backup` | `pg_dump` ทุกคืนตาม `BACKUP_AT` (ค่าตั้งต้น 02:00) ลงโฟลเดอร์ `backups/` เก็บ `BACKUP_KEEP_DAYS` วัน (ค่าตั้งต้น 30) |
+
+## เครื่องที่ต้องมี
+
+- Ubuntu (ทดสอบบน 26.04) RAM **8 GB แบบคงที่** (ปิด Dynamic Memory ใน Hyper-V) — ตอน build image และพิมพ์รายงานพร้อมกันใช้หน่วยความจำมาก 2 GB ไม่พอ
+- Docker และ docker compose (`sudo apt install docker.io docker-compose-v2`) user ที่ติดตั้งต้องอยู่ในกลุ่ม `docker`
+- เครื่องต้องต่ออินเทอร์เน็ตได้ตอน build (ดึง image .NET/PostgreSQL/Caddy, แพ็กเกจ NuGet, Chromium)
+- firewall (ufw) เปิดแค่ 22/80/443
+
+## ติดตั้งครั้งแรก
+
+```bash
+git clone https://github.com/e20fsf/app-lockte.git ~/src/app-lockte   # หรือคัดลอกโฟลเดอร์ซอร์สมาเอง
+~/src/app-lockte/deploy/docker/install.sh --reset-admin
+```
+
+- สคริปต์สร้างโฟลเดอร์ `~/lockte` (เปลี่ยนได้ด้วย `--dir`) และสร้าง `.env` ที่มีรหัสผ่านฐานข้อมูลแบบสุ่ม **เก็บสำเนา `.env` ไว้ที่ปลอดภัย** ถ้าหายจะเปิดฐานข้อมูลเดิมไม่ได้
+- `--reset-admin` ถามรหัสชั่วคราวของ `admin` 2 ครั้ง (ไม่แสดงบนจอ) ตอน login ครั้งแรกระบบบังคับให้เปลี่ยน
+- สคริปต์จบด้วยการตรวจการพิมพ์ PDF (`/health/reports`) ถ้าได้ `"ok":true` แปลว่า Chromium และฟอนต์ใช้ได้
+
+## ตั้งค่า
+
+ไฟล์ใน `~/lockte` (สคริปต์ไม่เขียนทับเมื่ออัปเดต):
+
+| ไฟล์ | ใช้ทำอะไร |
+|---|---|
+| `.env` | รหัสผ่านฐานข้อมูล, รุ่นที่ใช้อยู่ (`LOCKTE_VERSION`), เวลา backup |
+| `appsettings.Production.json` | ค่าเดียวกับบน IIS เดิม: `Employer:*` ที่อยู่/เบอร์โทร/เลขประกันสังคม, `PurchLetterhead`, `Auth:IdleTimeoutMinutes` ฯลฯ (ห้าม commit) |
+| `Caddyfile` | ค่าตั้งต้น HTTP พอร์ต 80 — เปิด HTTPS ดูหัวข้อถัดไป |
+| `fonts/` | **Angsana New** — ฟอนต์ลิขสิทธิ์ Microsoft จึงไม่อยู่ใน image/repo คัดลอก `angsana.ttc` (หรือ `angsa*.ttf`) จาก `C:\Windows\Fonts` ของเครื่อง Windows ที่มีสิทธิ์ใช้ มาใส่โฟลเดอร์นี้ ถ้าไม่มี เอกสารพิมพ์เป็น TH Sarabun New และ log เตือน `Font Angsana New is NOT installed` |
+
+แก้ไฟล์แล้วให้เริ่มแอปใหม่: `cd ~/lockte && docker compose up -d --force-recreate app`
+
+## เปิด HTTPS
+
+ใช้ CA ของ Caddy เอง (`tls internal`) ไม่ต้องซื้อใบรับรอง Caddy ต่ออายุใบรับรองของเว็บเอง แต่ทุกเครื่องที่เปิดเว็บต้องเชื่อ root certificate ของ Caddy (อายุ 10 ปี อยู่ใน volume `lockte_caddy-data` อย่าลบ volume นี้)
+
+1. แก้ `~/lockte/Caddyfile` ตามตัวอย่างในไฟล์ ใส่ IP หรือชื่อเครื่องที่ user พิมพ์ แล้ว `docker compose restart proxy`
+2. เอา root certificate ออกมา: `docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt ./lockte-root.crt`
+3. ติดตั้งบนเครื่อง Windows ทุกเครื่อง (Chrome/Edge ใช้ที่เก็บของ Windows) — ทีละเครื่อง: PowerShell แบบ Administrator `certutil -addstore -f Root lockte-root.crt` หรือทั้งโดเมนผ่าน Group Policy (Computer Configuration → Policies → Windows Settings → Security Settings → Public Key Policies → Trusted Root Certification Authorities) — Firefox ต้องนำเข้าเองหรือเปิด `security.enterprise_roots.enabled`
+4. เปิด `https://<IP>/` ต้องไม่มีคำเตือนใบรับรอง ลิงก์ `http://` เดิมจะถูกส่งต่อไป HTTPS เอง
+
+เพิ่มพอร์ต HTTPS อื่น (เช่น 8080) คู่กับ 443: ใส่ที่อยู่เพิ่มในบรรทัดเดียวกันของ `Caddyfile` (`https://<IP>, https://<IP>:8080 {`) แล้วเปิดพอร์ตใน `~/lockte/compose.override.yaml` (install.sh ไม่เขียนทับไฟล์นี้)
+
+```yaml
+services:
+  proxy:
+    ports:
+      - "8080:8080"
+```
+
+ให้พิมพ์ `http://<IP>:8080` แล้วถูกส่งต่อไป `https://<IP>:8080` ด้วย ใส่ในบล็อก `{ ... }` บนสุดของ `Caddyfile`:
+
+```
+servers {
+	listener_wrappers {
+		http_redirect
+		tls
+	}
+}
+```
+
+แล้ว `docker compose up -d proxy` — พอร์ตที่ Docker เปิดไม่ผ่าน ufw จึงเข้าได้ทันทีโดยไม่ต้อง `ufw allow`
+
+## อัปเดตเวอร์ชัน
+
+```bash
+cd ~/src/app-lockte && git pull
+deploy/docker/install.sh
+```
+
+สคริปต์ backup ฐานข้อมูลก่อน (`backups/lockte-<เวลา>.dump`) แล้ว build image รุ่นใหม่ เริ่มแอปใหม่ (แอปปรับตารางเองตอนเริ่ม) และตรวจซ้ำ ถ้ารุ่นใหม่มีปัญหา ย้อนกลับได้โดยแก้ `LOCKTE_VERSION` ใน `.env` เป็นรุ่นก่อน (`docker images lockte-web` ดูรุ่นที่มี) แล้ว `docker compose up -d` — ถ้ารุ่นใหม่เปลี่ยนตารางไปแล้ว ต้อง restore backup ก่อนอัปเดตด้วย
+
+## สำรองและกู้ข้อมูล
+
+- backup อัตโนมัติทุกคืนอยู่ที่ `~/lockte/backups/` **ต้องคัดลอกออกนอก VM ด้วย** (เช่น ตั้ง job บนเครื่องอื่นดึงไปเก็บ)
+- เก็บไว้ `BACKUP_KEEP_DAYS` วัน (ค่าตั้งต้น 30) ลบไฟล์ที่เก่ากว่านั้นทันทีหลัง backup ทุกครั้ง (ทั้งรอบ 02:00 และที่สั่งเอง/ก่อนอัปเดต)
+- backup ทันที: `cd ~/lockte && docker compose exec backup sh /backup.sh now`
+- ทดสอบกู้คืนทุกสัปดาห์เอง (`RESTORE_TEST_DAY` ค่าตั้งต้น 7 = วันอาทิตย์ หลัง backup): กู้ไฟล์ล่าสุดลงฐานข้อมูลชั่วคราว `lockte_restore_test` เทียบจำนวนแถวทุกตารางกับของจริง แล้วลบทิ้ง ผลแสดงที่ `/admin/monitor` แท็บ Backup — สั่งเองได้: `docker compose exec backup sh /backup.sh restore-test`
+- กู้คืน (ทับข้อมูลทั้งหมด หยุดแอปก่อน):
+  ```bash
+  cd ~/lockte && docker compose stop app
+  docker compose exec -T db dropdb -U lockte --force lockte
+  docker compose exec -T db createdb -U lockte lockte
+  docker compose exec -T db pg_restore -U lockte -d lockte --no-owner < backups/lockte-<เวลา>.dump
+  docker compose start app
+  ```
+- นอกจากฐานข้อมูล ให้สำรอง `~/lockte/.env` และ `~/lockte/appsettings.Production.json`
+
+## ประวัติการแก้ไข (audit)
+
+ประวัติการแก้ไข การ login และงานต่าง ๆ (ตาราง `audit.History`) เก็บไว้ `AUDIT_RETENTION_DAYS` วัน (ค่าตั้งต้น 60) แอปลบแถวที่เก่ากว่านั้นวันละครั้งหลัง 03:00 (หลัง backup 02:00 ของที่ลบจึงยังอยู่ใน backup อีก 30 วัน) ใส่ `AUDIT_RETENTION_DAYS=0` ใน `.env` = เก็บตลอด
+
+## สถานะเซิร์ฟเวอร์ (`/admin/monitor`)
+
+เปิดได้เฉพาะ admin (เมนูชื่อผู้ใช้ → "สถานะเซิร์ฟเวอร์") แบ่งแท็บ ภาพรวม / ความปลอดภัย / ฐานข้อมูล / Backup / แอป / เซิร์ฟเวอร์ / กราฟและแจ้งเตือน
+
+- แอปเก็บค่า CPU, RAM, ดิสก์, ขนาดฐานข้อมูล ฯลฯ ทุก 1 นาทีลง schema `monitor` (เก็บ 30 วัน) และประวัติ login พร้อม IP (เก็บ 60 วัน)
+- อ่านจากเครื่องแบบอ่านอย่างเดียว: access log ของ Caddy (volume `caddy-logs`), `/var/lib/update-notifier` (OS update), `/boot` (kernel ที่รอรีบูต)
+- ใบรับรอง HTTPS: ใส่ `LOCKTE_TLS_CHECK=proxy:443` ใน `.env` เมื่อเปิด HTTPS แล้ว
+- คำสั่งที่ช้าที่สุด: ใช้ `pg_stat_statements` (install.sh สร้างให้)
+- Caddyfile ที่มีอยู่แล้วจะไม่ถูกเขียนทับ ถ้าต้องการ access log ให้เพิ่ม snippet `(access_log)` จาก `deploy/docker/Caddyfile` และใส่ `import access_log` ในแต่ละ site
+
+### แจ้งเตือน
+
+ตรวจทุกนาที: ดิสก์ > 85%, RAM > 90%, CPU เฉลี่ย 10 นาที > 90%, ต่อฐานข้อมูลไม่ได้, backup เก่ากว่า 26 ชั่วโมงหรือล้มเหลว, ทดสอบกู้คืนไม่ผ่าน, login ผิด ≥ 20 ครั้ง/ชั่วโมง, นาฬิกาคลาด > 5 วินาที — แสดงบนหน้าเสมอ ส่งออกเมื่อตั้งช่องทางใน `appsettings.Production.json` (แจ้งซ้ำทุก 6 ชั่วโมงถ้ายังไม่หาย และแจ้งเมื่อหาย):
+
+```json
+"Monitor": {
+  "Alerts": {
+    "SmtpHost": "smtp.gmail.com", "SmtpPort": 587, "SmtpUser": "…", "SmtpPassword": "…",
+    "From": "lockte@…", "To": "it@…, manager@…",
+    "TelegramBotToken": "…", "TelegramChatId": "…",
+    "DiskPercent": 85, "MemoryPercent": 90, "FailedLoginsPerHour": 20
+  }
+}
+```
+
+ใส่เฉพาะช่องทางที่ใช้ แล้ว `docker compose up -d --force-recreate app` และกด "ส่งข้อความทดสอบ" ในแท็บกราฟและแจ้งเตือน
+
+## คำสั่งที่ใช้บ่อย
+
+| | |
+|---|---|
+| ดูสถานะ | `cd ~/lockte && docker compose ps` |
+| ดู log แอป | `docker compose logs -f --tail 200 app` |
+| ลืมรหัส admin | `docker compose exec app dotnet /app/Lockte.Web.dll reset-admin` |
+| สถานะเซิร์ฟเวอร์ (CPU, RAM, ดิสก์, ฐานข้อมูล, backup) | เข้าระบบเป็น admin แล้วเปิด `/admin/monitor` (เมนูชื่อผู้ใช้ → "สถานะเซิร์ฟเวอร์") |
+| ตรวจการพิมพ์ PDF | `docker compose exec app curl -s http://localhost:8080/health/reports` |
+| เข้า psql | `docker compose exec db psql -U lockte lockte` |
+
+## ย้ายข้อมูลจาก SQL Server (ครั้งเดียว)
+
+ดู [cutover-checklist.md](cutover-checklist.md)

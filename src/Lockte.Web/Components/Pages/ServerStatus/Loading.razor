@@ -1,0 +1,14 @@
+@using Lockte.Web.Monitoring
+@if (Error is { } error)
+{
+    <MudAlert Severity="Severity.Error" Dense="true">@Tx["อ่านไม่ได้", "Cannot read"]: @error</MudAlert>
+}
+else
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+
+@code {
+    [Parameter] public string? Error { get; set; }
+    [CascadingParameter] public MonitorText Tx { get; set; } = new(false);
+}

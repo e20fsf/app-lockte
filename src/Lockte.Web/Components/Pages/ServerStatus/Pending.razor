@@ -1,0 +1,17 @@
+@* A check /admin/monitor does not do yet (it needs something decided or set up first): shown greyed with why. *@
+@using Lockte.Web.Monitoring
+<div class="monitor-pending" aria-disabled="true">
+    <MudIcon Icon="@Icons.Material.Filled.HourglassEmpty" Size="Size.Small" />
+    <div>
+        <strong>@Title</strong> <span class="tag">@(Tag ?? Tx["รออัปเดต", "coming later"])</span>
+        <div>@ChildContent</div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    /// <summary>Null = "รออัปเดต" / "coming later".</summary>
+    [Parameter] public string? Tag { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [CascadingParameter] public MonitorText Tx { get; set; } = new(false);
+}

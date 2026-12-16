@@ -31,6 +31,12 @@
                                    Class="user-menu-button" OnClick="@menu.ToggleAsync">@AccountClaims.DisplayNameOf(context.User)</MudButton>
                     </ActivatorContent>
                     <ChildContent>
+                        @* แอดมิน: หน้าจัดการ user และสถานะเซิร์ฟเวอร์ (เพิ่ม 16/12/2569) *@
+                        <AuthorizeView Policy="@AuthPolicies.Admin" Context="admin">
+                            <MudMenuItem Href="admin/users" Icon="@Icons.Material.Filled.ManageAccounts">จัดการ user</MudMenuItem>
+                            <MudMenuItem Href="admin/monitor" Icon="@Icons.Material.Filled.MonitorHeart">สถานะเซิร์ฟเวอร์</MudMenuItem>
+                            <MudDivider Class="my-1" />
+                        </AuthorizeView>
                         <MudMenuItem Href="Account/ChangePassword" ForceLoad="true" Icon="@Icons.Material.Filled.Key">เปลี่ยนรหัสผ่าน</MudMenuItem>
                         <ThemeMenuItems @bind-Value="theme" />
                         @* ประวัติโปรแกรม: พนักงานเปิดจากเมนูเลือกโปรแกรม; แอดมินและรหัสผ่านชั่วคราวไม่มีเมนูนั้น จึงอยู่ที่นี่ (แก้ไข 13/12/2569) *@

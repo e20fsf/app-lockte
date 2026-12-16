@@ -108,7 +108,7 @@ internal sealed class HrDbContextFactory : IDesignTimeDbContextFactory<HrDbConte
     public HrDbContext CreateDbContext(string[] args)
     {
         var options = new DbContextOptionsBuilder<HrDbContext>();
-        options.UseLockteSqlServer(@"Server=(localdb)\MSSQLLocalDB;Database=Lockte;Integrated Security=true",
+        options.UseLockteDatabase("Host=localhost;Database=lockte;Username=lockte",
             HrDbContext.Schema, new AuditInterceptor(new SystemUser(), TimeProvider.System, new AuditScope()));
         return new HrDbContext(options.Options);
     }

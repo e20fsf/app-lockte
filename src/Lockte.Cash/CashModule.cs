@@ -49,7 +49,7 @@ internal sealed class CashDbContextFactory : IDesignTimeDbContextFactory<CashDbC
     public CashDbContext CreateDbContext(string[] args)
     {
         var options = new DbContextOptionsBuilder<CashDbContext>();
-        options.UseLockteSqlServer(@"Server=(localdb)\MSSQLLocalDB;Database=Lockte;Integrated Security=true",
+        options.UseLockteDatabase("Host=localhost;Database=lockte;Username=lockte",
             CashDbContext.Schema, new AuditInterceptor(new SystemUser(), TimeProvider.System, new AuditScope()));
         return new CashDbContext(options.Options);
     }

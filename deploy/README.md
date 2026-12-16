@@ -1,5 +1,7 @@
 # ติดตั้งระบบ Lockte บนเครื่อง server
 
+> **เลิกใช้หลังย้ายไป PostgreSQL (ADR 0006)** — โค้ดรุ่นนี้ใช้กับ SQL Server/IIS ไม่ได้แล้ว ติดตั้งด้วย [docker/README.md](docker/README.md) และย้ายข้อมูลตาม [docker/cutover-checklist.md](docker/cutover-checklist.md) เอกสารนี้เก็บไว้สำหรับระบบเดิมที่ยังใช้งานจนถึงวันย้าย
+
 เอกสารสำหรับผู้ดูแลระบบ ใช้ทั้งการติดตั้งครั้งแรกและการอัปเดต อ้างอิง [ADR 0001](../docs/adr/0001-stack-aspnet-blazor-sqlserver-iis.md)
 
 แพ็กเกจ `lockte-<วันที่>-<ชั่วโมงนาที>-<วินาทีมิลลิวินาที>.zip` มีแอปที่ publish แล้วและ Chromium สำหรับพิมพ์ PDF อยู่ข้างใน เครื่อง server จึงไม่ต้องต่ออินเทอร์เน็ต และไม่ต้องติดตั้ง .NET SDK หรือ Playwright

@@ -4,7 +4,7 @@ using Lockte.Org;
 using Lockte.SharedKernel;
 using Lockte.SharedKernel.Persistence;
 using Lockte.Web.Audit;
-using Microsoft.Data.SqlClient;
+using Npgsql;
 using Microsoft.EntityFrameworkCore;
 
 namespace Lockte.Web.Tests;
@@ -389,13 +389,12 @@ public sealed class PayPeriodTests(LocalDbFixture db)
         string connectionString;
         await using (var scope = db.Scope()) connectionString = scope.Get<HrDbContext>().Database.GetConnectionString()!;
 
-        await using var other = new SqlConnection(connectionString);
+        await using var other = new NpgsqlConnection(connectionString);
         await other.OpenAsync();
-        await using var transaction = (SqlTransaction)await other.BeginTransactionAsync();
-        await using (var command = new SqlCommand("EXEC sp_getapplock @Resource = @r, @LockMode = 'Exclusive', @LockOwner = 'Transaction'",
-            other, transaction))
+        await using var transaction = await other.BeginTransactionAsync();
+        await using (var command = new NpgsqlCommand(AppLock.TakeSql, other, transaction))
         {
-            command.Parameters.AddWithValue("@r", PayPeriodRegistry.CalculationLockName(period.Id));
+            command.Parameters.AddWithValue("name", PayPeriodRegistry.CalculationLockName(period.Id));
             await command.ExecuteNonQueryAsync();
         }
 

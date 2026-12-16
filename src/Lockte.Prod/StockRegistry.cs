@@ -106,10 +106,8 @@ public sealed class StockRegistry(ProdDbContext db, AuditScope audit, IProductio
     {
         if (from > to) throw new ArgumentException("ตั้งแต่วันที่ต้องไม่หลังถึงวันที่");
         await using var transaction = await db.Database.BeginTransactionAsync();
-        // sp_getapplock is not composable SQL: read its single row as it comes.
-        var granted = (await db.Database.SqlQuery<int>($"DECLARE @r int; EXEC @r = sp_getapplock @Resource = {TransferLock}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 0; SELECT @r AS Value")
-            .ToListAsync()).Single();
-        if (granted < 0) return new StockTransferResult(0, 0, 0, 0, Busy: true);
+        var granted = await db.Database.TryTakeAsync(TransferLock);
+        if (!granted) return new StockTransferResult(0, 0, 0, 0, Busy: true);
 
         var closed = await db.StockEntries.CountAsync(e => e.Kind == StockEntryKind.Production && e.ClosedOn != null && e.Date >= from && e.Date <= to);
         await db.StockEntries.Where(e => e.Kind == StockEntryKind.Production && e.ClosedOn == null && e.Date >= from && e.Date <= to).ExecuteDeleteAsync();

@@ -27,7 +27,7 @@ public sealed class LegacyPayRounding(HrDbContext db)
         foreach (var (entity, property, label) in Columns)
         {
             var (table, column) = Locate(entity, property);
-            var rows = await db.Database.SqlQueryRaw<int>($"SELECT COUNT(*) AS [Value] FROM {table} WHERE {Fractional(column)}").SingleAsync(cancellationToken);
+            var rows = await db.Database.SqlQueryRaw<int>($"SELECT COUNT(*)::int AS \"Value\" FROM {table} WHERE {Fractional(column)}").SingleAsync(cancellationToken);
             counts.Add(new(label, rows));
         }
         return counts;
@@ -49,7 +49,7 @@ public sealed class LegacyPayRounding(HrDbContext db)
     }
 
     // Half away from zero on the value read to 6 decimals, as RndA reads a Double to 15 significant digits.
-    private static string Whole(string column) => $"ROUND(CAST({column} AS decimal(38, 6)), 0)";
+    private static string Whole(string column) => $"ROUND(CAST({column} AS numeric(38, 6)), 0)";
 
     private static string Fractional(string column) => $"{column} IS NOT NULL AND {column} <> {Whole(column)}";
 
@@ -57,6 +57,6 @@ public sealed class LegacyPayRounding(HrDbContext db)
     {
         var type = db.Model.FindEntityType(entity)!;
         var id = StoreObjectIdentifier.Table(type.GetTableName()!, type.GetSchema());
-        return ($"[{type.GetSchema()}].[{type.GetTableName()}]", $"[{type.FindProperty(property)!.GetColumnName(id)}]");
+        return ($"\"{type.GetSchema()}\".\"{type.GetTableName()}\"", $"\"{type.FindProperty(property)!.GetColumnName(id)}\"");
     }
 }

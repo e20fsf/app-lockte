@@ -44,9 +44,8 @@ public sealed class MoldUsageRegistry(ProdDbContext db, AuditScope audit)
     {
         if (from > cut) return MoldCutResult.Failed("ต้นงวดต้องไม่หลังวันตัด");
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var granted = (await db.Database.SqlQuery<int>($"DECLARE @r int; EXEC @r = sp_getapplock @Resource = {CutLock}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 0; SELECT @r AS Value")
-            .ToListAsync()).Single();
-        if (granted < 0) return new MoldCutResult(false, null, true, 0, 0, 0);
+        var granted = await db.Database.TryTakeAsync(CutLock);
+        if (!granted) return new MoldCutResult(false, null, true, 0, 0, 0);
 
         using var _ = audit.SuppressRowChanges(); // derived data, made again at will: no row-by-row history
 

@@ -328,7 +328,7 @@ public sealed class LeaveTests(LocalDbFixture db)
         var employee = await NewEmployeeAsync();
         var id = await AddAsync(Leave(employee, Day(1, 1), 60, "4", true, Day(3, 1)));
         await AsHrAsync(s => Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlAsync(
-            s.Get<Lockte.Hr.Data.HrDbContext>().Database, $"UPDATE hr.Leaves SET Days = 130 WHERE Id = {id}"));
+            s.Get<Lockte.Hr.Data.HrDbContext>().Database, $"UPDATE hr.\"Leaves\" SET \"Days\" = 130 WHERE \"Id\" = {id}"));
         var row = Assert.Single(await ListAsync(employee));
 
         var result = await SaveAsync(Leave(employee, Day(1, 1), 130, "4", false, Day(3, 1)) with { Id = id, RowVersion = row.RowVersion });

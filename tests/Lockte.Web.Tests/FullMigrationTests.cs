@@ -3,7 +3,7 @@ using Lockte.Migration;
 using Lockte.Org;
 using Lockte.Prod;
 using Lockte.Web.Accounts;
-using Microsoft.Data.SqlClient;
+using Npgsql;
 using Microsoft.EntityFrameworkCore;
 
 namespace Lockte.Web.Tests;
@@ -161,13 +161,13 @@ public sealed class FullMigrationTests(MigrationDbFixture db) : IDisposable
 
             Assert.True(await GoLiveGuard.IsLiveAsync(connection));
             Assert.Contains("เปิดใช้งานจริงแล้ว", error.Message);
-            Assert.Contains("sp_dropextendedproperty", error.Message);
+            Assert.Contains("COMMENT ON DATABASE", error.Message);
         }
         finally
         {
-            await using var c = new SqlConnection(connection);
+            await using var c = new NpgsqlConnection(connection);
             await c.OpenAsync();
-            await using var drop = new SqlCommand($"IF EXISTS (SELECT 1 FROM sys.extended_properties WHERE class = 0 AND name = N'{GoLiveGuard.Property}') EXEC sp_dropextendedproperty N'{GoLiveGuard.Property}'", c);
+            await using var drop = new NpgsqlCommand("DO $$ BEGIN EXECUTE format('COMMENT ON DATABASE %I IS NULL', current_database()); END $$", c);
             await drop.ExecuteNonQueryAsync();
         }
         Assert.False(await GoLiveGuard.IsLiveAsync(connection));

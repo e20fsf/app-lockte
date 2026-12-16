@@ -7,7 +7,7 @@ using Lockte.Prod;
 using Lockte.Purch;
 using Lockte.Sales;
 using Lockte.SharedKernel.Persistence;
-using Microsoft.Data.SqlClient;
+using Npgsql;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Lockte.Migration;
@@ -102,7 +102,7 @@ public sealed record MigrationOptions(string SourceFile, string ConnectionString
         var output = values.GetValueOrDefault("out") ?? "";
         if (string.IsNullOrWhiteSpace(connection)) return (null, $"ไม่ได้ระบุ --connection หรือ env {ConnectionVariable}");
         string database;
-        try { database = new SqlConnectionStringBuilder(connection).InitialCatalog; }
+        try { database = new NpgsqlConnectionStringBuilder(connection).Database ?? ""; }
         catch (ArgumentException e) { return (null, $"connection string ไม่ถูกต้อง: {e.Message}"); }
         if (string.IsNullOrEmpty(database)) return (null, "connection string ต้องระบุ Database");
         DateOnly? cut = null;

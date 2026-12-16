@@ -4,7 +4,7 @@ using System.Runtime.Versioning;
 using System.Text;
 using System.Text.RegularExpressions;
 using Lockte.Prod;
-using Microsoft.Data.SqlClient;
+using Npgsql;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Lockte.Migration;
@@ -13,8 +13,8 @@ namespace Lockte.Migration;
 public sealed record MigrationStep(string Name, TimeSpan Elapsed, MigrationReport Report);
 
 /// <summary>
-/// The go-live flag (#134): once the new system is the one in use, the database carries the extended property <c>Lockte.GoLive</c> and the migration tool refuses to run on it — a run deletes
-/// and loads again, which on a database people work in would erase their work. Set it with <c>--program mark-go-live</c>; to run again on purpose, drop the property by hand.
+/// The go-live flag (#134): once the new system is the one in use, the database's comment is <c>Lockte.GoLive</c> and the migration tool refuses to run on it — a run deletes
+/// and loads again, which on a database people work in would erase their work. Set it with <c>--program mark-go-live</c>; to run again on purpose, clear the comment by hand.
 /// </summary>
 public static class GoLiveGuard
 {
@@ -22,10 +22,10 @@ public static class GoLiveGuard
 
     public static async Task<bool> IsLiveAsync(string connectionString)
     {
-        await using var connection = new SqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
-        await using var command = new SqlCommand("SELECT COUNT(*) FROM sys.extended_properties WHERE class = 0 AND name = @name", connection);
-        command.Parameters.AddWithValue("@name", Property);
+        await using var command = new NpgsqlCommand("SELECT COUNT(*) FROM pg_database WHERE datname = current_database() AND shobj_description(oid, 'pg_database') = @name", connection);
+        command.Parameters.AddWithValue("name", Property);
         return Convert.ToInt32(await command.ExecuteScalarAsync(), CultureInfo.InvariantCulture) > 0;
     }
 
@@ -33,16 +33,15 @@ public static class GoLiveGuard
     {
         if (await IsLiveAsync(connectionString))
             throw new InvalidOperationException($"ฐานข้อมูลนี้ตั้งธง {Property} แล้ว (เปิดใช้งานจริงแล้ว) — เครื่องมือย้ายข้อมูลลบแล้วโหลดใหม่ จึงไม่รันบนฐานข้อมูลที่ใช้งานอยู่ "
-                + $"ถ้าต้องการรันซ้ำจริง ๆ ให้ลบ extended property นี้เองด้วย EXEC sp_dropextendedproperty N'{Property}'");
+                + "ถ้าต้องการรันซ้ำจริง ๆ ให้ลบธงนี้เองด้วย COMMENT ON DATABASE <ชื่อฐานข้อมูล> IS NULL");
     }
 
     public static async Task MarkAsync(string connectionString)
     {
         if (await IsLiveAsync(connectionString)) return;
-        await using var connection = new SqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
-        await using var command = new SqlCommand("EXEC sp_addextendedproperty @name = @name, @value = N'1'", connection);
-        command.Parameters.AddWithValue("@name", Property);
+        await using var command = new NpgsqlCommand($"DO $$ BEGIN EXECUTE format('COMMENT ON DATABASE %I IS %L', current_database(), '{Property}'); END $$", connection);
         await command.ExecuteNonQueryAsync();
     }
 }

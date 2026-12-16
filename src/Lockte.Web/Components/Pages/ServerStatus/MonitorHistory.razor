@@ -1,0 +1,121 @@
+@using Lockte.Web.Monitoring
+<div class="d-flex align-center flex-wrap mb-3" style="gap:.5rem">
+    <span>@Tx["ช่วงเวลา:", "Range:"]</span>
+    @foreach (var (span, th, en) in Ranges)
+    {
+        <button type="button" class="@($"user-chip {(Range == span ? "on" : "")}")" aria-pressed="@(Range == span ? "true" : "false")"
+                @onclick="() => RangeChanged.InvokeAsync(span)">@Tx[th, en]</button>
+    }
+</div>
+
+@if (Samples is not { } s)
+{
+    <Loading />
+}
+else
+{
+    var fmt = Range > TimeSpan.FromDays(1) ? "d MMM HH:mm" : "HH:mm";
+    <div class="monitor-charts">
+        <LineChart Title="CPU %" Points="@Series(s, x => x.CpuPercent)" Max="100" TimeFormat="@fmt" Format="@(v => $"{v:0}%")" />
+        <LineChart Title="RAM %" Points="@Series(s, x => x.MemoryPercent)" Max="100" TimeFormat="@fmt" Format="@(v => $"{v:0}%")" />
+        <LineChart Title="@Tx["ดิสก์ %", "Disk %"]" Points="@Series(s, x => x.DiskPercent)" Max="100" TimeFormat="@fmt" Format="@(v => $"{v:0.0}%")" />
+        <LineChart Title="@Tx["Load 1 นาที", "Load 1 min"]" Points="@Series(s, x => x.Load1)" TimeFormat="@fmt" Format="@(v => v.ToString("0.00"))" />
+        <LineChart Title="@Tx["ขนาดฐานข้อมูล", "Database size"]" Points="@Series(s, x => x.DatabaseBytes)" TimeFormat="@fmt" Format="@(v => MonitorFormat.Bytes((long)v))" />
+        <LineChart Title="@Tx["Connection ฐานข้อมูล", "Database connections"]" Points="@Series(s, x => x.Connections)" TimeFormat="@fmt" Format="@(v => v.ToString("0"))" />
+        <LineChart Title="@Tx["ผู้ใช้ออนไลน์ (หน้าต่าง)", "Online (windows)"]" Points="@Series(s, x => x.OnlineUsers)" TimeFormat="@fmt" Format="@(v => v.ToString("0"))" />
+        <LineChart Title="@Tx["หน่วยความจำของแอป", "App memory"]" Points="@Series(s, x => x.AppMemoryBytes)" TimeFormat="@fmt" Format="@(v => MonitorFormat.Bytes((long)v))" />
+    </div>
+    <p class="monitor-muted">@Tx["เก็บค่าทุก 1 นาที เก็บไว้ 30 วัน", "Sampled every minute, kept 30 days"]</p>
+}
+
+<h2 class="monitor-subhead">@Tx["การแจ้งเตือน", "Alerts"]</h2>
+<div class="monitor-grid">
+    <section class="monitor-card">
+        <h3>@Tx["ช่องทาง", "Channels"]</h3>
+        <dl>
+            <dt>@Tx["อีเมล", "E-mail"]</dt><dd>@(Alerts.Settings.EmailConfigured ? Tx[$"ส่งถึง {Alerts.Settings.To}", $"to {Alerts.Settings.To}"] : "-")</dd>
+            <dt>Telegram</dt><dd>@(Alerts.Settings.TelegramConfigured ? Tx["ตั้งแล้ว", "set up"] : "-")</dd>
+        </dl>
+        @if (!Alerts.Settings.EmailConfigured && !Alerts.Settings.TelegramConfigured)
+        {
+            <Pending Title="@Tx["ยังไม่ได้ตั้งช่องทางแจ้งเตือน", "No alert channel set up"]" Tag="@Tx["รอตั้งค่า", "needs setup"]">
+                @Tx["ตรวจปัญหาอยู่ทุกนาทีและแสดงบนหน้านี้ แต่ยังไม่ส่งออกไป — ใส่ค่า", "Problems are checked every minute and shown here, but not sent anywhere — put"]
+                <code>Monitor:Alerts</code> @Tx["(SMTP หรือ Telegram bot) ใน", "(SMTP or a Telegram bot) in"]
+                <code>~/lockte/appsettings.Production.json</code> @Tx["ดูวิธีใน README", "(see the README)"]
+            </Pending>
+        }
+        else
+        {
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Send" OnClick="OnSendTest">@Tx["ส่งข้อความทดสอบ", "Send a test message"]</MudButton>
+        }
+    </section>
+    <section class="monitor-card">
+        <h3>@Tx["เงื่อนไข", "Rules"]</h3>
+        <ul class="monitor-list">
+            <li>@Tx[$"ดิสก์ใช้เกิน {Alerts.Settings.DiskPercent}% · RAM เกิน {Alerts.Settings.MemoryPercent}% · CPU เฉลี่ย 10 นาทีเกิน {Alerts.Settings.CpuPercent}%",
+                     $"Disk over {Alerts.Settings.DiskPercent}% · RAM over {Alerts.Settings.MemoryPercent}% · CPU over {Alerts.Settings.CpuPercent}% for 10 min"]</li>
+            <li>@Tx["ต่อฐานข้อมูลไม่ได้", "Database unreachable"]</li>
+            <li>@Tx["backup ล่าสุดเก่ากว่า 26 ชั่วโมง, backup ล้มเหลว, ทดสอบกู้คืนไม่ผ่านหรือไม่ได้ทดสอบเกิน 8 วัน", "Latest backup older than 26 h, a failed backup, a failed restore test or none for 8 days"]</li>
+            <li>@Tx[$"login ไม่สำเร็จ {Alerts.Settings.FailedLoginsPerHour} ครั้งขึ้นไปใน 1 ชั่วโมง", $"{Alerts.Settings.FailedLoginsPerHour}+ failed logins in an hour"]</li>
+            <li>@Tx[$"นาฬิกาคลาดเกิน {Alerts.Settings.ClockSeconds} วินาที", $"Clock off by more than {Alerts.Settings.ClockSeconds} s"]</li>
+        </ul>
+        <p class="monitor-muted">@Tx[$"แจ้งทันทีที่เกิด แจ้งซ้ำทุก {Alerts.Settings.RepeatHours} ชั่วโมงถ้ายังไม่หาย และแจ้งเมื่อกลับเป็นปกติ", $"Sent at once, again every {Alerts.Settings.RepeatHours} h while it lasts, and when it is over"]</p>
+    </section>
+    <section class="monitor-card">
+        <h3>@Tx["ปัญหาตอนนี้", "Problems now"]</h3>
+        @if (Alerts.Active.Count == 0)
+        {
+            <p>@Tx["ไม่มี", "None"]</p>
+        }
+        else
+        {
+            <ul class="monitor-list">
+                @foreach (var a in Alerts.Active)
+                {
+                    <li class="monitor-bad">@a.Message <span class="monitor-muted">(@Tx["ตั้งแต่", "since"] @Tx.When(a.Since))</span></li>
+                }
+            </ul>
+        }
+    </section>
+</div>
+
+@if (Alerts.Recent.Count > 0)
+{
+    <h3 class="mt-4">@Tx["แจ้งเตือนล่าสุด", "Recent alerts"]</h3>
+    <MudSimpleTable Dense="true" Class="monitor-table">
+        <thead><tr><th>@Tx["เวลา", "Time"]</th><th>@Tx["เรื่อง", "What"]</th><th>@Tx["ส่ง", "Sent"]</th></tr></thead>
+        <tbody>
+            @foreach (var e in Alerts.Recent)
+            {
+                <tr class="@(e.Problem ? "monitor-row-bad" : "")"><td class="num">@Tx.When(e.At)</td><td>@(e.Problem ? "⚠️" : "✅") @e.Message</td><td>@e.Result</td></tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+}
+
+@code {
+    private static readonly (TimeSpan, string, string)[] Ranges =
+    [
+        (TimeSpan.FromHours(1), "1 ชั่วโมง", "1 hour"), (TimeSpan.FromHours(6), "6 ชั่วโมง", "6 hours"), (TimeSpan.FromHours(24), "24 ชั่วโมง", "24 hours"),
+        (TimeSpan.FromDays(7), "7 วัน", "7 days"), (TimeSpan.FromDays(30), "30 วัน", "30 days"),
+    ];
+
+    [Parameter] public IReadOnlyList<MonitorSample>? Samples { get; set; }
+    [Parameter] public TimeSpan Range { get; set; }
+    [Parameter] public EventCallback<TimeSpan> RangeChanged { get; set; }
+    [Parameter, EditorRequired] public MonitorAlerts Alerts { get; set; } = default!;
+    [Parameter] public EventCallback OnSendTest { get; set; }
+    [CascadingParameter] public MonitorText Tx { get; set; } = new(false);
+
+    /// <summary>Long ranges are thinned to about 600 points (the average of each slice) so the page stays light.</summary>
+    private static IReadOnlyList<(DateTimeOffset At, double? Value)> Series(IReadOnlyList<MonitorSample> samples, Func<MonitorSample, double?> value)
+    {
+        var step = Math.Max(1, samples.Count / 600);
+        if (step == 1) return samples.Select(x => (x.At, value(x))).ToList();
+        return samples.Chunk(step).Select(chunk =>
+        {
+            var values = chunk.Select(value).Where(v => v is not null).Select(v => v!.Value).ToList();
+            return (chunk[^1].At, values.Count == 0 ? (double?)null : values.Average());
+        }).ToList();
+    }
+}

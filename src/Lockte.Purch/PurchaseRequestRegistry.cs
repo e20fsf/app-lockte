@@ -18,9 +18,8 @@ public sealed class DocumentNumbers(PurchDbContext db)
     public async Task<int> NextAsync(string key, int floor)
     {
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var granted = (await db.Database.SqlQuery<int>($"DECLARE @r int; EXEC @r = sp_getapplock @Resource = {Lock}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 15000; SELECT @r AS Value")
-            .ToListAsync()).Single();
-        if (granted < 0) throw new InvalidOperationException("ออกเลขเอกสารไม่ได้ในขณะนี้ กรุณาลองใหม่");
+        var granted = await db.Database.TryTakeAsync(Lock, TimeSpan.FromMilliseconds(15000));
+        if (!granted) throw new InvalidOperationException("ออกเลขเอกสารไม่ได้ในขณะนี้ กรุณาลองใหม่");
         var counter = await db.DocumentCounters.FirstOrDefaultAsync(c => c.Key == key) ?? db.DocumentCounters.Add(new DocumentCounter { Key = key }).Entity;
         counter.Last = Math.Max(counter.Last, floor) + 1;
         await db.SaveChangesAsync();

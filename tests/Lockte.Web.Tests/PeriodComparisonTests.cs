@@ -79,7 +79,7 @@ public sealed class PeriodComparisonTests
     [Fact]
     public void The_command_line_asks_for_the_baseline_and_the_period()
     {
-        const string conn = "Server=x;Database=LockteCopy;Integrated Security=true";
+        const string conn = "Host=x;Database=LockteCopy;Username=u";
         Assert.Contains("--baseline", MigrationOptions.Parse(["--program", "compare-period", "--from", "2026-08-27", "--out", "o", "--connection", conn]).Error);
         Assert.Contains("--from", MigrationOptions.Parse(["--program", "compare-period", "--baseline", "b", "--out", "o", "--connection", conn]).Error);
         var ok = MigrationOptions.Parse(["--program", "compare-period", "--baseline", "b", "--from", "2026-08-27", "--calculate", "yes", "--out", "o", "--connection", conn]).Options!;

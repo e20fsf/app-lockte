@@ -80,7 +80,7 @@ internal sealed class ProdDbContextFactory : IDesignTimeDbContextFactory<ProdDbC
     public ProdDbContext CreateDbContext(string[] args)
     {
         var options = new DbContextOptionsBuilder<ProdDbContext>();
-        options.UseLockteSqlServer(@"Server=(localdb)\MSSQLLocalDB;Database=Lockte;Integrated Security=true",
+        options.UseLockteDatabase("Host=localhost;Database=lockte;Username=lockte",
             ProdDbContext.Schema, new AuditInterceptor(new SystemUser(), TimeProvider.System, new AuditScope()));
         return new ProdDbContext(options.Options);
     }
