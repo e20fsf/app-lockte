@@ -1,0 +1,101 @@
+@using Lockte.Web.Monitoring
+<div class="monitor-grid">
+    <section class="monitor-card">
+        <h2><MudIcon Icon="@Icons.Material.Filled.Backup" Size="Size.Small" /> Backup ทุกคืน</h2>
+        <BackupSummary Backup="Backup" Now="Now" />
+        <dl>
+            <dt>ครั้งถัดไป</dt><dd>@(NextRun is { } next ? $"{MonitorFormat.When(next)}" : "-")</dd>
+            <dt>เก็บไว้</dt><dd>@KeepDays วัน — ลบไฟล์ที่เก่ากว่านี้ทุกครั้งหลัง backup</dd>
+            <dt>ประวัติการแก้ไข</dt><dd>เก็บในฐานข้อมูล @HistoryDays วัน (ลบทุกวันตอน 03:00)</dd>
+        </dl>
+    </section>
+
+    <section class="monitor-card">
+        <h2><MudIcon Icon="@Icons.Material.Filled.History" Size="Size.Small" /> ครั้งล่าสุด</h2>
+        @if (Backup.LastRun is { } run)
+        {
+            <MudAlert Severity="@(run.Ok ? Severity.Success : Severity.Error)" Dense="true" Class="mb-2">
+                @(run.Ok ? "สำเร็จ" : $"ล้มเหลว: {run.Error}")
+            </MudAlert>
+            <dl>
+                <dt>เวลา</dt><dd>@MonitorFormat.When(run.At) (@(run.Kind == "nightly" ? "ตามเวลา" : "สั่งเอง/ก่อนอัปเดต"))</dd>
+                <dt>ใช้เวลา</dt><dd>@(run.Seconds is { } sec ? $"{sec} วินาที" : "-")</dd>
+                @if (run.File is { } file)
+                {
+                    <dt>ไฟล์</dt><dd>@file — @MonitorFormat.Bytes(run.Bytes)</dd>
+                }
+            </dl>
+        }
+        else
+        {
+            <p class="monitor-muted">ยังไม่มีบันทึก (เริ่มบันทึกตั้งแต่รุ่นนี้)</p>
+        }
+    </section>
+
+    <section class="monitor-card">
+        <h2><MudIcon Icon="@Icons.Material.Filled.Restore" Size="Size.Small" /> ทดสอบกู้คืน (ทุกวันอาทิตย์)</h2>
+        @if (Backup.LastRestoreTest is { } test)
+        {
+            <MudAlert Severity="@(test.Ok ? Severity.Success : Severity.Error)" Dense="true" Class="mb-2">
+                @(test.Ok ? "กู้คืนได้ จำนวนแถวตรงกับฐานข้อมูลจริงทุกตาราง" : "ไม่ผ่าน")
+            </MudAlert>
+            <dl>
+                <dt>เวลา</dt><dd>@MonitorFormat.When(test.At) (@MonitorFormat.Ago(test.At, Now))</dd>
+                <dt>ไฟล์</dt><dd>@test.File</dd>
+                <dt>ตาราง / แถว</dt><dd>@test.Tables / @MonitorFormat.Number(test.Rows ?? 0)</dd>
+                <dt>ใช้เวลา</dt><dd>@test.Seconds วินาที</dd>
+                @if (test.Error is { } e)
+                {
+                    <dt>ข้อผิดพลาด</dt><dd class="monitor-bad">@e</dd>
+                }
+                @if (test.Mismatches is { } mm)
+                {
+                    <dt>ไม่ตรง</dt><dd class="monitor-bad"><code>@mm</code></dd>
+                }
+            </dl>
+        }
+        else
+        {
+            <p class="monitor-muted">ยังไม่เคยทดสอบ — ทดสอบเองได้ที่เซิร์ฟเวอร์: <code>cd ~/lockte && docker compose exec backup sh /backup.sh restore-test</code></p>
+        }
+    </section>
+</div>
+
+<div class="mt-4">
+    <Pending Title="สำเนานอกเครื่อง (off-site)" Tag="รอตั้งค่า">
+        ตอนนี้ไฟล์ backup อยู่บนเครื่องนี้เท่านั้น ถ้าดิสก์เสียหรือเครื่องหาย จะไม่มี backup เหลือ — ต้องเลือกที่เก็บก่อน (NAS ในโรงงาน, Google Drive, เครื่องอื่น) แล้วหน้านี้จะแสดงว่าคัดลอกล่าสุดเมื่อไร
+    </Pending>
+    <Pending Title="ปุ่ม &quot;backup ตอนนี้&quot;" Tag="รออัปเดต">
+        แอปยังสั่ง container backup ไม่ได้ (ต้องให้สิทธิ์เพิ่ม) — ระหว่างนี้สั่งที่เซิร์ฟเวอร์: <code>cd ~/lockte && docker compose exec backup sh /backup.sh now</code>
+    </Pending>
+</div>
+
+@if (Backup.Files.Count > 0)
+{
+    <h2 class="monitor-subhead">ไฟล์ backup ทั้งหมด (@Backup.Files.Count ไฟล์ รวม @MonitorFormat.Bytes(Backup.TotalBytes))</h2>
+    <LineChart Title="ขนาดไฟล์ backup" Points="@Backup.Files.OrderBy(f => f.WrittenAt).Select(f => (f.WrittenAt, (double?)f.SizeBytes)).ToList()"
+               Format="@(v => MonitorFormat.Bytes((long)v))" />
+    <MudSimpleTable Dense="true" Class="monitor-table">
+        <thead><tr><th>ไฟล์</th><th>เวลา</th><th class="num">ขนาด</th><th class="num">เทียบครั้งก่อน</th></tr></thead>
+        <tbody>
+            @for (var i = 0; i < Backup.Files.Count; i++)
+            {
+                var f = Backup.Files[i];
+                var previous = i + 1 < Backup.Files.Count ? Backup.Files[i + 1] : null;
+                var change = previous is null || previous.SizeBytes == 0 ? (double?)null : 100.0 * (f.SizeBytes - previous.SizeBytes) / previous.SizeBytes;
+                <tr class="@(change < -20 ? "monitor-row-bad" : "")">
+                    <td>@f.Name</td><td>@MonitorFormat.When(f.WrittenAt)</td><td class="num">@MonitorFormat.Bytes(f.SizeBytes)</td>
+                    <td class="num">@(change is { } c ? $"{c:+0;-0;0}%" : "")@(change < -20 ? " — เล็กลงผิดปกติ" : "")</td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+}
+
+@code {
+    [Parameter, EditorRequired] public BackupStatus Backup { get; set; } = default!;
+    [Parameter] public DateTimeOffset? NextRun { get; set; }
+    [Parameter, EditorRequired] public DateTimeOffset Now { get; set; }
+    [Parameter] public int KeepDays { get; set; }
+    [Parameter] public int HistoryDays { get; set; }
+}

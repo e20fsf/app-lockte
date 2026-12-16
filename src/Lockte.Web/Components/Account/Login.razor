@@ -1,4 +1,4 @@
-@page "/Account/Login"
+﻿@page "/Account/Login"
 @using System.ComponentModel.DataAnnotations
 @using Microsoft.AspNetCore.Authentication
 @using Microsoft.AspNetCore.Identity
@@ -69,7 +69,7 @@
 
     private async Task LoginAsync()
     {
-        var result = await Accounts.CheckLoginAsync(Input.UserName, Input.Password);
+        var result = await Accounts.CheckLoginAsync(Input.UserName, Input.Password, HttpContext.Connection.RemoteIpAddress?.ToString());
         switch (result.Status)
         {
             case LoginStatus.LockedOut:

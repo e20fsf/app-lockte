@@ -1,0 +1,113 @@
+@using Lockte.Web.Monitoring
+@{ var m = Snapshot; }
+<div class="monitor-grid">
+    <section class="monitor-card">
+        <h2><MudIcon Icon="@Icons.Material.Filled.Dns" Size="Size.Small" /> เซิร์ฟเวอร์</h2>
+        <dl>
+            <dt>ชื่อเครื่อง</dt><dd><strong>@m.Host.Name</strong></dd>
+            @if (m.Host.Ip is { } ip)
+            {
+                <dt>IP</dt><dd>@ip</dd>
+            }
+            <dt>ระบบปฏิบัติการ</dt><dd>@m.Host.Os</dd>
+            @if (m.Host.Kernel is { } kernel)
+            {
+                <dt>Kernel</dt><dd>@kernel</dd>
+            }
+            <dt>เปิดเครื่องมาแล้ว</dt><dd>@MonitorFormat.Duration(m.Host.Uptime)</dd>
+            <dt>LOCKTE รุ่น</dt><dd>@m.AppVersion</dd>
+            <dt>แอปเริ่มทำงาน</dt><dd>@MonitorFormat.When(m.AppStartedAt)</dd>
+            <dt>ผู้ใช้ออนไลน์</dt><dd>@m.OnlineUsers หน้าต่าง</dd>
+        </dl>
+    </section>
+
+    <section class="monitor-card">
+        <h2><MudIcon Icon="@Icons.Material.Filled.Memory" Size="Size.Small" /> CPU</h2>
+        @if (m.CpuPercent is { } cpu)
+        {
+            <Meter Percent="cpu" Text="@($"{cpu:0}%")" />
+        }
+        else
+        {
+            <p class="monitor-muted">อ่านไม่ได้ (ไม่ใช่ Linux)</p>
+        }
+        <dl>
+            <dt>จำนวนคอร์</dt><dd>@m.Host.Cores</dd>
+            @if (m.Load is { } load)
+            {
+                <dt>Load 1 / 5 / 15 นาที</dt><dd>@load[0].ToString("0.00") / @load[1].ToString("0.00") / @load[2].ToString("0.00")</dd>
+            }
+            @if (m.Cpu is { } b)
+            {
+                <dt>แอป/โปรแกรม</dt><dd>@b.User.ToString("0.0")%</dd>
+                <dt>ระบบ (kernel)</dt><dd>@b.System.ToString("0.0")%</dd>
+                <dt>รอดิสก์ (iowait)</dt><dd class="@(b.IoWait >= 20 ? "monitor-bad" : "")">@b.IoWait.ToString("0.0")% @(b.IoWait >= 20 ? "— ดิสก์ช้า" : "")</dd>
+                <dt>ถูก Hyper-V แย่ง (steal)</dt><dd class="@(b.Steal >= 10 ? "monitor-bad" : "")">@b.Steal.ToString("0.0")% @(b.Steal >= 10 ? "— เครื่องจริงงานหนัก" : "")</dd>
+            }
+        </dl>
+    </section>
+
+    <section class="monitor-card">
+        <h2><MudIcon Icon="@Icons.Material.Filled.ViewModule" Size="Size.Small" /> RAM</h2>
+        @if (m.Memory is { } mem)
+        {
+            <Meter Percent="mem.UsedPercent" Text="@($"{mem.UsedPercent:0}%")" />
+            <dl>
+                <dt>ใช้อยู่</dt><dd>@MonitorFormat.Bytes(mem.UsedBytes) จาก @MonitorFormat.Bytes(mem.TotalBytes)</dd>
+                <dt>ว่าง</dt><dd>@MonitorFormat.Bytes(mem.AvailableBytes)</dd>
+                <dt>Swap</dt><dd>@(mem.SwapTotalBytes == 0 ? "ไม่มี" : $"{MonitorFormat.Bytes(mem.SwapUsedBytes)} จาก {MonitorFormat.Bytes(mem.SwapTotalBytes)}")</dd>
+                <dt>แอป LOCKTE ใช้</dt><dd>@MonitorFormat.Bytes(m.AppMemoryBytes)</dd>
+            </dl>
+        }
+        else
+        {
+            <p class="monitor-muted">อ่านไม่ได้ (ไม่ใช่ Linux)</p>
+        }
+    </section>
+
+    <section class="monitor-card">
+        <h2><MudIcon Icon="@Icons.Material.Filled.Storage" Size="Size.Small" /> ดิสก์</h2>
+        @if (m.Disk is { } disk)
+        {
+            <Meter Percent="disk.UsedPercent" Text="@($"{disk.UsedPercent:0}%")" />
+            <dl>
+                <dt>ใช้อยู่</dt><dd>@MonitorFormat.Bytes(disk.UsedBytes) จาก @MonitorFormat.Bytes(disk.TotalBytes)</dd>
+                <dt>ว่าง</dt><dd>@MonitorFormat.Bytes(disk.FreeBytes)</dd>
+                @if (m.DiskIo is { } io)
+                {
+                    <dt>อ่าน / เขียน</dt><dd>@MonitorFormat.PerSecond(io.ReadPerSecond) / @MonitorFormat.PerSecond(io.WritePerSecond)</dd>
+                }
+            </dl>
+        }
+        else
+        {
+            <p class="monitor-muted">อ่านไม่ได้</p>
+        }
+    </section>
+
+    <section class="monitor-card">
+        <h2><MudIcon Icon="@Icons.Material.Filled.TableChart" Size="Size.Small" /> ฐานข้อมูล</h2>
+        @if (m.Database is { } db)
+        {
+            <dl>
+                <dt>ฐานข้อมูล</dt><dd><strong>@db.Name</strong> (PostgreSQL @db.Version)</dd>
+                <dt>ขนาด</dt><dd>@MonitorFormat.Bytes(db.SizeBytes)</dd>
+                <dt>Connection</dt><dd>@db.Connections จากสูงสุด @db.MaxConnections</dd>
+                <dt>เริ่มทำงาน</dt><dd>@MonitorFormat.When(db.StartedAt)</dd>
+            </dl>
+        }
+        else
+        {
+            <MudAlert Severity="Severity.Error" Dense="true">ต่อฐานข้อมูลไม่ได้: @m.DatabaseError</MudAlert>
+        }
+    </section>
+
+    <section class="monitor-card">
+        <h2><MudIcon Icon="@Icons.Material.Filled.Backup" Size="Size.Small" /> Backup</h2>
+        <BackupSummary Backup="m.Backup" Now="m.At" />
+    </section>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public MonitorSnapshot Snapshot { get; set; } = default!;
+}

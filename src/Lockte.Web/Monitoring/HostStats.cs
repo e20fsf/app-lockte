@@ -2,9 +2,19 @@ using System.Globalization;
 
 namespace Lockte.Web.Monitoring;
 
-/// <summary>CPU time from the first line of <c>/proc/stat</c>: all of it, and the part spent idle (idle + iowait).</summary>
-public readonly record struct CpuTimes(ulong Total, ulong Idle)
+/// <summary>CPU time from the first line of <c>/proc/stat</c>: all of it, the part spent idle (idle + iowait), and its parts.</summary>
+public readonly record struct CpuTimes(ulong Total, ulong Idle, ulong User = 0, ulong System = 0, ulong IoWait = 0, ulong Steal = 0)
 {
+    /// <summary>Share of each part between two readings, 0–100 (user includes nice; system includes irq/softirq).</summary>
+    public static CpuBreakdown? Breakdown(CpuTimes before, CpuTimes after)
+    {
+        if (after.Total <= before.Total) return null;
+        double total = after.Total - before.Total;
+        double Share(ulong a, ulong b) => b >= a ? 100.0 * (b - a) / total : 0;
+        return new CpuBreakdown(Share(before.User, after.User), Share(before.System, after.System),
+            Share(before.IoWait, after.IoWait), Share(before.Steal, after.Steal));
+    }
+
     /// <summary>Busy share between two readings, 0–100; null when no time passed.</summary>
     public static double? BusyPercent(CpuTimes before, CpuTimes after)
     {
@@ -13,6 +23,21 @@ public readonly record struct CpuTimes(ulong Total, ulong Idle)
         var idle = after.Idle >= before.Idle ? after.Idle - before.Idle : 0;
         return Math.Clamp(100.0 * (total - Math.Min(idle, total)) / total, 0, 100);
     }
+}
+
+public sealed record CpuBreakdown(double User, double System, double IoWait, double Steal);
+
+/// <summary>Bytes read and written by the server's disks so far (<c>/proc/diskstats</c>, the whole server).</summary>
+public readonly record struct DiskIo(ulong ReadBytes, ulong WrittenBytes);
+
+/// <summary>Bytes received and sent by the network interfaces so far (<c>/proc/net/dev</c>: in the container, the app's own).</summary>
+public readonly record struct NetIo(ulong ReceivedBytes, ulong SentBytes);
+
+/// <summary>A mounted file system as <c>df</c> shows it: space and inodes.</summary>
+public sealed record MountStats(string Mount, string Type, long TotalBytes, long UsedBytes, long Inodes, long InodesUsed)
+{
+    public double UsedPercent => TotalBytes == 0 ? 0 : 100.0 * UsedBytes / TotalBytes;
+    public double InodesPercent => Inodes == 0 ? 0 : 100.0 * InodesUsed / Inodes;
 }
 
 public sealed record MemoryStats(long TotalBytes, long AvailableBytes, long SwapTotalBytes, long SwapFreeBytes)
@@ -42,9 +67,9 @@ public static class HostStats
             .Select(v => ulong.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0).ToArray();
         if (values.Length < 4) return null;
         // user nice system idle iowait irq softirq steal [guest guest_nice — already inside user/nice]
+        ulong At(int i) => i < values.Length ? values[i] : 0;
         var total = values.Take(8).Aggregate(0UL, (sum, v) => sum + v);
-        var idle = values[3] + (values.Length > 4 ? values[4] : 0);
-        return new CpuTimes(total, idle);
+        return new CpuTimes(total, At(3) + At(4), At(0) + At(1), At(2) + At(5) + At(6), At(4), At(7));
     }
 
     public static MemoryStats? ParseMemory(string procMeminfo)
@@ -77,6 +102,69 @@ public static class HostStats
     {
         var first = procUptime.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
         return double.TryParse(first, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds) ? TimeSpan.FromSeconds(seconds) : null;
+    }
+
+    /// <summary>Whole disks only (sda, vda, nvme0n1, xvda…): partitions, loop, ram and device-mapper devices would count bytes twice.</summary>
+    public static DiskIo? ParseDiskStats(string procDiskstats)
+    {
+        ulong read = 0, written = 0;
+        var any = false;
+        foreach (var line in procDiskstats.Split('\n'))
+        {
+            var f = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (f.Length < 10 || !IsWholeDisk(f[2])) continue;
+            // fields: major minor name reads merged sectorsRead msRead writes merged sectorsWritten … (sector = 512 bytes)
+            if (!ulong.TryParse(f[5], out var sectorsRead) || !ulong.TryParse(f[9], out var sectorsWritten)) continue;
+            read += sectorsRead * 512;
+            written += sectorsWritten * 512;
+            any = true;
+        }
+        return any ? new DiskIo(read, written) : null;
+    }
+
+    private static bool IsWholeDisk(string name)
+        => (name.StartsWith("sd") || name.StartsWith("vd") || name.StartsWith("xvd") || name.StartsWith("hd")) && !char.IsDigit(name[^1])
+           || name.StartsWith("nvme") && !name.Contains('p');
+
+    public static NetIo? ParseNetDev(string procNetDev)
+    {
+        ulong received = 0, sent = 0;
+        var any = false;
+        foreach (var line in procNetDev.Split('\n'))
+        {
+            var colon = line.IndexOf(':');
+            if (colon <= 0) continue;
+            var name = line[..colon].Trim();
+            if (name == "lo") continue;
+            var f = line[(colon + 1)..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (f.Length < 9 || !ulong.TryParse(f[0], out var rx) || !ulong.TryParse(f[8], out var tx)) continue;
+            received += rx;
+            sent += tx;
+            any = true;
+        }
+        return any ? new NetIo(received, sent) : null;
+    }
+
+    /// <summary>
+    /// <c>df -PT</c> joined with <c>df -PTi</c> (POSIX format, sizes in 1K blocks), real file systems only, one row per device
+    /// (the same disk mounted at several places — volumes, bind mounts — is shown once).
+    /// </summary>
+    public static IReadOnlyList<MountStats> ParseDf(string dfSpace, string dfInodes)
+    {
+        static IEnumerable<string[]> Rows(string text) => text.Split('\n').Skip(1)
+            .Select(l => l.Split([' ', '\t', '\r'], StringSplitOptions.RemoveEmptyEntries)).Where(f => f.Length >= 7);
+        var inodes = Rows(dfInodes).GroupBy(f => f[6]).ToDictionary(g => g.Key, g => g.First());
+        string[] real = ["ext2", "ext3", "ext4", "xfs", "btrfs", "zfs", "overlay", "ntfs", "vfat"];
+        return Rows(dfSpace)
+            .Where(f => real.Contains(f[1]))
+            .GroupBy(f => f[0]).Select(g => g.OrderBy(f => f[6].Length).First())
+            .Select(f =>
+            {
+                inodes.TryGetValue(f[6], out var i);
+                long L(string v) => long.TryParse(v, out var n) ? n : 0;
+                return new MountStats(f[6], f[1], L(f[2]) * 1024, L(f[3]) * 1024, i is null ? 0 : L(i[2]), i is null ? 0 : L(i[3]));
+            })
+            .OrderBy(m => m.Mount, StringComparer.Ordinal).ToList();
     }
 
     public static string? ReadProc(string name)

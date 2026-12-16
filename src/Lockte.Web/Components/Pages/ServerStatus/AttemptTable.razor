@@ -1,0 +1,24 @@
+@using Lockte.Web.Monitoring
+@if (Rows.Count == 0)
+{
+    <p class="monitor-muted">ไม่มี login ใน 24 ชั่วโมง</p>
+}
+else
+{
+    <MudSimpleTable Dense="true" Class="monitor-table">
+        <thead><tr><th>@KeyTitle</th><th class="num">ไม่สำเร็จ</th><th class="num">สำเร็จ</th><th>ล่าสุด</th></tr></thead>
+        <tbody>
+            @foreach (var r in Rows)
+            {
+                <tr class="@(r.Failed >= 5 ? "monitor-row-bad" : "")">
+                    <td>@r.Key</td><td class="num">@r.Failed</td><td class="num">@r.Succeeded</td><td>@MonitorFormat.When(r.Last)</td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<AttemptCount> Rows { get; set; } = [];
+    [Parameter, EditorRequired] public string KeyTitle { get; set; } = "";
+}

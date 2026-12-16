@@ -1,0 +1,69 @@
+@* A small time graph for /admin/monitor (plain SVG): one line, gaps where a minute has no value. *@
+@using Lockte.Web.Monitoring
+<figure class="monitor-chart">
+    <figcaption><strong>@Title</strong> <span>@Summary</span></figcaption>
+    @if (Points.Count(p => p.Value is not null) < 2)
+    {
+        <p class="monitor-muted">ยังมีข้อมูลไม่พอ (เก็บทุก 1 นาที)</p>
+    }
+    else
+    {
+        <svg viewBox="0 0 @W @H" preserveAspectRatio="none" role="img" aria-label="@Title">
+            @foreach (var y in new[] { 0.0, 0.5, 1.0 })
+            {
+                <line x1="0" x2="@W" y1="@Y(y * Top)" y2="@Y(y * Top)" class="grid" />
+            }
+            @foreach (var line in Segments())
+            {
+                <polyline points="@line" class="line" />
+            }
+        </svg>
+        <div class="axis"><span>@Points[0].At.ToLocalTime().ToString(TimeFormat, MonitorFormat.Thai)</span><span>สูงสุดแกน @Format(Top)</span><span>@Points[^1].At.ToLocalTime().ToString(TimeFormat, MonitorFormat.Thai)</span></div>
+    }
+</figure>
+
+@code {
+    private const double W = 600, H = 120;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<(DateTimeOffset At, double? Value)> Points { get; set; } = [];
+    /// <summary>Fixed top of the scale (100 for percents); null = the largest value.</summary>
+    [Parameter] public double? Max { get; set; }
+    [Parameter] public Func<double, string> Format { get; set; } = v => v.ToString("0.#", MonitorFormat.Thai);
+    [Parameter] public string TimeFormat { get; set; } = "d MMM HH:mm";
+
+    private double Top => Max ?? Math.Max(1e-9, Points.Where(p => p.Value is not null).Max(p => p.Value!.Value) * 1.1);
+
+    private string Summary
+    {
+        get
+        {
+            var values = Points.Where(p => p.Value is not null).Select(p => p.Value!.Value).ToList();
+            return values.Count == 0 ? "" : $"ล่าสุด {Format(values[^1])} · เฉลี่ย {Format(values.Average())} · สูงสุด {Format(values.Max())}";
+        }
+    }
+
+    private static double Y(double value, double top) => H - Math.Clamp(value / top, 0, 1) * (H - 4) - 2;
+    private double Y(double value) => Y(value, Top);
+
+    private IEnumerable<string> Segments()
+    {
+        var first = Points[0].At;
+        var span = Math.Max(1, (Points[^1].At - first).TotalSeconds);
+        var gap = TimeSpan.FromMinutes(5);
+        var current = new List<string>();
+        DateTimeOffset? previous = null;
+        foreach (var (at, value) in Points)
+        {
+            if (value is null || previous is { } p && at - p > gap)
+            {
+                if (current.Count > 1) yield return string.Join(' ', current);
+                current.Clear();
+            }
+            if (value is { } v)
+                current.Add(FormattableString.Invariant($"{(at - first).TotalSeconds / span * W:0.#},{Y(v):0.#}"));
+            previous = at;
+        }
+        if (current.Count > 1) yield return string.Join(' ', current);
+    }
+}

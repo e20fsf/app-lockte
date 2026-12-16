@@ -1,0 +1,30 @@
+@using Lockte.Web.Monitoring
+@switch (Backup.State)
+{
+    case BackupState.NotConfigured:
+        <p class="monitor-muted">ไม่ได้ตั้ง <code>Monitor:BackupsPath</code></p>
+        break;
+    case BackupState.Missing:
+        <MudAlert Severity="Severity.Error" Dense="true">ไม่พบไฟล์ backup ใน @Backup.Folder</MudAlert>
+        break;
+    default:
+        var latest = Backup.Latest!;
+        <MudAlert Severity="@(Backup.State == BackupState.Ok ? Severity.Success : Severity.Error)" Dense="true" Class="mb-2">
+            @(Backup.State == BackupState.Ok ? "backup ล่าสุดยังใหม่" : $"backup ล่าสุดเก่ากว่า {BackupStatus.StaleAfter.TotalHours:0} ชั่วโมง — ตรวจ container backup")
+        </MudAlert>
+        <dl>
+            <dt>ล่าสุด</dt><dd>@MonitorFormat.When(latest.WrittenAt) (@MonitorFormat.Ago(latest.WrittenAt, Now))</dd>
+            <dt>ไฟล์</dt><dd>@latest.Name — @MonitorFormat.Bytes(latest.SizeBytes)</dd>
+            <dt>เก็บไว้</dt><dd>@Backup.Count ไฟล์ รวม @MonitorFormat.Bytes(Backup.TotalBytes)</dd>
+            @if (Backup.LastRestoreTest is { } test)
+            {
+                <dt>ทดสอบกู้คืน</dt><dd class="@(test.Ok ? "" : "monitor-bad")">@(test.Ok ? "ผ่าน" : "ไม่ผ่าน") — @MonitorFormat.When(test.At)</dd>
+            }
+        </dl>
+        break;
+}
+
+@code {
+    [Parameter, EditorRequired] public BackupStatus Backup { get; set; } = default!;
+    [Parameter, EditorRequired] public DateTimeOffset Now { get; set; }
+}

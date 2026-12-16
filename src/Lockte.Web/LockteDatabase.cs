@@ -31,5 +31,6 @@ public static class LockteDatabase
         await PurchModule.MigrateAsync(services);
         await CalibModule.MigrateAsync(services);
         await CashModule.MigrateAsync(services);
+        await scope.ServiceProvider.GetRequiredService<Monitoring.MonitorDbContext>().Database.MigrateAsync();
     }
 }

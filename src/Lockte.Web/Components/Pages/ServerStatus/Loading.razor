@@ -1,0 +1,12 @@
+@if (Error is { } error)
+{
+    <MudAlert Severity="Severity.Error" Dense="true">อ่านไม่ได้: @error</MudAlert>
+}
+else
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+
+@code {
+    [Parameter] public string? Error { get; set; }
+}

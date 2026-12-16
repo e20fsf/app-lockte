@@ -1,0 +1,127 @@
+@using Lockte.Web.Monitoring
+@if (Details is not { } d)
+{
+    <Loading Error="@Error" />
+}
+else
+{
+    var p = d.Printing;
+    var r = d.Runtime;
+    <div class="monitor-grid">
+        <section class="monitor-card">
+            <h2><MudIcon Icon="@Icons.Material.Filled.Print" Size="Size.Small" /> พิมพ์ PDF</h2>
+            <dl>
+                <dt>Chromium</dt><dd class="@(p.BrowserRunning ? "" : "monitor-muted")">@(p.BrowserRunning ? "ทำงานอยู่" : "ยังไม่เปิด (เปิดเมื่อพิมพ์ครั้งแรก)")</dd>
+                <dt>หน้าพร้อมพิมพ์</dt><dd>ว่าง @p.IdlePages · กำลังพิมพ์ @p.BusyPages · สูงสุด @p.PoolSize พร้อมกัน</dd>
+                <dt>วันนี้</dt><dd>@p.PrintedToday ฉบับ</dd>
+                <dt>ตั้งแต่แอปเริ่ม</dt><dd>@p.Printed ฉบับ @MonitorFormat.Bytes(p.Bytes)</dd>
+                <dt>เวลาเฉลี่ย / นานสุด</dt><dd>@MonitorFormat.Ms(p.Average) / @MonitorFormat.Ms(p.Slowest)</dd>
+                <dt>พิมพ์ล่าสุด</dt><dd>@MonitorFormat.When(p.LastAt)</dd>
+                <dt>พิมพ์ไม่สำเร็จ</dt><dd class="@(p.Failed > 0 ? "monitor-bad" : "")">@p.Failed ครั้ง</dd>
+                @if (p.LastError is { } pe)
+                {
+                    <dt>ผิดพลาดล่าสุด</dt><dd class="monitor-bad">@MonitorFormat.When(p.LastErrorAt): @pe</dd>
+                }
+            </dl>
+        </section>
+
+        <section class="monitor-card">
+            <h2><MudIcon Icon="@Icons.Material.Filled.DeveloperBoard" Size="Size.Small" /> .NET</h2>
+            <dl>
+                <dt>รุ่น</dt><dd>@r.Dotnet</dd>
+                <dt>หน่วยความจำของแอป</dt><dd>@MonitorFormat.Bytes(r.WorkingSet)</dd>
+                <dt>Heap ที่ใช้ / ทั้งหมด</dt><dd>@MonitorFormat.Bytes(r.ManagedHeap) / @MonitorFormat.Bytes(r.GcHeapSize)</dd>
+                <dt>GC รุ่น 0 / 1 / 2</dt><dd>@r.Gen0 / @r.Gen1 / @r.Gen2 ครั้ง (หยุดรวม @MonitorFormat.Ms(r.GcPause))</dd>
+                <dt>Thread / thread pool</dt><dd>@r.Threads / @r.PoolThreads</dd>
+                <dt>งานรอคิว</dt><dd class="@(r.PendingWork > 100 ? "monitor-bad" : "")">@r.PendingWork</dd>
+                <dt>Handle</dt><dd>@r.Handles</dd>
+            </dl>
+        </section>
+
+        <section class="monitor-card">
+            <h2><MudIcon Icon="@Icons.Material.Filled.People" Size="Size.Small" /> การใช้งานวันนี้</h2>
+            @if (d.Activity is { } a)
+            {
+                <dl>
+                    <dt>login สำเร็จ</dt><dd>@a.LoginsToday ครั้ง</dd>
+                    <dt>ผู้ใช้ที่บันทึกข้อมูล</dt><dd>@a.UsersToday คน</dd>
+                    <dt>บันทึก</dt><dd>@MonitorFormat.Number(a.ChangesToday) ครั้ง</dd>
+                    <dt>ผู้ใช้ออนไลน์ตอนนี้</dt><dd>@Snapshot.OnlineUsers หน้าต่าง</dd>
+                </dl>
+            }
+            else
+            {
+                <p class="monitor-bad">อ่านไม่ได้: @d.ActivityError</p>
+            }
+        </section>
+    </div>
+
+    @if (d.Activity is { } activity)
+    {
+        <div class="monitor-grid two mt-4">
+            <section>
+                <h2 class="monitor-subhead">บันทึกวันนี้ แยกตามตาราง</h2>
+                @if (activity.Today.Count == 0)
+                {
+                    <p class="monitor-muted">วันนี้ยังไม่มีใครบันทึกข้อมูล</p>
+                }
+                else
+                {
+                    <MudSimpleTable Dense="true" Class="monitor-table">
+                        <thead><tr><th>ตาราง</th><th class="num">บันทึก</th><th class="num">ผู้ใช้</th><th>ล่าสุด</th></tr></thead>
+                        <tbody>
+                            @foreach (var t in activity.Today)
+                            {
+                                <tr><td>@t.Table</td><td class="num">@t.Changes</td><td class="num">@t.Users</td><td>@MonitorFormat.Time(t.Last)</td></tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                }
+            </section>
+            <section>
+                <h2 class="monitor-subhead">ข้อมูลล่าสุดของแต่ละตาราง</h2>
+                <MudSimpleTable Dense="true" Class="monitor-table">
+                    <thead><tr><th>ตาราง</th><th>แก้ไขล่าสุด</th></tr></thead>
+                    <tbody>
+                        @foreach (var t in activity.Latest)
+                        {
+                            <tr><td>@t.Table</td><td>@MonitorFormat.When(t.Last) (@MonitorFormat.Ago(t.Last, DateTimeOffset.UtcNow))</td></tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </section>
+        </div>
+    }
+
+    <h2 class="monitor-subhead">ข้อผิดพลาดล่าสุด</h2>
+    <p class="monitor-muted">
+        ตั้งแต่แอปเริ่ม @MonitorFormat.When(d.ErrorsSince): error @d.ErrorsSinceStart ครั้ง, คำเตือน @d.WarningsSinceStart ครั้ง
+        — เก็บในหน่วยความจำ @RecentErrors.Capacity รายการล่าสุด (log ทั้งหมด: <code>docker compose logs app</code>)
+    </p>
+    @if (d.Errors.Count == 0)
+    {
+        <p>ไม่มี</p>
+    }
+    else
+    {
+        <MudSimpleTable Dense="true" Class="monitor-table">
+            <thead><tr><th>เวลา</th><th>ระดับ</th><th>ที่มา</th><th>ข้อความ</th></tr></thead>
+            <tbody>
+                @foreach (var e in d.Errors)
+                {
+                    <tr class="@(e.Level >= LogLevel.Error ? "monitor-row-bad" : "")">
+                        <td>@MonitorFormat.When(e.At)</td><td>@(e.Level >= LogLevel.Error ? "error" : "คำเตือน")</td>
+                        <td><code>@e.Category.Split('.').Last()</code></td>
+                        <td>@e.Message @if (e.Exception is { } ex) { <div class="monitor-muted">@ex</div> }</td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public MonitorSnapshot Snapshot { get; set; } = default!;
+    [Parameter] public AppDetails? Details { get; set; }
+    [Parameter] public string? Error { get; set; }
+}

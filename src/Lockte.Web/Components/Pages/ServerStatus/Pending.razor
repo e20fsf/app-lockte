@@ -1,0 +1,14 @@
+@* A check /admin/monitor does not do yet (it needs something decided or set up first): shown greyed with why. *@
+<div class="monitor-pending" aria-disabled="true">
+    <MudIcon Icon="@Icons.Material.Filled.HourglassEmpty" Size="Size.Small" />
+    <div>
+        <strong>@Title</strong> <span class="tag">@Tag</span>
+        <div>@ChildContent</div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string Tag { get; set; } = "รออัปเดต";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

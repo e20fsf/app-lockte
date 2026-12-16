@@ -1,0 +1,201 @@
+@using Lockte.Web.Monitoring
+@if (Details is not { } d)
+{
+    <Loading Error="@Error" />
+}
+else
+{
+    var now = DateTimeOffset.UtcNow;
+    <div class="monitor-grid">
+        <section class="monitor-card">
+            <h2><MudIcon Icon="@Icons.Material.Filled.Login" Size="Size.Small" /> Login 24 ชั่วโมง</h2>
+            <dl>
+                <dt>สำเร็จ</dt><dd>@d.Logins.Succeeded ครั้ง</dd>
+                <dt>ไม่สำเร็จ</dt><dd class="@(d.Logins.Failed >= 10 ? "monitor-bad" : "")">@d.Logins.Failed ครั้ง</dd>
+                <dt>บัญชีถูกล็อก</dt><dd class="@(d.Logins.Locked.Count > 0 ? "monitor-bad" : "")">@d.Logins.Locked.Count บัญชี</dd>
+                <dt>ยังใช้รหัสชั่วคราว</dt><dd>@d.Logins.TemporaryPasswords.Count คน</dd>
+            </dl>
+        </section>
+
+        <section class="monitor-card">
+            <h2><MudIcon Icon="@Icons.Material.Filled.Flag" Size="Size.Small" /> สถานะระบบ</h2>
+            <dl>
+                <dt>ใช้งานจริง (go-live)</dt>
+                <dd>
+                    @switch (d.GoLive)
+                    {
+                        case true: <MudChip T="string" Color="Color.Success" Size="Size.Small">ใช้งานจริงแล้ว</MudChip> break;
+                        case false: <MudChip T="string" Color="Color.Warning" Size="Size.Small">ยังเป็นสำเนา/ทดลอง</MudChip> break;
+                        default: <span>อ่านไม่ได้</span> break;
+                    }
+                </dd>
+                <dt>ใบรับรอง HTTPS</dt>
+                <dd>
+                    @if (d.Tls is null)
+                    {
+                        <span class="monitor-muted">ไม่ได้ตั้ง <code>Monitor:TlsEndpoint</code></span>
+                    }
+                    else if (d.Tls.Error is { } tlsError)
+                    {
+                        <span class="monitor-bad">อ่านไม่ได้: @tlsError</span>
+                    }
+                    else
+                    {
+                        <span>@d.Tls.Subject — หมดอายุ @MonitorFormat.When(d.Tls.NotAfter) (Caddy ต่ออายุเอง)</span>
+                        <div class="monitor-muted">ออกโดย @d.Tls.Issuer</div>
+                    }
+                </dd>
+                <dt>OS update</dt>
+                <dd>
+                    @if (d.Updates.Pending is null)
+                    {
+                        <span class="monitor-muted">อ่านไม่ได้ (ไม่ได้ mount /var/lib/update-notifier)</span>
+                    }
+                    else
+                    {
+                        <span class="@(d.Updates.Security > 0 ? "monitor-bad" : "")">รอติดตั้ง @d.Updates.Pending รายการ (ความปลอดภัย @d.Updates.Security)</span>
+                    }
+                </dd>
+                <dt>ต้องรีบูต</dt>
+                <dd>
+                    @switch (d.Updates.RebootForKernel)
+                    {
+                        case true: <span class="monitor-bad">kernel ใหม่ @d.Updates.NewestKernel รอรีบูต (ใช้อยู่ @d.Updates.RunningKernel)</span> break;
+                        case false: <span>ไม่ต้อง</span> break;
+                        default: <span class="monitor-muted">อ่านไม่ได้</span> break;
+                    }
+                </dd>
+            </dl>
+            <p class="monitor-muted">ติดตั้ง update บนเซิร์ฟเวอร์: <code>sudo apt update && sudo apt upgrade</code> แล้วรีบูตถ้าขึ้นว่าต้องรีบูต</p>
+        </section>
+    </div>
+
+    <h2 class="monitor-subhead">บัญชีที่ถูกล็อกอยู่</h2>
+    @if (d.Logins.Locked.Count == 0)
+    {
+        <p class="monitor-muted">ไม่มี</p>
+    }
+    else
+    {
+        <MudSimpleTable Dense="true" Class="monitor-table">
+            <thead><tr><th>user</th><th>ชื่อ</th><th>ล็อกถึง</th><th class="num">ผิดติดกัน</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var u in d.Logins.Locked)
+                {
+                    <tr>
+                        <td>@u.UserName</td><td>@u.DisplayName</td><td>@MonitorFormat.When(u.LockedUntil)</td><td class="num">@u.FailedCount</td>
+                        <td><MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.LockOpen" OnClick="() => OnUnlock.InvokeAsync(u)">ปลดล็อก</MudButton></td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+
+    <h2 class="monitor-subhead">ผู้ใช้ที่ออนไลน์อยู่ (@d.Online.Count หน้าต่าง)</h2>
+    @if (d.Online.Count == 0)
+    {
+        <p class="monitor-muted">ไม่มี</p>
+    }
+    else
+    {
+        <MudSimpleTable Dense="true" Class="monitor-table">
+            <thead><tr><th>user</th><th>ชื่อ</th><th>IP</th><th>หน้า</th><th>เปิดมาแล้ว</th><th>ทำอะไรล่าสุด</th></tr></thead>
+            <tbody>
+                @foreach (var u in d.Online)
+                {
+                    <tr>
+                        <td>@u.UserName</td><td>@u.DisplayName</td><td>@(u.Ip ?? "-")</td><td><code>@u.Page</code></td>
+                        <td>@MonitorFormat.Duration(now - u.ConnectedAt)</td><td>@MonitorFormat.Ago(u.LastActivity, now)</td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+
+    <div class="monitor-grid two mt-4">
+        <section>
+            <h2 class="monitor-subhead">login แยกตาม IP</h2>
+            <AttemptTable Rows="d.Logins.ByIp" KeyTitle="IP" />
+        </section>
+        <section>
+            <h2 class="monitor-subhead">login แยกตาม user</h2>
+            <AttemptTable Rows="d.Logins.ByUser" KeyTitle="user" />
+        </section>
+    </div>
+
+    <h2 class="monitor-subhead">login ล่าสุด 30 ครั้ง</h2>
+    <MudSimpleTable Dense="true" Class="monitor-table">
+        <thead><tr><th>เวลา</th><th>user</th><th>IP</th><th>ผล</th></tr></thead>
+        <tbody>
+            @foreach (var a in d.Logins.Recent)
+            {
+                <tr class="@(a.Succeeded ? "" : "monitor-row-bad")">
+                    <td>@MonitorFormat.When(a.At)</td><td>@a.UserName</td><td>@(a.Ip ?? "-")</td>
+                    <td>@(a.Succeeded ? "สำเร็จ" : "ไม่สำเร็จ")@(a.Reason is { } r ? $" — {r}" : "")</td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+
+    @if (d.Logins.TemporaryPasswords.Count > 0)
+    {
+        <h2 class="monitor-subhead">ยังใช้รหัสชั่วคราว (ต้องเปลี่ยนรหัสตอน login)</h2>
+        <p>@string.Join(", ", d.Logins.TemporaryPasswords.Select(u => $"{u.UserName} ({u.DisplayName})"))</p>
+    }
+
+    <h2 class="monitor-subhead">คำขอจากภายนอก 24 ชั่วโมง (access log ของ Caddy)</h2>
+    @if (!d.AccessConfigured)
+    {
+        <Pending Title="access log" Tag="ยังไม่ได้ตั้งค่า">ต้องตั้ง <code>Monitor:AccessLogPath</code> และเปิด log ใน Caddyfile</Pending>
+    }
+    else if (d.Access is not { } access)
+    {
+        <p class="monitor-muted">ยังไม่มีไฟล์ log (Caddy เขียนเมื่อมีคำขอแรก)</p>
+    }
+    else
+    {
+        <div class="monitor-stats">
+            <div><span>คำขอทั้งหมด</span><strong>@MonitorFormat.Number(access.Requests)</strong></div>
+            <div><span>สำเร็จ (2xx)</span><strong>@MonitorFormat.Number(access.Status2xx)</strong></div>
+            <div><span>ส่งต่อ (3xx)</span><strong>@MonitorFormat.Number(access.Status3xx)</strong></div>
+            <div class="@(access.Status4xx > 100 ? "bad" : "")"><span>ผิด/ไม่มีสิทธิ์ (4xx)</span><strong>@MonitorFormat.Number(access.Status4xx)</strong></div>
+            <div class="@(access.Status5xx > 0 ? "bad" : "")"><span>เซิร์ฟเวอร์ผิดพลาด (5xx)</span><strong>@MonitorFormat.Number(access.Status5xx)</strong></div>
+        </div>
+        @if (access.Truncated)
+        {
+            <p class="monitor-muted">log ยาวมาก อ่านเฉพาะช่วงท้าย (ตั้งแต่ @MonitorFormat.When(access.Oldest))</p>
+        }
+        <div class="monitor-grid two">
+            <section>
+                <h3>IP ที่เข้ามาบ่อยสุด</h3>
+                <MudSimpleTable Dense="true" Class="monitor-table">
+                    <thead><tr><th>IP</th><th class="num">คำขอ</th><th class="num">ผิดพลาด</th></tr></thead>
+                    <tbody>
+                        @foreach (var c in access.TopClients)
+                        {
+                            <tr class="@(c.Errors * 2 > c.Requests && c.Requests >= 20 ? "monitor-row-bad" : "")"><td>@c.Key</td><td class="num">@MonitorFormat.Number(c.Requests)</td><td class="num">@MonitorFormat.Number(c.Errors)</td></tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </section>
+            <section>
+                <h3>ที่อยู่ที่ผิดพลาดบ่อยสุด (มักเป็นบอตสแกนหาช่องโหว่)</h3>
+                <MudSimpleTable Dense="true" Class="monitor-table">
+                    <thead><tr><th>สถานะ และที่อยู่</th><th class="num">ครั้ง</th></tr></thead>
+                    <tbody>
+                        @foreach (var c in access.TopErrorPaths)
+                        {
+                            <tr><td><code>@c.Key</code></td><td class="num">@MonitorFormat.Number(c.Requests)</td></tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </section>
+        </div>
+    }
+}
+
+@code {
+    [Parameter] public SecurityDetails? Details { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public EventCallback<LockedUser> OnUnlock { get; set; }
+}

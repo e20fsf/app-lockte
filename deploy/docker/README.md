@@ -85,7 +85,9 @@ deploy/docker/install.sh
 ## สำรองและกู้ข้อมูล
 
 - backup อัตโนมัติทุกคืนอยู่ที่ `~/lockte/backups/` **ต้องคัดลอกออกนอก VM ด้วย** (เช่น ตั้ง job บนเครื่องอื่นดึงไปเก็บ)
+- เก็บไว้ `BACKUP_KEEP_DAYS` วัน (ค่าตั้งต้น 30) ลบไฟล์ที่เก่ากว่านั้นทันทีหลัง backup ทุกครั้ง (ทั้งรอบ 02:00 และที่สั่งเอง/ก่อนอัปเดต)
 - backup ทันที: `cd ~/lockte && docker compose exec backup sh /backup.sh now`
+- ทดสอบกู้คืนทุกสัปดาห์เอง (`RESTORE_TEST_DAY` ค่าตั้งต้น 7 = วันอาทิตย์ หลัง backup): กู้ไฟล์ล่าสุดลงฐานข้อมูลชั่วคราว `lockte_restore_test` เทียบจำนวนแถวทุกตารางกับของจริง แล้วลบทิ้ง ผลแสดงที่ `/admin/monitor` แท็บ Backup — สั่งเองได้: `docker compose exec backup sh /backup.sh restore-test`
 - กู้คืน (ทับข้อมูลทั้งหมด หยุดแอปก่อน):
   ```bash
   cd ~/lockte && docker compose stop app
@@ -95,6 +97,37 @@ deploy/docker/install.sh
   docker compose start app
   ```
 - นอกจากฐานข้อมูล ให้สำรอง `~/lockte/.env` และ `~/lockte/appsettings.Production.json`
+
+## ประวัติการแก้ไข (audit)
+
+ประวัติการแก้ไข การ login และงานต่าง ๆ (ตาราง `audit.History`) เก็บไว้ `AUDIT_RETENTION_DAYS` วัน (ค่าตั้งต้น 60) แอปลบแถวที่เก่ากว่านั้นวันละครั้งหลัง 03:00 (หลัง backup 02:00 ของที่ลบจึงยังอยู่ใน backup อีก 30 วัน) ใส่ `AUDIT_RETENTION_DAYS=0` ใน `.env` = เก็บตลอด
+
+## สถานะเซิร์ฟเวอร์ (`/admin/monitor`)
+
+เปิดได้เฉพาะ admin (เมนูชื่อผู้ใช้ → "สถานะเซิร์ฟเวอร์") แบ่งแท็บ ภาพรวม / ความปลอดภัย / ฐานข้อมูล / Backup / แอป / เซิร์ฟเวอร์ / กราฟและแจ้งเตือน
+
+- แอปเก็บค่า CPU, RAM, ดิสก์, ขนาดฐานข้อมูล ฯลฯ ทุก 1 นาทีลง schema `monitor` (เก็บ 30 วัน) และประวัติ login พร้อม IP (เก็บ 60 วัน)
+- อ่านจากเครื่องแบบอ่านอย่างเดียว: access log ของ Caddy (volume `caddy-logs`), `/var/lib/update-notifier` (OS update), `/boot` (kernel ที่รอรีบูต)
+- ใบรับรอง HTTPS: ใส่ `LOCKTE_TLS_CHECK=proxy:443` ใน `.env` เมื่อเปิด HTTPS แล้ว
+- คำสั่งที่ช้าที่สุด: ใช้ `pg_stat_statements` (install.sh สร้างให้)
+- Caddyfile ที่มีอยู่แล้วจะไม่ถูกเขียนทับ ถ้าต้องการ access log ให้เพิ่ม snippet `(access_log)` จาก `deploy/docker/Caddyfile` และใส่ `import access_log` ในแต่ละ site
+
+### แจ้งเตือน
+
+ตรวจทุกนาที: ดิสก์ > 85%, RAM > 90%, CPU เฉลี่ย 10 นาที > 90%, ต่อฐานข้อมูลไม่ได้, backup เก่ากว่า 26 ชั่วโมงหรือล้มเหลว, ทดสอบกู้คืนไม่ผ่าน, login ผิด ≥ 20 ครั้ง/ชั่วโมง, นาฬิกาคลาด > 5 วินาที — แสดงบนหน้าเสมอ ส่งออกเมื่อตั้งช่องทางใน `appsettings.Production.json` (แจ้งซ้ำทุก 6 ชั่วโมงถ้ายังไม่หาย และแจ้งเมื่อหาย):
+
+```json
+"Monitor": {
+  "Alerts": {
+    "SmtpHost": "smtp.gmail.com", "SmtpPort": 587, "SmtpUser": "…", "SmtpPassword": "…",
+    "From": "lockte@…", "To": "it@…, manager@…",
+    "TelegramBotToken": "…", "TelegramChatId": "…",
+    "DiskPercent": 85, "MemoryPercent": 90, "FailedLoginsPerHour": 20
+  }
+}
+```
+
+ใส่เฉพาะช่องทางที่ใช้ แล้ว `docker compose up -d --force-recreate app` และกด "ส่งข้อความทดสอบ" ในแท็บกราฟและแจ้งเตือน
 
 ## คำสั่งที่ใช้บ่อย
 

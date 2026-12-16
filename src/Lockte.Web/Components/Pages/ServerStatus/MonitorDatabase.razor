@@ -1,0 +1,162 @@
+@using Lockte.Web.Monitoring
+@if (Details is not { } d)
+{
+    <Loading Error="@Error" />
+}
+else
+{
+    var longOnes = d.Running.Where(q => q.Running >= DatabaseDetails.LongQuery).ToList();
+    var blocked = d.Running.Where(q => q.BlockedBy.Length > 0).ToList();
+    <div class="monitor-grid">
+        <section class="monitor-card">
+            <h2><MudIcon Icon="@Icons.Material.Filled.Speed" Size="Size.Small" /> ประสิทธิภาพ</h2>
+            <dl>
+                <dt>Cache hit</dt>
+                <dd class="@(d.CacheHitPercent < 99 ? "monitor-bad" : "")">
+                    @(d.CacheHitPercent is { } hit ? $"{hit:0.00}%" : "-") @(d.CacheHitPercent < 99 ? "— ต่ำกว่า 99% ควรเพิ่ม RAM/shared_buffers" : "")
+                </dd>
+                <dt>Transaction สำเร็จ / ยกเลิก</dt><dd>@MonitorFormat.Number(d.Commits) / @MonitorFormat.Number(d.Rollbacks)</dd>
+                <dt>Deadlock</dt><dd class="@(d.Deadlocks > 0 ? "monitor-bad" : "")">@d.Deadlocks ครั้ง</dd>
+                <dt>ไฟล์ชั่วคราว (เรียงข้อมูลไม่พอ RAM)</dt><dd>@MonitorFormat.Bytes(d.TempBytes)</dd>
+                <dt>นับตั้งแต่</dt><dd>@MonitorFormat.When(d.StatsSince)</dd>
+                <dt>WAL</dt><dd>@(d.WalFiles is { } wal ? $"{wal} ไฟล์ {MonitorFormat.Bytes(d.WalBytes)}" : "อ่านไม่ได้")</dd>
+                @if (d.Checkpoints is { } cp)
+                {
+                    <dt>Checkpoint ตามเวลา / ถูกบังคับ</dt><dd class="@(cp.Requested > cp.Timed ? "monitor-bad" : "")">@cp.Timed / @cp.Requested</dd>
+                }
+            </dl>
+        </section>
+
+        <section class="monitor-card">
+            <h2><MudIcon Icon="@Icons.Material.Filled.Cable" Size="Size.Small" /> Connection</h2>
+            @if (Stats is { } s)
+            {
+                <Meter Percent="100.0 * s.Connections / Math.Max(1, s.MaxConnections)" Text="@($"{s.Connections}/{s.MaxConnections}")" />
+            }
+            <dl>
+                @foreach (var c in d.Connections)
+                {
+                    <dt>@MonitorFormat.ConnectionState(c.State)</dt><dd class="@(c.State.StartsWith("idle in transaction") ? "monitor-bad" : "")">@c.Count</dd>
+                }
+                @if (d.LongestIdleInTransaction is { } idle)
+                {
+                    <dt>ค้างใน transaction นานสุด</dt><dd class="@(idle.TotalMinutes >= 5 ? "monitor-bad" : "")">@MonitorFormat.Duration(idle)</dd>
+                }
+                <dt>คำสั่งนานเกิน @DatabaseDetails.LongQuery.TotalSeconds วินาที</dt><dd class="@(longOnes.Count > 0 ? "monitor-bad" : "")">@longOnes.Count</dd>
+                <dt>คำสั่งที่รอ lock</dt><dd class="@(blocked.Count > 0 ? "monitor-bad" : "")">@blocked.Count</dd>
+            </dl>
+        </section>
+
+        <section class="monitor-card">
+            <h2><MudIcon Icon="@Icons.Material.Filled.PieChart" Size="Size.Small" /> ขนาดแยกตามโปรแกรม</h2>
+            <MudSimpleTable Dense="true" Class="monitor-table">
+                <tbody>
+                    @foreach (var schema in d.Schemas)
+                    {
+                        <tr><td>@SchemaName(schema.Schema)</td><td class="num">@schema.Tables ตาราง</td><td class="num">@MonitorFormat.Bytes(schema.SizeBytes)</td></tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        </section>
+    </div>
+
+    <h2 class="monitor-subhead">คำสั่งที่กำลังทำงาน</h2>
+    @if (d.Running.Count == 0)
+    {
+        <p class="monitor-muted">ไม่มี (มีแต่ connection ว่าง)</p>
+    }
+    else
+    {
+        <MudSimpleTable Dense="true" Class="monitor-table">
+            <thead><tr><th>pid</th><th>สถานะ</th><th>นาน</th><th>รอ</th><th>คำสั่ง</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var q in d.Running)
+                {
+                    <tr class="@(q.Running >= DatabaseDetails.LongQuery || q.BlockedBy.Length > 0 ? "monitor-row-bad" : "")">
+                        <td>@q.Pid</td>
+                        <td>@MonitorFormat.ConnectionState(q.State)</td>
+                        <td>@MonitorFormat.Duration(q.Running)</td>
+                        <td>@(q.BlockedBy.Length > 0 ? $"lock ของ pid {string.Join(", ", q.BlockedBy)}" : q.WaitingOn ?? "")</td>
+                        <td><code class="monitor-sql">@q.Query</code></td>
+                        <td><MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" OnClick="() => OnCancelQuery.InvokeAsync(q)">หยุด</MudButton></td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+
+    <h2 class="monitor-subhead">คำสั่งที่ใช้เวลารวมมากที่สุด 10 อันดับ</h2>
+    @if (d.SlowStatements is { } slow)
+    {
+        <MudSimpleTable Dense="true" Class="monitor-table">
+            <thead><tr><th class="num">ครั้ง</th><th class="num">รวม</th><th class="num">เฉลี่ย</th><th class="num">แถว</th><th>คำสั่ง</th></tr></thead>
+            <tbody>
+                @foreach (var q in slow)
+                {
+                    <tr>
+                        <td class="num">@MonitorFormat.Number(q.Calls)</td><td class="num">@MonitorFormat.Ms(q.Total)</td>
+                        <td class="num">@MonitorFormat.Ms(q.Mean)</td><td class="num">@MonitorFormat.Number(q.Rows)</td>
+                        <td><code class="monitor-sql">@q.Query</code></td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+    else
+    {
+        <Pending Title="pg_stat_statements" Tag="ยังไม่ได้เปิด">@d.SlowStatementsNote</Pending>
+    }
+
+    <h2 class="monitor-subhead">ตารางที่มีแถวขยะ (dead rows) มากสุด</h2>
+    <MudSimpleTable Dense="true" Class="monitor-table">
+        <thead><tr><th>ตาราง</th><th class="num">แถว</th><th class="num">แถวขยะ</th><th>vacuum ล่าสุด</th><th>analyze ล่าสุด</th></tr></thead>
+        <tbody>
+            @foreach (var t in d.MostDeadRows)
+            {
+                <tr class="@(t.DeadPercent >= 20 && t.DeadRows > 1000 ? "monitor-row-bad" : "")">
+                    <td>@t.Schema.@t.Table</td><td class="num">@MonitorFormat.Number(t.LiveRows)</td>
+                    <td class="num">@MonitorFormat.Number(t.DeadRows) (@t.DeadPercent.ToString("0")%)</td>
+                    <td>@MonitorFormat.When(t.LastVacuum)</td><td>@MonitorFormat.When(t.LastAnalyze)</td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    <p class="monitor-muted">PostgreSQL ล้างแถวขยะเอง (autovacuum) ถ้าแถวขยะเกิน 20% นาน ๆ แปลว่า autovacuum ตามไม่ทัน</p>
+
+    @if (Stats is { LargestTables.Count: > 0 } withTables)
+    {
+        <h2 class="monitor-subhead">ตารางใหญ่สุด 10 ตาราง</h2>
+        <MudSimpleTable Dense="true" Class="monitor-table">
+            <thead><tr><th>ตาราง</th><th class="num">ขนาด</th><th class="num">จำนวนแถว (ประมาณ)</th></tr></thead>
+            <tbody>
+                @foreach (var t in withTables.LargestTables)
+                {
+                    <tr><td>@t.Schema.@t.Table</td><td class="num">@MonitorFormat.Bytes(t.SizeBytes)</td><td class="num">@MonitorFormat.Number(t.Rows)</td></tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+}
+
+@code {
+    [Parameter] public DatabaseStats? Stats { get; set; }
+    [Parameter] public DatabaseDetails? Details { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public EventCallback<RunningQuery> OnCancelQuery { get; set; }
+
+    private static string SchemaName(string schema) => schema switch
+    {
+        "audit" => "audit — ประวัติการแก้ไข",
+        "auth" => "auth — ผู้ใช้",
+        "report" => "report — เลขที่เอกสาร",
+        "org" => "org — โครงสร้างบริษัท",
+        "hr" => "hr — พนักงาน/ค่าจ้าง",
+        "sales" => "sales — ใบสั่งขาย/ส่งของ",
+        "prod" => "prod — ผลิต/สต็อก",
+        "purch" => "purch — จัดซื้อ/วัตถุดิบ",
+        "calib" => "calib — สอบเทียบ",
+        "cash" => "cash — เงินสดย่อย",
+        "monitor" => "monitor — สถานะเซิร์ฟเวอร์",
+        _ => schema,
+    };
+}

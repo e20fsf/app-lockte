@@ -66,8 +66,27 @@ public sealed class ReportPdfRenderer(IOptions<ReportOptions> options, ILogger<R
     }
 
     /// <summary>One PDF of <paramref name="html"/> (from <see cref="ReportHtml.Compose"/>) on <paramref name="paper"/>.</summary>
-    public Task<byte[]> RenderAsync(string html, Paper paper, CancellationToken cancellationToken = default)
-        => UsePageAsync(html, paper, page => page.PdfAsync(new() { PreferCSSPageSize = true, PrintBackground = true }), cancellationToken);
+    public async Task<byte[]> RenderAsync(string html, Paper paper, CancellationToken cancellationToken = default)
+    {
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        try
+        {
+            var pdf = await UsePageAsync(html, paper, page => page.PdfAsync(new() { PreferCSSPageSize = true, PrintBackground = true }), cancellationToken);
+            stats.Printed(System.Diagnostics.Stopwatch.GetElapsedTime(started), pdf.Length);
+            return pdf;
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            stats.Failed(e);
+            throw;
+        }
+    }
+
+    /// <summary>Prints since the app started, and the pool and browser now (/admin/monitor).</summary>
+    public PrintStatsSnapshot Stats => stats.Snapshot(
+        browser is { IsConnected: true }, idle.Count, Math.Max(1, settings.PagePoolSize) - slots.CurrentCount, Math.Max(1, settings.PagePoolSize));
+
+    private readonly PrintStats stats = new();
 
     /// <summary>
     /// The cells of <paramref name="html"/> that print on more than one line (#392): laid out exactly as for the PDF, then each
@@ -227,3 +246,54 @@ internal sealed class ReportWarmUp(ReportPdfRenderer renderer, ReportFontResolve
         }
     }
 }
+
+public sealed record PrintStatsSnapshot(
+    int Printed, int Failed, TimeSpan? Average, TimeSpan? Slowest, long Bytes, DateTimeOffset? LastAt, string? LastError, DateTimeOffset? LastErrorAt,
+    bool BrowserRunning, int IdlePages, int BusyPages, int PoolSize, int PrintedToday);
+
+internal sealed class PrintStats
+{
+    private readonly object gate = new();
+    private int printed, failed, today;
+    private DateOnly todayDate;
+    private TimeSpan total, slowest;
+    private long bytes;
+    private DateTimeOffset? lastAt, lastErrorAt;
+    private string? lastError;
+
+    public void Printed(TimeSpan took, int size)
+    {
+        lock (gate)
+        {
+            printed++;
+            total += took;
+            if (took > slowest) slowest = took;
+            bytes += size;
+            lastAt = DateTimeOffset.Now;
+            var date = DateOnly.FromDateTime(lastAt.Value.LocalDateTime);
+            if (date != todayDate) { todayDate = date; today = 0; }
+            today++;
+        }
+    }
+
+    public void Failed(Exception e)
+    {
+        lock (gate)
+        {
+            failed++;
+            lastError = $"{e.GetType().Name}: {e.Message}";
+            lastErrorAt = DateTimeOffset.Now;
+        }
+    }
+
+    public PrintStatsSnapshot Snapshot(bool running, int idle, int busy, int pool)
+    {
+        lock (gate)
+        {
+            var todayCount = todayDate == DateOnly.FromDateTime(DateTime.Now) ? today : 0;
+            return new(printed, failed, printed == 0 ? null : total / printed, printed == 0 ? null : slowest, bytes, lastAt, lastError, lastErrorAt,
+                running, idle, busy, pool, todayCount);
+        }
+    }
+}
+

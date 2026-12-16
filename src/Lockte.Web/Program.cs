@@ -49,6 +49,7 @@ builder.Services.AddCashModule(connectionString);
 builder.Services.AddReportData(connectionString);
 builder.Services.AddReportPrinting(builder.Configuration);
 builder.Services.AddScoped<Lockte.Web.Reports.Hr.FormPrinter>();
+builder.Services.AddMonitorData(connectionString);
 builder.Services.AddServerMonitor(builder.Configuration, connectionString);
 
 var app = builder.Build();

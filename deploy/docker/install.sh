@@ -69,6 +69,9 @@ if [ "$state" != healthy ]; then
     echo "the app did not become healthy" >&2; exit 1
 fi
 
+# /admin/monitor's slowest queries (needs shared_preload_libraries, set in compose.yaml)
+docker compose exec -T db psql -q -U lockte -d lockte -c 'create extension if not exists pg_stat_statements' || true
+
 if [ "$reset_admin" = 1 ]; then
     say "temporary password for admin (asked twice, not shown)"
     docker compose exec app dotnet /app/Lockte.Web.dll reset-admin
