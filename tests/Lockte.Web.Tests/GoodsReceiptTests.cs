@@ -168,6 +168,44 @@ public sealed class GoodsReceiptTests(LocalDbFixture db)
     }
 
     [Fact]
+    public async Task The_order_shows_received_and_outstanding_and_a_cancel_keeps_reason_who_and_when_and_can_be_reopened()
+    {
+        var order = await OrderAsync(12m, 1m, main: true);
+        Task<PurchaseOrderLineDto> LineAsync() => AsAsync(async s => (await s.Get<PurchaseOrderDirectory>().FindByNoAsync(order.OrderNo))!.Lines.Single());
+
+        var fresh = await LineAsync();
+        Assert.Equal((0m, false, 12m), (fresh.ReceivedQuantity, fresh.HasReceipts, fresh.Outstanding));
+
+        await ReceiveAsync(new GoodsReceiptInput(order.OrderLineId, Oct2026, 7m));
+        var partly = await LineAsync();
+        Assert.Equal((7m, true, 5m), (partly.ReceivedQuantity, partly.HasReceipts, partly.Outstanding));
+
+        Assert.True((await AsAsync(s => s.Get<GoodsReceiptRegistry>().CancelOutstandingAsync(partly.Id, partly.RowVersion, "  ผู้ขายไม่ส่งเพิ่ม "))).Succeeded);
+        var cancelled = await LineAsync();
+        Assert.True(cancelled.ReceivingCancelled);
+        Assert.Equal((0m, 5m, "ผู้ขายไม่ส่งเพิ่ม", "buyer1"), (cancelled.Outstanding, cancelled.CancelledQuantity, cancelled.CancelReason, cancelled.CancelledBy));
+        Assert.NotNull(cancelled.CancelledAt);
+        Assert.Equal(7m, await StockAsync(order.MaterialId));
+
+        Assert.True((await AsAsync(s => s.Get<GoodsReceiptRegistry>().ReopenOutstandingAsync(cancelled.Id, cancelled.RowVersion))).Succeeded);
+        var reopened = await LineAsync();
+        Assert.Equal((false, 5m, null, null), (reopened.ReceivingCancelled, reopened.Outstanding, reopened.CancelReason, reopened.CancelledBy));
+        Assert.Contains(await AsAsync(s => s.Get<GoodsReceiptDirectory>().GetOrdersAsync()), o => o.OrderNo == order.OrderNo);
+        Assert.True((await ReceiveAsync(new GoodsReceiptInput(order.OrderLineId, Oct2026, 5m))).Succeeded);
+    }
+
+    [Fact]
+    public async Task A_line_with_nothing_left_to_receive_cannot_be_reopened()
+    {
+        var order = await OrderAsync(4m, 1m, main: true);
+        await ReceiveAsync(new GoodsReceiptInput(order.OrderLineId, Oct2026, 4m));
+        var line = (await AsAsync(async s => await s.Get<PurchaseOrderDirectory>().FindByNoAsync(order.OrderNo)))!.Lines.Single();
+        Assert.True((await AsAsync(s => s.Get<GoodsReceiptRegistry>().CancelOutstandingAsync(line.Id, line.RowVersion))).Succeeded);
+        line = (await AsAsync(async s => await s.Get<PurchaseOrderDirectory>().FindByNoAsync(order.OrderNo)))!.Lines.Single();
+        Assert.Equal(["รายการนี้รับครบแล้ว ไม่มียอดค้างให้เปิดรับ"], (await AsAsync(s => s.Get<GoodsReceiptRegistry>().ReopenOutstandingAsync(line.Id, line.RowVersion))).Errors);
+    }
+
+    [Fact]
     public async Task A_received_order_line_cannot_be_deleted_from_the_order_and_bad_input_is_refused()
     {
         var order = await OrderAsync(10m, 1m, main: false);

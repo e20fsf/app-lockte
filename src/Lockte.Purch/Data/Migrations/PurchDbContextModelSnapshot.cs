@@ -606,9 +606,23 @@ namespace Lockte.Purch.Data.Migrations
                         .HasColumnType("numeric(18,4)")
                         .HasAnnotation("Lockte:AuditName", "จำนวนสั่งซื้อ");
 
+                    b.Property<string>("ReceivingCancelReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("citext")
+                        .HasAnnotation("Lockte:AuditName", "เหตุผลที่ยกเลิกยอดค้างรับ");
+
                     b.Property<bool>("ReceivingCancelled")
                         .HasColumnType("boolean")
                         .HasAnnotation("Lockte:AuditName", "ยกเลิกการรับ");
+
+                    b.Property<DateTimeOffset?>("ReceivingCancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasAnnotation("Lockte:AuditName", "เวลายกเลิกยอดค้างรับ");
+
+                    b.Property<string>("ReceivingCancelledBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("citext")
+                        .HasAnnotation("Lockte:AuditName", "ผู้ยกเลิกยอดค้างรับ");
 
                     b.Property<decimal>("RequestedQuantity")
                         .HasPrecision(18, 4)

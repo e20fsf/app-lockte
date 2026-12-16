@@ -415,3 +415,7 @@ tr.prod-line-carried > td { background: color-mix(in srgb, var(--mud-palette-inf
 .monitor-chart .grid { stroke: var(--lk-line); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .monitor-chart .line { fill: none; stroke: var(--mud-palette-primary); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .monitor-chart .axis { display: flex; justify-content: space-between; font-size: .72rem; color: var(--mud-palette-text-secondary); }
+
+/* แก้ไขใบสั่งซื้อ: สถานะรับของท้ายแถว */
+.po-receive-status { display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; min-width: 12rem; }
+.po-outstanding { color: var(--mud-palette-warning-darken); font-weight: 600; }
