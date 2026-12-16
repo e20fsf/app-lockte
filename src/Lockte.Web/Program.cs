@@ -65,7 +65,6 @@ if (args is ["seed-cash-fake"])
 if (app.Configuration.GetValue("Database:MigrateOnStartup", true))
     await LockteDatabase.MigrateAsync(app.Services);
 
-app.UseContainerHosting();
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);

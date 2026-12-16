@@ -9,10 +9,12 @@ namespace Lockte.Web;
 /// <item><c>DataProtection:KeysPath</c> — the folder (a volume) that keeps the keys of the login cookies and antiforgery
 /// tokens. Without it the keys live inside the container and every update would sign everyone out.</item>
 /// <item><c>ReverseProxy:Enabled</c> — trusts <c>X-Forwarded-For</c>/<c>X-Forwarded-Proto</c> from the proxy, so the app sees
-/// the user's address and scheme. Only the proxy can reach the app's port (compose network, port not published).</item>
+/// the user's address and scheme. Only the proxy can reach the app's port (compose network, port not published).
+/// Added by a startup filter, so it runs first: WebApplication puts its own authentication/authorization middleware ahead of
+/// anything Program.cs adds, and the login redirect they make would otherwise say http:// behind an HTTPS proxy.</item>
 /// </list>
 /// </summary>
-internal static class ContainerHosting
+public static class ContainerHosting
 {
     public static IServiceCollection AddContainerHosting(this IServiceCollection services, IConfiguration configuration)
     {
@@ -21,6 +23,7 @@ internal static class ContainerHosting
             services.AddDataProtection().SetApplicationName("Lockte").PersistKeysToFileSystem(new DirectoryInfo(keysPath));
 
         if (configuration.GetValue("ReverseProxy:Enabled", false))
+        {
             services.Configure<ForwardedHeadersOptions>(options =>
             {
                 options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
@@ -28,12 +31,17 @@ internal static class ContainerHosting
                 options.KnownIPNetworks.Clear(); // the proxy's address on the compose network is not fixed
                 options.KnownProxies.Clear();
             });
+            services.AddTransient<IStartupFilter, ForwardedHeadersFirst>();
+        }
         return services;
     }
 
-    public static WebApplication UseContainerHosting(this WebApplication app)
+    private sealed class ForwardedHeadersFirst : IStartupFilter
     {
-        if (app.Configuration.GetValue("ReverseProxy:Enabled", false)) app.UseForwardedHeaders();
-        return app;
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.UseForwardedHeaders();
+            next(app);
+        };
     }
 }
