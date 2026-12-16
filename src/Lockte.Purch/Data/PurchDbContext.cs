@@ -227,6 +227,9 @@ public sealed class PurchDbContext(DbContextOptions<PurchDbContext> options) : M
             l.Property(x => x.DesiredDate).HasAuditName("วันที่ต้องการ");
             l.Property(x => x.DepartmentId).HasAuditName("แผนก");
             l.Property(x => x.ReceivingCancelled).HasAuditName("ยกเลิกการรับ");
+            l.Property(x => x.ReceivingCancelReason).HasMaxLength(GoodsReceiptRegistry.CancelReasonLength).HasAuditName("เหตุผลที่ยกเลิกยอดค้างรับ");
+            l.Property(x => x.ReceivingCancelledBy).HasMaxLength(100).HasAuditName("ผู้ยกเลิกยอดค้างรับ");
+            l.Property(x => x.ReceivingCancelledAt).HasAuditName("เวลายกเลิกยอดค้างรับ");
             l.HasIndex(x => x.PurchaseRequestLineId);
             l.HasIndex(x => x.MaterialId);
             // A request line, or a material, that an order uses cannot be deleted (ข้อสมมติ ง).

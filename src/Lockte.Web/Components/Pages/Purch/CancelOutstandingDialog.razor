@@ -1,0 +1,22 @@
+@using Lockte.Purch
+
+@* ยกเลิกยอดค้างรับ (BR-033): confirms the quantities and takes an optional reason. Returns the reason ("" when left blank); cancelled → no change. *@
+<MudDialog>
+    <DialogContent>
+        <MudText>@Line.MaterialCode @Line.MaterialName ใบสั่งซื้อ @OrderNo</MudText>
+        <MudText>สั่ง @Line.Quantity.ToString("#,0.####") · รับแล้ว @Line.ReceivedQuantity.ToString("#,0.####") · <b>ยกเลิกที่ค้าง @Line.Outstanding.ToString("#,0.####") @Line.Unit</b></MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1">การรับที่ผ่านมาและสต็อกยังอยู่ รายการนี้จะไม่อยู่ในยอดค้างรับอีก (เปิดรับค้างอีกครั้งได้ภายหลัง)</MudText>
+        <MudTextField @bind-Value="reason" Label="เหตุผล (ไม่บังคับ)" Placeholder="ผู้ขายไม่ส่งเพิ่ม" MaxLength="GoodsReceiptRegistry.CancelReasonLength" Class="mt-2" AutoFocus="true" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => Dialog.Cancel())">ไม่ยกเลิก</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="@(() => Dialog.Close(DialogResult.Ok(reason ?? "")))">ยกเลิกยอดค้าง</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [Parameter] public PurchaseOrderLineDto Line { get; set; } = default!;
+    [Parameter] public string OrderNo { get; set; } = "";
+    private string? reason;
+}
