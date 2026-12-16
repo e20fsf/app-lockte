@@ -19,6 +19,9 @@ public sealed record WithdrawalLineDto(int Id, int LineNo, int ProductId, string
 public sealed record WithdrawalSlipDto(string DocumentNo, DateOnly? Date, int? EmployeeId, IReadOnlyList<WithdrawalLineDto> Lines);
 
 /// <summary>A line of the RPT-18 รายงานใบเบิก: <see cref="Quantity"/> is what was taken out (positive).</summary>
+/// <summary>A withdrawal slip as the finder lists it: its number, date, employee, lines and total quantity (แก้ไข 16/12/2569).</summary>
+public sealed record WithdrawalSlipSummary(string DocumentNo, DateOnly? Date, int? EmployeeId, int Lines, decimal Quantity);
+
 public sealed record WithdrawalReportRow(DateOnly? Date, string DocumentNo, int LineNo, string ProductCode, string ProductName, string? Unit, decimal Quantity, int? EmployeeId);
 
 /// <summary>
@@ -100,6 +103,27 @@ public sealed class StockWithdrawalDirectory(ProdDbContext db)
         var query = db.StockEntries.AsNoTracking().Where(e => e.Kind == StockEntryKind.Withdrawal && e.ClosedOn == null && e.DocumentNo != null);
         if (!string.IsNullOrWhiteSpace(text)) query = query.Where(e => e.DocumentNo!.Contains(text.Trim()));
         return await query.GroupBy(e => e.DocumentNo!).OrderByDescending(g => g.Max(e => e.Date)).ThenByDescending(g => g.Key).Select(g => g.Key).Take(max).ToListAsync();
+    }
+
+    /// <summary>
+    /// ช่องค้นเลขที่ใบเบิก (แก้ไข 16/12/2569): the open slips (as <see cref="GetSlipNumbersAsync"/>) whose number contains
+    /// <paramref name="text"/> (those that start with it first) or, with none, every one; newest date first; the first <paramref name="take"/>.
+    /// </summary>
+    public async Task<PagedResult<WithdrawalSlipSummary>> SlipPageAsync(string? text, int take)
+    {
+        var typed = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+        var query = db.StockEntries.AsNoTracking().Where(e => e.Kind == StockEntryKind.Withdrawal && e.ClosedOn == null && e.DocumentNo != null);
+        if (typed is not null) query = query.Where(e => e.DocumentNo!.Contains(typed));
+        var slips = query.GroupBy(e => e.DocumentNo!).Select(g => new
+        {
+            No = g.Key, Date = g.Max(e => e.Date), Employee = g.Max(e => e.EmployeeId), Lines = g.Count(), Quantity = g.Sum(e => -e.Quantity),
+        });
+        var total = await query.Select(e => e.DocumentNo).Distinct().CountAsync();
+        var rows = await (typed is null
+                ? slips.OrderByDescending(s => s.Date).ThenByDescending(s => s.No)
+                : slips.OrderBy(s => s.No.StartsWith(typed) ? 0 : 1).ThenByDescending(s => s.Date).ThenByDescending(s => s.No))
+            .Take(take).ToListAsync();
+        return new PagedResult<WithdrawalSlipSummary>(rows.Select(s => new WithdrawalSlipSummary(s.No, s.Date, s.Employee, s.Lines, s.Quantity)).ToList(), total);
     }
 
     /// <summary>The withdrawal lines whose date is in the range (RPT-18), by date, number and line.</summary>

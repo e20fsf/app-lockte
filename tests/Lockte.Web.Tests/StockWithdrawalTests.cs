@@ -164,4 +164,21 @@ public sealed class StockWithdrawalTests(LocalDbFixture db)
         var empty = await AsAsync(s => WithdrawalReports.BuildAsync(s.Get<StockWithdrawalDirectory>(), s.Get<IProductionEmployeeLookup>(), month.AddYears(-9), month.AddYears(-9).AddDays(3)));
         Assert.Contains("ไม่มีข้อมูล", System.Net.WebUtility.HtmlDecode(await ReportBody.RenderAsync<WithdrawalReportView>(new() { ["Report"] = empty })));
     }
+
+    [Fact] // แก้ไข 16/12/2569: ช่องค้นเลขที่ใบเบิก — บางส่วนก็ได้ หรือแสดงทั้งหมด (วันที่ล่าสุดก่อน) พร้อมบรรทัดและจำนวนรวม
+    public async Task The_slip_finder_lists_part_matches_or_every_open_slip_newest_first()
+    {
+        var product = await ProductAsync();
+        var number = NewNumber();
+        Assert.True((await SaveAsync(number, new DateOnly(2599, 12, 30), null, Line(product, 10, 1), Line(product, 5, 2))).Succeeded);
+
+        var typed = await AsAsync(s => s.Get<StockWithdrawalDirectory>().SlipPageAsync(number, 50));
+        var mine = typed.Items.Single(w => w.DocumentNo == number);
+        Assert.Equal((2, 15m, new DateOnly(2599, 12, 30)), (mine.Lines, mine.Quantity, mine.Date));
+        Assert.Equal(number, typed.Items[0].DocumentNo); // the exact start comes first
+
+        var all = await AsAsync(s => s.Get<StockWithdrawalDirectory>().SlipPageAsync(null, 3));
+        Assert.True(all.Total >= 1 && all.Items.Count == Math.Min(3, all.Total));
+        Assert.Equal(all.Items.OrderByDescending(w => w.Date).Select(w => w.Date), all.Items.Select(w => w.Date));
+    }
 }

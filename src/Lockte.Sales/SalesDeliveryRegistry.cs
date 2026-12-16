@@ -317,21 +317,36 @@ public sealed class SalesDeliveryDirectory(SalesDbContext db, IProductLookup? pr
     {
         var typed = text?.Trim();
         if (string.IsNullOrEmpty(typed)) return [];
-        var bills = await db.Deliveries.AsNoTracking().Where(d => d.InvoiceNo != null && d.InvoiceNo.Contains(typed))
-            .GroupBy(d => d.InvoiceNo!)
+        return (await InvoicePageAsync(typed, max)).Items;
+    }
+
+    /// <summary>
+    /// ช่องค้นเลขที่บิล (แก้ไข 16/12/2569): the bills whose number contains <paramref name="text"/> (those that start with it first, then the
+    /// newest number) or, with no text, every bill, the latest วันที่ส่ง first; the first <paramref name="take"/> and how many there are.
+    /// </summary>
+    public async Task<PagedResult<InvoiceSuggestion>> InvoicePageAsync(string? text, int take)
+    {
+        var typed = text?.Trim();
+        var source = db.Deliveries.AsNoTracking().Where(d => d.InvoiceNo != null && d.InvoiceNo != "");
+        if (!string.IsNullOrEmpty(typed)) source = source.Where(d => d.InvoiceNo!.Contains(typed));
+        var grouped = source.GroupBy(d => d.InvoiceNo!)
             .Select(g => new
             {
                 InvoiceNo = g.Key, Date = g.Max(d => d.DeliveryDate), Customer = g.Min(d => d.Customer.Code), Customers = g.Select(d => d.CustomerId).Distinct().Count(),
                 Lines = g.Count(), Amount = g.Sum(d => d.Amount ?? 0),
-            })
-            .OrderBy(b => b.InvoiceNo.StartsWith(typed) ? 0 : 1).ThenByDescending(b => b.InvoiceNo).Take(max).ToListAsync();
-        if (bills.Count == 0) return [];
+            });
+        var total = await source.Select(d => d.InvoiceNo).Distinct().CountAsync();
+        var bills = await (string.IsNullOrEmpty(typed)
+                ? grouped.OrderByDescending(b => b.Date).ThenByDescending(b => b.InvoiceNo)
+                : grouped.OrderBy(b => b.InvoiceNo.StartsWith(typed) ? 0 : 1).ThenByDescending(b => b.InvoiceNo))
+            .Take(take).ToListAsync();
+        if (bills.Count == 0) return new PagedResult<InvoiceSuggestion>([], total);
         var numbers = bills.Select(b => b.InvoiceNo).ToList();
         var names = (await db.Deliveries.AsNoTracking().Where(d => numbers.Contains(d.InvoiceNo!))
                 .Select(d => new { d.InvoiceNo, d.Customer.Code, d.CustomerName }).Distinct().ToListAsync())
             .GroupBy(n => (n.InvoiceNo!, n.Code)).ToDictionary(g => g.Key, g => g.Min(n => n.CustomerName) ?? "");
-        return bills.Select(b => new InvoiceSuggestion(b.InvoiceNo, b.Date, b.Customer ?? "", names.GetValueOrDefault((b.InvoiceNo, b.Customer ?? ""), ""),
-            b.Customers, b.Lines, b.Amount)).ToList();
+        return new PagedResult<InvoiceSuggestion>(bills.Select(b => new InvoiceSuggestion(b.InvoiceNo, b.Date, b.Customer ?? "", names.GetValueOrDefault((b.InvoiceNo, b.Customer ?? ""), ""),
+            b.Customers, b.Lines, b.Amount)).ToList(), total);
     }
 
     public async Task<DeliveryDto?> GetAsync(int id)

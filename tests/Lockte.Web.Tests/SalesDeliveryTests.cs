@@ -285,4 +285,22 @@ public sealed class SalesDeliveryTests(LocalDbFixture db)
         Assert.Empty(await AsAsync(s => s.Get<SalesDeliveryDirectory>().SuggestInvoicesAsync(" ", 20)));
         Assert.Empty(await AsAsync(s => s.Get<SalesDeliveryDirectory>().SuggestInvoicesAsync(core[1..] + "ZZ", 20)));
     }
+
+    [Fact] // แก้ไข 16/12/2569: แสดงทั้งหมด — every bill, the latest วันที่ส่ง first, 50 at a time, with how many there are
+    public async Task Show_all_lists_every_bill_the_latest_delivery_first_with_the_total()
+    {
+        var f = await NewSetupAsync();
+        await NewOrderAsync(f, 100, 10m);
+        var bill = "S" + Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
+        await TypeAsync((await LinesAsync(f.Number)).Single(), 40, invoice: bill, date: new DateOnly(2599, 12, 31));
+        await AsAsync(s => s.Get<SalesDeliveryRegistry>().SaveAsync());
+
+        var all = await AsAsync(s => s.Get<SalesDeliveryDirectory>().InvoicePageAsync(null, 5));
+        Assert.True(all.Total >= 1 && all.Items.Count == Math.Min(5, all.Total));
+        Assert.Equal(bill, all.Items[0].InvoiceNo); // dated furthest ahead: first
+        Assert.Equal(all.Items.OrderByDescending(b => b.DeliveryDate).Select(b => b.DeliveryDate), all.Items.Select(b => b.DeliveryDate));
+
+        var typed = await AsAsync(s => s.Get<SalesDeliveryDirectory>().InvoicePageAsync(bill[1..5], 50));
+        Assert.Equal((1, bill), (typed.Total, typed.Items.Single().InvoiceNo));
+    }
 }

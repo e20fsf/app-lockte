@@ -308,4 +308,21 @@ public sealed class StockTests(LocalDbFixture db)
         Assert.Equal(2, byDate.Count);
         Assert.Empty(byBoth);
     }
+
+    [Fact] // แก้ไข 16/12/2569: ช่องค้นเลขที่ใบรายงาน — บางส่วนก็ได้ (ไม่ต้องขึ้นต้น) หรือแสดงทั้งหมด วันที่ล่าสุดก่อน
+    public async Task The_report_finder_lists_part_matches_or_every_report_newest_first()
+    {
+        var month = NewMonth();
+        var product = await NewProductAsync();
+        var id = await ReportAsync("D", month.AddDays(2), Line(product, 10));
+        var number = (await AsAsync(s => s.Get<ProductionReportDirectory>().GetAsync(id)))!.ReportNo;
+
+        var typed = await AsAsync(s => s.Get<ProductionReportDirectory>().SearchPageAsync(number[1..].ToLowerInvariant(), 50));
+        Assert.Contains(typed.Items, r => r.Id == id);
+        Assert.Equal(typed.Total, typed.Items.Count);
+
+        var all = await AsAsync(s => s.Get<ProductionReportDirectory>().SearchPageAsync(null, 3));
+        Assert.True(all.Total >= 1 && all.Items.Count == Math.Min(3, all.Total));
+        Assert.Equal(all.Items.OrderByDescending(r => r.ReportDate).Select(r => r.ReportDate), all.Items.Select(r => r.ReportDate));
+    }
 }

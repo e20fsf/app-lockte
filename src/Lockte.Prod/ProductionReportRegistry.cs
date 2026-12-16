@@ -331,4 +331,22 @@ public sealed class ProductionReportDirectory(ProdDbContext db, OrgDirectory org
             .Select(r => new { r.Id, r.DepartmentCode, r.ReportDate, r.ReportNo, Lines = r.Lines.Count, r.StockedAt }).ToListAsync();
         return rows.Select(r => new ProductionReportSummary(r.Id, r.DepartmentCode, ProductionDepartments.Find(r.DepartmentCode)?.Name ?? r.DepartmentCode, r.ReportDate, r.ReportNo, r.Lines, r.StockedAt)).ToList();
     }
+
+    /// <summary>
+    /// ช่องค้นเลขที่ใบรายงาน (แก้ไข 16/12/2569): the reports whose number contains <paramref name="reportNo"/> (those that start with it
+    /// first) or, with none, every report; newest date first; the first <paramref name="take"/> and how many there are.
+    /// </summary>
+    public async Task<PagedResult<ProductionReportSummary>> SearchPageAsync(string? reportNo, int take)
+    {
+        var query = db.ProductionReports.AsNoTracking().AsQueryable();
+        var no = string.IsNullOrWhiteSpace(reportNo) ? null : reportNo.Trim().ToUpperInvariant();
+        if (no is not null) query = query.Where(r => r.ReportNo.Contains(no));
+        var total = await query.CountAsync();
+        var ordered = no is null
+            ? query.OrderByDescending(r => r.ReportDate).ThenByDescending(r => r.ReportNo)
+            : query.OrderBy(r => r.ReportNo.StartsWith(no) ? 0 : 1).ThenByDescending(r => r.ReportDate).ThenByDescending(r => r.ReportNo);
+        var rows = await ordered.Take(take).Select(r => new { r.Id, r.DepartmentCode, r.ReportDate, r.ReportNo, Lines = r.Lines.Count, r.StockedAt }).ToListAsync();
+        return new PagedResult<ProductionReportSummary>(rows.Select(r => new ProductionReportSummary(r.Id, r.DepartmentCode,
+            ProductionDepartments.Find(r.DepartmentCode)?.Name ?? r.DepartmentCode, r.ReportDate, r.ReportNo, r.Lines, r.StockedAt)).ToList(), total);
+    }
 }

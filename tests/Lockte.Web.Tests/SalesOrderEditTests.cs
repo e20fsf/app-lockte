@@ -351,6 +351,30 @@ public sealed class SalesOrderEditTests(LocalDbFixture db)
             return 0;
         });
     }
+
+    [Fact] // แก้ไข 16/12/2569: ช่องค้นเลขที่ — บางส่วนก็ได้ (ขึ้นต้นด้วยมาก่อน) + แสดงทั้งหมด ใหม่สุดก่อน ทีละหน้า พร้อมจำนวนทั้งหมด
+    public async Task The_number_finder_lists_part_matches_starting_ones_first_and_every_order_newest_first_a_page_at_a_time()
+    {
+        var f = await NewFixtureAsync();
+        var core = f.Number[..^4]; // "<code>-69-"
+        var first = await NewOrderAsync(f, number: core + "0101");
+        var second = await NewOrderAsync(f, number: core + "0102");
+        var inside = await NewOrderAsync(f, number: "9" + core + "0103");
+
+        var found = await AsAsync(s => s.Get<SalesOrderDirectory>().SearchPageAsync(null, $" {core}01 ", 50));
+        Assert.Equal(3, found.Total);
+        Assert.Equal([second.Id, first.Id, inside.Id], found.Items.Select(o => o.Id)); // starting with it first, then the highest number
+        Assert.Equal(3, found.Items[0].Lines);
+
+        var paged = await AsAsync(s => s.Get<SalesOrderDirectory>().SearchPageAsync(null, core, 2));
+        Assert.Equal((3, 2), (paged.Total, paged.Items.Count));
+
+        var all = await AsAsync(s => s.Get<SalesOrderDirectory>().SearchPageAsync(OrderSide.Outstanding, null, 50));
+        Assert.True(all.Total >= 3 && all.Items.Count == Math.Min(50, all.Total));
+        Assert.Equal(all.Items.OrderByDescending(o => o.OrderDate).Select(o => o.OrderDate), all.Items.Select(o => o.OrderDate)); // newest first
+        Assert.Equal(3, (await AsAsync(s => s.Get<SalesOrderDirectory>().SearchPageAsync(OrderSide.History, core, 50))).Total); // a printed ORDER keeps the sales side too
+    }
+
 }
 
 /// <summary>The data of the printed ใบ SALE ORDER (RPT-01, #110): the ค้างส่ง values only, in line order (⚠ RPT-01: printed from T-ODD).</summary>
@@ -400,4 +424,5 @@ public sealed class SaleOrderPrintDataTests(LocalDbFixture db)
         Assert.Null(await AsAsync(s => s.Get<SalesOrderDirectory>().GetPrintAsync(order.Id)));
         Assert.Null(await AsAsync(s => s.Get<SalesOrderDirectory>().GetPrintAsync(int.MaxValue)));
     }
+
 }

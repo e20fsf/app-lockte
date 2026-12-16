@@ -15,16 +15,16 @@
 <h1 class="mb-4">แก้ไข ลบ และพิมพ์ซ้ำใบสั่งซื้อ</h1>
 
 <MudPaper Class="pa-4" Outlined="true">
-    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-        <MudTextField @bind-Value="search" @bind-Value:after="SearchAsync" Immediate="false" Label="ค้นตามเลขที่ใบสั่งซื้อ" Clearable="true" Style="max-width:20rem" />
-        <MudButton OnClick="SearchAsync" StartIcon="@Icons.Material.Filled.Search">ค้นหา</MudButton>
-        <MudButton Href="purch/orders/new" StartIcon="@Icons.Material.Filled.Add">ออกใบสั่งซื้อใหม่</MudButton>
-    </MudStack>
-    <MudTable Items="found" Dense="true" Hover="true" T="PurchaseOrderSummary" Breakpoint="Breakpoint.None" Class="mt-2" Style="max-height:14rem;overflow:auto"
+    @* ช่องค้นเลขที่ใบสั่งซื้อ: พิมพ์บางส่วน หรือแสดงทั้งหมด ทีละ 50 ใบ (แก้ไข 16/12/2569) *@
+    <DocumentSearch @ref="finder" TItem="PurchaseOrderSummary" Label="เลขที่ใบสั่งซื้อ (บางส่วนก็ได้)" ShowAllOnStart="true" Search="SearchPageAsync" Context="view">
+        <Actions><MudButton Href="purch/orders/new" StartIcon="@Icons.Material.Filled.Add">ออกใบสั่งซื้อใหม่</MudButton></Actions>
+        <ChildContent>
+    <MudTable Items="view.Items" Dense="true" Hover="true" T="PurchaseOrderSummary" Breakpoint="Breakpoint.None" Class="mt-2" Style="max-height:22rem;overflow:auto"
+              RowClassFunc="@((o, _) => o.Id == form?.Id ? "mud-selected-item" : "")"
               OnRowClick="@((TableRowClickEventArgs<PurchaseOrderSummary> e) => OpenAsync(e.Item!.Id))">
         <HeaderContent><MudTh>เลขที่</MudTh><MudTh>วันที่สั่งซื้อ</MudTh><MudTh>ผู้ขาย</MudTh><MudTh>รายการ</MudTh><MudTh>รวมทั้งสิ้น</MudTh></HeaderContent>
         <RowTemplate>
-            <MudTd>@PurchaseOrderNo.Shown(context.OrderNo)</MudTd>
+            <MudTd><HighlightText Text="@PurchaseOrderNo.Shown(context.OrderNo)" Term="@view.Term" /></MudTd>
             <MudTd>@ThaiDate.Format(context.OrderDate)</MudTd>
             <MudTd>@context.SupplierName</MudTd>
             <MudTd>@context.LineCount</MudTd>
@@ -32,6 +32,8 @@
         </RowTemplate>
         <NoRecordsContent><MudText>ไม่พบใบสั่งซื้อ</MudText></NoRecordsContent>
     </MudTable>
+        </ChildContent>
+    </DocumentSearch>
 </MudPaper>
 
 @if (form is not null)
@@ -128,8 +130,6 @@
 <MudButton Href="@PurchMenu.HrefOf(3)" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mt-4">กลับเมนูเดิม</MudButton>
 
 @code {
-    private string? search;
-    private IReadOnlyList<PurchaseOrderSummary> found = [];
     private IReadOnlyList<PurchasingLocationDto> locations = [];
     private decimal vatRate = PurchSettingsDefaults.VatRate;
     private OrderForm? form;
@@ -143,11 +143,14 @@
     {
         locations = await Services.RunAsync<RequestSetupDirectory, IReadOnlyList<PurchasingLocationDto>>(d => d.GetLocationsAsync());
         vatRate = (await Services.RunAsync<PurchSettingsDirectory, PurchSettingsDto>(d => d.GetAsync())).VatRate;
-        await SearchAsync();
     }
 
-    private async Task SearchAsync()
-        => found = await Services.RunAsync<PurchaseOrderDirectory, IReadOnlyList<PurchaseOrderSummary>>(d => d.SearchAsync(search));
+    private DocumentSearch<PurchaseOrderSummary>? finder;
+
+    private Task<PagedResult<PurchaseOrderSummary>> SearchPageAsync(string? text, bool all, int take)
+        => Services.RunAsync<PurchaseOrderDirectory, PagedResult<PurchaseOrderSummary>>(d => d.SearchPageAsync(text, take));
+
+    private Task SearchAsync() => finder?.RefreshAsync() ?? Task.CompletedTask;
 
     private async Task OpenAsync(int id)
     {

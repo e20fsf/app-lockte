@@ -10,13 +10,12 @@
 <PageTitle>พิมพ์ใบ SALE ORDER — LOCKTE</PageTitle>
 <h1 class="mb-4">พิมพ์ใบ SALE ORDER</h1>
 
-<MudPaper Class="pa-4" Outlined="true" Style="max-width:44rem">
-    <MudAutocomplete T="SalesOrderListItem" Value="chosen" ValueChanged="@(o => chosen = o)" Label="เลขที่ ORDER" SearchFunc="SearchAsync"
-                     ToStringFunc="@(o => o is null ? "" : o.OrderNo)" Clearable="true" ResetValueOnEmptyText="true" MaxItems="50" CoerceText="false"
-                     HelperText="เลือกจากใบที่ยังค้างส่ง" />
+<MudPaper Class="pa-4" Outlined="true" Style="max-width:56rem">
+    @* เลือกจากใบที่ยังค้างส่ง: พิมพ์บางส่วน หรือแสดงทั้งหมด แล้วกดแถว (แก้ไข 16/12/2569) *@
+    <OrderNumberFinder Side="OrderSide.Outstanding" Label="เลขที่ ORDER ที่ยังค้างส่ง (บางส่วนก็ได้)" SelectedId="chosen?.Id" Picked="@(o => chosen = o)" />
     @if (chosen is not null)
     {
-        <MudText Class="mt-2">@ThaiDate.Format(chosen.OrderDate) · @chosen.CustomerCode @chosen.CustomerName · @chosen.Lines บรรทัด · @chosen.Amount.ToString("N2") บาท</MudText>
+        <MudText Class="mt-3">เลือก <b>@chosen.OrderNo</b> · @ThaiDate.Format(chosen.OrderDate) · @chosen.CustomerCode @chosen.CustomerName · @chosen.Lines บรรทัด · @chosen.Amount.ToString("N2") บาท</MudText>
     }
     <MudStack Row="true" Spacing="2" Class="mt-3" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
         <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="@(chosen is null ? null : $"reports/order/sale-order/{chosen.Id}")" Target="_blank"
@@ -41,7 +40,4 @@
         var found = await Services.RunAsync<SalesOrderDirectory, IReadOnlyList<SalesOrderListItem>>(d => d.SearchAsync(new SalesOrderSearch(OrderSide.Outstanding, OrderNo: order.OrderNo)));
         chosen = found.FirstOrDefault(o => o.Id == id);
     }
-
-    private async Task<IEnumerable<SalesOrderListItem>> SearchAsync(string? text, CancellationToken _)
-        => await Services.RunAsync<SalesOrderDirectory, IReadOnlyList<SalesOrderListItem>>(d => d.SearchAsync(new SalesOrderSearch(OrderSide.Outstanding, OrderNo: text), 50));
 }

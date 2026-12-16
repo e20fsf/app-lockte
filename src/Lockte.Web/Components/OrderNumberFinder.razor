@@ -1,0 +1,48 @@
+@using Lockte.Sales
+@using Lockte.SharedKernel
+@inject ScopedServices Services
+
+@* เลือกใบ ORDER ตามเลขที่ (แก้ไข 16/12/2569): the shared document search for the menus that pick one order — พิมพ์บางส่วน or
+   แสดงทั้งหมด, then click a row. Side: Outstanding = ใบที่ยังค้างส่ง, History = ประวัติการรับ, null = every order. *@
+<DocumentSearch @ref="finder" TItem="SalesOrderListItem" Label="@Label" InitialText="@InitialText" Search="SearchAsync" Searched="SearchedAsync" Context="view">
+    <MudTable Items="view.Items" Dense="true" Hover="true" Class="mt-2" T="SalesOrderListItem" Breakpoint="Breakpoint.None" Style="max-height:22rem;overflow:auto"
+              RowClassFunc="@((o, _) => o.Id == SelectedId ? "mud-selected-item" : "")"
+              OnRowClick="@((TableRowClickEventArgs<SalesOrderListItem> e) => Picked.InvokeAsync(e.Item!))">
+        <HeaderContent><MudTh>เลขที่</MudTh><MudTh>วันที่</MudTh><MudTh>ลูกค้า</MudTh><MudTh Style="text-align:right">บรรทัด</MudTh><MudTh Style="text-align:right">มูลค่า</MudTh></HeaderContent>
+        <RowTemplate>
+            <MudTd><HighlightText Text="@context.OrderNo" Term="@view.Term" /></MudTd>
+            <MudTd>@ThaiDate.Format(context.OrderDate)</MudTd>
+            <MudTd>@context.CustomerCode @context.CustomerName</MudTd>
+            <MudTd Style="text-align:right">@context.Lines</MudTd>
+            <MudTd Style="text-align:right">@context.Amount.ToString("N2")</MudTd>
+        </RowTemplate>
+        <NoRecordsContent><MudText>ไม่พบ ORDER</MudText></NoRecordsContent>
+    </MudTable>
+</DocumentSearch>
+
+@code {
+    [Parameter] public OrderSide? Side { get; set; }
+    [Parameter] public string Label { get; set; } = "เลขที่ ORDER (บางส่วนก็ได้)";
+    [Parameter] public string? InitialText { get; set; }
+    [Parameter] public int? SelectedId { get; set; }
+    [Parameter] public EventCallback<SalesOrderListItem> Picked { get; set; }
+    /// <summary>After each new search: when it found exactly the number asked for in <see cref="InitialText"/>, that order (to open it).</summary>
+    [Parameter] public EventCallback<SalesOrderListItem> InitialFound { get; set; }
+
+    private DocumentSearch<SalesOrderListItem>? finder;
+    private bool initialDone;
+
+    public Task RefreshAsync() => finder?.RefreshAsync() ?? Task.CompletedTask;
+
+    private Task<PagedResult<SalesOrderListItem>> SearchAsync(string? text, bool all, int take)
+    {
+        return Services.RunAsync<SalesOrderDirectory, PagedResult<SalesOrderListItem>>(d => d.SearchPageAsync(Side, text, take));
+    }
+
+    private async Task SearchedAsync(DocumentSearchView<SalesOrderListItem> view)
+    {
+        if (initialDone || string.IsNullOrWhiteSpace(InitialText)) { initialDone = true; return; }
+        initialDone = true;
+        if (view.Items.FirstOrDefault(o => o.OrderNo == InitialText.Trim()) is { } exact) await InitialFound.InvokeAsync(exact);
+    }
+}
