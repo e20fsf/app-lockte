@@ -32,6 +32,12 @@ if [ ! -f .env ]; then
     say "made .env with a new database password (keep a copy somewhere safe)"
 fi
 chmod 600 .env                          # the database password: read by docker compose only
+
+# The server as /monitor shows it (the container sees only its own name and OS).
+set_env() { if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=\"$2\"|" .env; else printf '%s="%s"\n' "$1" "$2" >> .env; fi; }
+set_env LOCKTE_HOST_NAME "$(hostname)"
+set_env LOCKTE_HOST_IP "$(hostname -I | awk '{print $1}')"
+set_env LOCKTE_HOST_OS "$(. /etc/os-release && echo "$PRETTY_NAME")"
 chmod 644 appsettings.Production.json   # read by the app's own user inside the container; it holds no password
 
 # Version: first "## vX.Y.Z" of CHANGELOG.md + build time, as Build-Package.ps1 did.

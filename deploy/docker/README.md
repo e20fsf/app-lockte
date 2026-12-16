@@ -103,6 +103,7 @@ deploy/docker/install.sh
 | ดูสถานะ | `cd ~/lockte && docker compose ps` |
 | ดู log แอป | `docker compose logs -f --tail 200 app` |
 | ลืมรหัส admin | `docker compose exec app dotnet /app/Lockte.Web.dll reset-admin` |
+| สถานะเซิร์ฟเวอร์ (CPU, RAM, ดิสก์, ฐานข้อมูล, backup) | เข้าระบบเป็น admin แล้วเปิด `/monitor` (ปุ่ม "สถานะเซิร์ฟเวอร์" บนแถบ) |
 | ตรวจการพิมพ์ PDF | `docker compose exec app curl -s http://localhost:8080/health/reports` |
 | เข้า psql | `docker compose exec db psql -U lockte lockte` |
 

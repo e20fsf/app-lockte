@@ -1,0 +1,220 @@
+@page "/monitor"
+@attribute [Authorize(Policy = AuthPolicies.Admin)]
+@using System.Globalization
+@using Lockte.Web.Monitoring
+@implements IAsyncDisposable
+@inject ServerMonitor ServerMonitor
+
+<PageTitle>สถานะเซิร์ฟเวอร์ — LOCKTE</PageTitle>
+<div class="monitor-head">
+    <div>
+        <h1>สถานะเซิร์ฟเวอร์</h1>
+        <MudText Typo="Typo.body2" Class="monitor-muted">
+            @if (snapshot is { } s)
+            {
+                <span>อ่านล่าสุด @s.At.ToString("HH:mm:ss", Thai) — </span>
+            }
+            @(autoRefresh ? $"อัปเดตเองทุก {RefreshSeconds} วินาที" : "หยุดอัปเดตอัตโนมัติ")
+        </MudText>
+    </div>
+    <div class="d-flex align-center">
+        <MudSwitch T="bool" Value="autoRefresh" ValueChanged="SetAutoRefresh" Color="Color.Primary" Label="อัปเดตอัตโนมัติ" />
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" OnClick="RefreshAsync" Disabled="busy" Class="ml-2">อ่านใหม่</MudButton>
+    </div>
+</div>
+
+@if (snapshot is not { } m)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <div class="monitor-grid">
+        <section class="monitor-card">
+            <h2><MudIcon Icon="@Icons.Material.Filled.Dns" Size="Size.Small" /> เซิร์ฟเวอร์</h2>
+            <dl>
+                <dt>ชื่อเครื่อง</dt><dd><strong>@m.Host.Name</strong></dd>
+                @if (m.Host.Ip is { } ip)
+                {
+                    <dt>IP</dt><dd>@ip</dd>
+                }
+                <dt>ระบบปฏิบัติการ</dt><dd>@m.Host.Os</dd>
+                @if (m.Host.Kernel is { } kernel)
+                {
+                    <dt>Kernel</dt><dd>@kernel</dd>
+                }
+                <dt>เปิดเครื่องมาแล้ว</dt><dd>@Duration(m.Host.Uptime)</dd>
+                <dt>LOCKTE รุ่น</dt><dd>@m.AppVersion</dd>
+                <dt>แอปเริ่มทำงาน</dt><dd>@m.AppStartedAt.ToString("d MMM yyyy HH:mm", Thai)</dd>
+            </dl>
+        </section>
+
+        <section class="monitor-card">
+            <h2><MudIcon Icon="@Icons.Material.Filled.Memory" Size="Size.Small" /> CPU</h2>
+            @if (m.CpuPercent is { } cpu)
+            {
+                <Meter Percent="cpu" Text="@($"{cpu:0}%")" />
+            }
+            else
+            {
+                <p class="monitor-muted">อ่านไม่ได้ (ไม่ใช่ Linux)</p>
+            }
+            <dl>
+                <dt>จำนวนคอร์</dt><dd>@m.Host.Cores</dd>
+                @if (m.Load is { } load)
+                {
+                    <dt>Load 1 / 5 / 15 นาที</dt><dd>@load[0].ToString("0.00", Thai) / @load[1].ToString("0.00", Thai) / @load[2].ToString("0.00", Thai)</dd>
+                }
+            </dl>
+        </section>
+
+        <section class="monitor-card">
+            <h2><MudIcon Icon="@Icons.Material.Filled.ViewModule" Size="Size.Small" /> RAM</h2>
+            @if (m.Memory is { } mem)
+            {
+                <Meter Percent="mem.UsedPercent" Text="@($"{mem.UsedPercent:0}%")" />
+                <dl>
+                    <dt>ใช้อยู่</dt><dd>@Bytes(mem.UsedBytes) จาก @Bytes(mem.TotalBytes)</dd>
+                    <dt>ว่าง</dt><dd>@Bytes(mem.AvailableBytes)</dd>
+                    <dt>Swap</dt><dd>@(mem.SwapTotalBytes == 0 ? "ไม่มี" : $"{Bytes(mem.SwapUsedBytes)} จาก {Bytes(mem.SwapTotalBytes)}")</dd>
+                </dl>
+            }
+            else
+            {
+                <p class="monitor-muted">อ่านไม่ได้ (ไม่ใช่ Linux)</p>
+            }
+        </section>
+
+        <section class="monitor-card">
+            <h2><MudIcon Icon="@Icons.Material.Filled.Storage" Size="Size.Small" /> ดิสก์</h2>
+            @if (m.Disk is { } disk)
+            {
+                <Meter Percent="disk.UsedPercent" Text="@($"{disk.UsedPercent:0}%")" />
+                <dl>
+                    <dt>ใช้อยู่</dt><dd>@Bytes(disk.UsedBytes) จาก @Bytes(disk.TotalBytes)</dd>
+                    <dt>ว่าง</dt><dd>@Bytes(disk.FreeBytes)</dd>
+                </dl>
+            }
+            else
+            {
+                <p class="monitor-muted">อ่านไม่ได้</p>
+            }
+        </section>
+
+        <section class="monitor-card">
+            <h2><MudIcon Icon="@Icons.Material.Filled.TableChart" Size="Size.Small" /> ฐานข้อมูล</h2>
+            @if (m.Database is { } db)
+            {
+                <dl>
+                    <dt>ฐานข้อมูล</dt><dd><strong>@db.Name</strong> (PostgreSQL @db.Version)</dd>
+                    <dt>ขนาด</dt><dd>@Bytes(db.SizeBytes)</dd>
+                    <dt>Connection</dt><dd>@db.Connections จากสูงสุด @db.MaxConnections</dd>
+                    <dt>เริ่มทำงาน</dt><dd>@db.StartedAt.ToString("d MMM yyyy HH:mm", Thai)</dd>
+                </dl>
+            }
+            else
+            {
+                <MudAlert Severity="Severity.Error" Dense="true">ต่อฐานข้อมูลไม่ได้: @m.DatabaseError</MudAlert>
+            }
+        </section>
+
+        <section class="monitor-card">
+            <h2><MudIcon Icon="@Icons.Material.Filled.Backup" Size="Size.Small" /> Backup</h2>
+            @switch (m.Backup.State)
+            {
+                case BackupState.NotConfigured:
+                    <p class="monitor-muted">ไม่ได้ตั้ง <code>Monitor:BackupsPath</code></p>
+                    break;
+                case BackupState.Missing:
+                    <MudAlert Severity="Severity.Error" Dense="true">ไม่พบไฟล์ backup ใน @m.Backup.Folder</MudAlert>
+                    break;
+                default:
+                    var latest = m.Backup.Latest!;
+                    <MudAlert Severity="@(m.Backup.State == BackupState.Ok ? Severity.Success : Severity.Error)" Dense="true" Class="mb-2">
+                        @(m.Backup.State == BackupState.Ok ? "backup ล่าสุดยังใหม่" : $"backup ล่าสุดเก่ากว่า {BackupStatus.StaleAfter.TotalHours:0} ชั่วโมง — ตรวจ container backup")
+                    </MudAlert>
+                    <dl>
+                        <dt>ล่าสุด</dt><dd>@latest.WrittenAt.ToLocalTime().ToString("d MMM yyyy HH:mm", Thai) (@Ago(m.At - latest.WrittenAt))</dd>
+                        <dt>ไฟล์</dt><dd>@latest.Name — @Bytes(latest.SizeBytes)</dd>
+                        <dt>เก็บไว้</dt><dd>@m.Backup.Count ไฟล์ รวม @Bytes(m.Backup.TotalBytes)</dd>
+                    </dl>
+                    <p class="monitor-muted">ไฟล์อยู่บนเครื่องนี้เท่านั้น — ต้องคัดลอกออกนอกเครื่องด้วย</p>
+                    break;
+            }
+        </section>
+    </div>
+
+    @if (m.Database is { LargestTables.Count: > 0 } withTables)
+    {
+        <h2 class="monitor-subhead">ตารางใหญ่สุด 10 ตาราง</h2>
+        <MudSimpleTable Dense="true" Hover="true" Class="monitor-table">
+            <thead><tr><th>ตาราง</th><th class="num">ขนาด</th><th class="num">จำนวนแถว (ประมาณ)</th></tr></thead>
+            <tbody>
+                @foreach (var t in withTables.LargestTables)
+                {
+                    <tr><td>@t.Schema.@t.Table</td><td class="num">@Bytes(t.SizeBytes)</td><td class="num">@t.Rows.ToString("N0", Thai)</td></tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+}
+
+@code {
+    private const int RefreshSeconds = 10;
+    private static readonly CultureInfo Thai = CultureInfo.GetCultureInfo("th-TH");
+
+    private MonitorSnapshot? snapshot;
+    private bool busy;
+    private bool autoRefresh = true;
+    private readonly CancellationTokenSource stop = new();
+    private Task? loop;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await RefreshAsync();
+        loop = RefreshLoopAsync();
+    }
+
+    private async Task RefreshLoopAsync()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(RefreshSeconds));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(stop.Token))
+                if (autoRefresh) await InvokeAsync(RefreshAsync);
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (busy) return;
+        busy = true;
+        try { snapshot = await ServerMonitor.ReadAsync(stop.Token); }
+        catch (OperationCanceledException) { return; }
+        finally { busy = false; }
+        StateHasChanged();
+    }
+
+    private void SetAutoRefresh(bool on) => autoRefresh = on;
+
+    public async ValueTask DisposeAsync()
+    {
+        await stop.CancelAsync();
+        if (loop is not null) await loop;
+        stop.Dispose();
+    }
+
+    internal static string Bytes(long bytes) => bytes switch
+    {
+        >= 1L << 30 => $"{bytes / (double)(1L << 30):0.0} GB",
+        >= 1L << 20 => $"{bytes / (double)(1L << 20):0} MB",
+        >= 1L << 10 => $"{bytes / (double)(1L << 10):0} KB",
+        _ => $"{bytes} B",
+    };
+
+    private static string Duration(TimeSpan? span) => span is not { } t ? "-"
+        : t.TotalDays >= 1 ? $"{(int)t.TotalDays} วัน {t.Hours} ชั่วโมง" : t.TotalHours >= 1 ? $"{t.Hours} ชั่วโมง {t.Minutes} นาที" : $"{t.Minutes} นาที";
+
+    private static string Ago(TimeSpan span) => span.TotalHours >= 1 ? $"{(int)span.TotalHours} ชั่วโมงก่อน" : $"{Math.Max(0, (int)span.TotalMinutes)} นาทีก่อน";
+}

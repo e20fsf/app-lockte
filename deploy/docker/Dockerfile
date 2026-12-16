@@ -22,6 +22,7 @@ ENV TZ=Asia/Bangkok \
     Reports__BrowsersPath=/ms-playwright \
     Reports__InstallBrowser=false \
     DataProtection__KeysPath=/keys \
+    Monitor__DiskPath=/keys \
     ReverseProxy__Enabled=true
 COPY --from=build /app /app
 # Chromium headless shell + the libraries it needs (Playwright's own list for this OS), fontconfig for local() fonts,

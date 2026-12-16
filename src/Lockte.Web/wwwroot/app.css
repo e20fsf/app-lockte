@@ -360,3 +360,22 @@ tr.prod-line-carried > td { background: color-mix(in srgb, var(--mud-palette-inf
 .order-no-value { font-size: 1.15rem; font-weight: 700; letter-spacing: .02em; }
 .order-no-help { color: var(--lk-muted); }
 .order-no-changed { text-align: center; font-size: 1.7rem; font-weight: 700; color: var(--mud-palette-error); border: 1px solid var(--mud-palette-error); border-radius: var(--lk-radius, 6px); padding: .4rem; margin: .5rem 0; }
+
+/* /monitor — สถานะเซิร์ฟเวอร์ (เพิ่ม 16/12/2569) */
+.monitor-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.monitor-muted { color: var(--mud-palette-text-secondary); font-size: .85rem; }
+.monitor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; }
+.monitor-card { background: var(--mud-palette-surface); border: 1px solid var(--lk-line); border-radius: 10px; padding: .9rem 1.1rem; }
+.monitor-card h2 { display: flex; align-items: center; gap: .4rem; font-size: 1.05rem; margin: 0 0 .6rem; }
+.monitor-card dl { display: grid; grid-template-columns: max-content 1fr; gap: .2rem .9rem; margin: .4rem 0 0; }
+.monitor-card dt { color: var(--mud-palette-text-secondary); }
+.monitor-card dd { margin: 0; overflow-wrap: anywhere; }
+.monitor-meter { display: flex; align-items: center; gap: .7rem; margin-bottom: .3rem; }
+.monitor-meter .bar { flex: 1; height: .7rem; border-radius: 999px; background: var(--lk-line); overflow: hidden; }
+.monitor-meter .bar span { display: block; height: 100%; border-radius: 999px; transition: width .4s; }
+.monitor-meter.low .bar span { background: var(--mud-palette-success); }
+.monitor-meter.mid .bar span { background: var(--mud-palette-warning); }
+.monitor-meter.high .bar span { background: var(--mud-palette-error); }
+.monitor-meter strong { font-size: 1.4rem; min-width: 3.5rem; text-align: right; }
+.monitor-subhead { font-size: 1.05rem; margin: 1.5rem 0 .5rem; }
+.monitor-table .num { text-align: right; }

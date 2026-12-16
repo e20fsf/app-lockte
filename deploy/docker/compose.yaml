@@ -30,8 +30,14 @@ services:
     environment:
       ConnectionStrings__Lockte: Host=db;Database=lockte;Username=lockte;Password=${POSTGRES_PASSWORD}
       TZ: Asia/Bangkok
+      # /monitor: the container cannot see the server's own name, IP or OS — install.sh writes them to .env
+      Monitor__HostName: ${LOCKTE_HOST_NAME:-}
+      Monitor__HostIp: ${LOCKTE_HOST_IP:-}
+      Monitor__HostOs: ${LOCKTE_HOST_OS:-}
+      Monitor__BackupsPath: /backups
     volumes:
       - keys:/keys
+      - ./backups:/backups:ro
       - ./appsettings.Production.json:/app/appsettings.Production.json:ro
       - ./fonts:/usr/local/share/fonts/lockte:ro
     # no ports: the proxy forwards to app:8080

@@ -9,6 +9,7 @@ using Lockte.SharedKernel.Persistence;
 using Lockte.Web;
 using Lockte.Web.Accounts;
 using Lockte.Web.Components;
+using Lockte.Web.Monitoring;
 using Lockte.Web.Reports;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Server.Circuits;
@@ -48,6 +49,7 @@ builder.Services.AddCashModule(connectionString);
 builder.Services.AddReportData(connectionString);
 builder.Services.AddReportPrinting(builder.Configuration);
 builder.Services.AddScoped<Lockte.Web.Reports.Hr.FormPrinter>();
+builder.Services.AddServerMonitor(builder.Configuration, connectionString);
 
 var app = builder.Build();
 
