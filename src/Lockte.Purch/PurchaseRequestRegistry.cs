@@ -366,6 +366,14 @@ public sealed class PurchaseRequestDirectory(PurchDbContext db)
     /// </summary>
     public async Task<IReadOnlyList<PurchaseRequestSummary>> SearchAsync(
         string? text = null, int max = 100, bool waitingOnly = false, bool needsApprovalOnly = false)
+        => (await SearchPageAsync(text, max, waitingOnly, needsApprovalOnly, startsWithFirst: false)).Items;
+
+    /// <summary>
+    /// <see cref="SearchAsync"/> with how many there are (ช่องค้นเลขที่, แก้ไข 16/12/2569). <paramref name="startsWithFirst"/>: the numbers
+    /// that start with the text come before those that only contain it.
+    /// </summary>
+    public async Task<PagedResult<PurchaseRequestSummary>> SearchPageAsync(
+        string? text, int take, bool waitingOnly = false, bool needsApprovalOnly = false, bool startsWithFirst = true)
     {
         var term = text?.Trim();
         var query = db.PurchaseRequests.AsNoTracking().Where(r => string.IsNullOrEmpty(term) || r.RequestNo.Contains(term));
@@ -373,8 +381,11 @@ public sealed class PurchaseRequestDirectory(PurchDbContext db)
             query = query.Where(r => r.Lines.Any(l => l.Quantity - l.AbandonedQuantity
                 - (db.PurchaseOrderLines.Where(o => o.PurchaseRequestLineId == l.Id).Sum(o => (decimal?)o.Quantity) ?? 0) > 0));
         if (needsApprovalOnly) query = query.Where(r => PendingLines().Any(l => l.PurchaseRequestId == r.Id));
-        var found = await query
-            .OrderByDescending(r => r.RequestDate).ThenByDescending(r => r.RequestNo).Take(max)
+        var total = await query.CountAsync();
+        var ordered = startsWithFirst && !string.IsNullOrEmpty(term)
+            ? query.OrderBy(r => r.RequestNo.StartsWith(term) ? 0 : 1).ThenByDescending(r => r.RequestDate).ThenByDescending(r => r.RequestNo)
+            : query.OrderByDescending(r => r.RequestDate).ThenByDescending(r => r.RequestNo);
+        var found = await ordered.Take(take)
             .Select(r => new PurchaseRequestSummary(r.Id, r.RequestNo, r.RequestDate, r.DepartmentId, r.Lines.Count)).ToListAsync();
 
         var ids = found.Select(r => r.Id).ToList();
@@ -387,12 +398,12 @@ public sealed class PurchaseRequestDirectory(PurchDbContext db)
                     - (db.PurchaseOrderLines.Where(o => o.PurchaseRequestLineId == l.Id).Sum(o => (decimal?)o.Quantity) ?? 0) > 0,
             }).ToListAsync();
         var byRequest = lines.ToLookup(l => l.PurchaseRequestId);
-        return found.Select(r => r with
+        return new PagedResult<PurchaseRequestSummary>(found.Select(r => r with
         {
             PendingApproval = byRequest[r.Id].Count(l => !l.Approved && l.Waiting),
             ApprovedCount = byRequest[r.Id].Count(l => l.Approved),
             OrderedCount = byRequest[r.Id].Count(l => !l.Waiting),
-        }).ToList();
+        }).ToList(), total);
     }
 
     public async Task<PendingApprovalCount> CountPendingApprovalAsync()

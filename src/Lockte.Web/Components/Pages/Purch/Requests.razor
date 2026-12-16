@@ -20,19 +20,20 @@
     <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Class="mb-2">
         <MudText Typo="Typo.subtitle1">ยังไม่อนุมัติ <b>@pending.Requests</b> ใบ (<b>@pending.Lines</b> รายการ)</MudText>
         <MudSpacer />
-        <MudButton Size="Size.Small" Color="Color.Primary" Variant="@(onlyUnapproved ? Variant.Outlined : Variant.Filled)" OnClick="@(() => ShowAsync(false))">ค้างสั่งซื้อ</MudButton>
-        <MudButton Size="Size.Small" Color="Color.Primary" Variant="@(onlyUnapproved ? Variant.Filled : Variant.Outlined)" OnClick="@(() => ShowAsync(true))">ยังไม่อนุมัติ</MudButton>
+        <MudButton Size="Size.Small" Color="Color.Primary" Variant="@(browse == Browse.Waiting ? Variant.Filled : Variant.Outlined)" OnClick="@(() => ShowAsync(false))">ค้างสั่งซื้อ</MudButton>
+        <MudButton Size="Size.Small" Color="Color.Primary" Variant="@(browse == Browse.Unapproved ? Variant.Filled : Variant.Outlined)" OnClick="@(() => ShowAsync(true))">ยังไม่อนุมัติ</MudButton>
     </MudStack>
-    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-        <MudTextField @bind-Value="search" @bind-Value:after="SearchAsync" Immediate="false" Label="ค้นตามเลขที่ใบขอซื้อ" Clearable="true" Style="max-width:20rem" />
-        <MudButton OnClick="SearchAsync" StartIcon="@Icons.Material.Filled.Search">ค้นหา</MudButton>
-        <MudButton Href="purch/requests/new" StartIcon="@Icons.Material.Filled.Add">ออกใบใหม่</MudButton>
-    </MudStack>
-    <MudTable Items="found" Dense="true" Hover="true" T="PurchaseRequestSummary" Breakpoint="Breakpoint.None" Class="mt-2" Style="max-height:14rem;overflow:auto"
+    @* ช่องค้นเลขที่ใบขอซื้อ: พิมพ์บางส่วน (ค้นทุกใบ) หรือแสดงทั้งหมด ทีละ 50 ใบ; ไม่พิมพ์ = รายการตามปุ่มค้างสั่งซื้อ/ยังไม่อนุมัติ (แก้ไข 16/12/2569) *@
+    <DocumentSearch @ref="finder" TItem="PurchaseRequestSummary" Label="เลขที่ใบขอซื้อ (บางส่วนก็ได้)" ShowAllOnStart="true" Search="SearchPageAsync"
+                    BrowseCaption="@BrowseCaption" ShowAllClicked="@(() => browse = Browse.All)" Context="view">
+        <Actions><MudButton Href="purch/requests/new" StartIcon="@Icons.Material.Filled.Add">ออกใบใหม่</MudButton></Actions>
+        <ChildContent>
+    <MudTable Items="view.Items" Dense="true" Hover="true" T="PurchaseRequestSummary" Breakpoint="Breakpoint.None" Class="mt-2" Style="max-height:22rem;overflow:auto"
+              RowClassFunc="@((r, _) => r.Id == form?.Id ? "mud-selected-item" : "")"
               OnRowClick="@((TableRowClickEventArgs<PurchaseRequestSummary> e) => OpenAsync(e.Item!.Id))">
         <HeaderContent><MudTh>เลขที่</MudTh><MudTh>วันที่ขอซื้อ</MudTh><MudTh>แผนก</MudTh><MudTh>รายการ</MudTh><MudTh>อนุมัติ</MudTh><MudTh>ใบสั่งซื้อ</MudTh></HeaderContent>
         <RowTemplate>
-            <MudTd>@context.RequestNo</MudTd>
+            <MudTd><HighlightText Text="@context.RequestNo" Term="@view.Term" /></MudTd>
             <MudTd>@ThaiDate.Format(context.RequestDate)</MudTd>
             <MudTd>@DepartmentName(context.DepartmentId)</MudTd>
             <MudTd>@context.LineCount</MudTd>
@@ -54,6 +55,8 @@
         </RowTemplate>
         <NoRecordsContent><MudText>ไม่พบใบขอซื้อ</MudText></NoRecordsContent>
     </MudTable>
+        </ChildContent>
+    </DocumentSearch>
 </MudPaper>
 
 @if (form is not null)
@@ -137,15 +140,12 @@
 <MudButton Href="@PurchMenu.HrefOf(3)" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mt-4">กลับเมนูเดิม</MudButton>
 
 @code {
-    private string? search;
-    private IReadOnlyList<PurchaseRequestSummary> found = [];
     private IReadOnlyList<DepartmentDto> departments = [];
     private IReadOnlyList<PurchasingLocationDto> locations = [];
     private IReadOnlyList<string> reasons = [];
     private IReadOnlyList<string> notes = [];
     private RequestForm? form;
     private bool busy;
-    private bool onlyUnapproved;
     private PendingApprovalCount pending = new(0, 0);
 
     private List<LineForm> Unapproved => form?.Lines.Where(l => l.Saved is { NeedsApproval: true }).ToList() ?? [];
@@ -156,24 +156,33 @@
         locations = await Services.RunAsync<RequestSetupDirectory, IReadOnlyList<PurchasingLocationDto>>(d => d.GetLocationsAsync());
         reasons = await Services.RunAsync<RequestSetupDirectory, IReadOnlyList<string>>(d => d.GetReasonsAsync());
         notes = await Services.RunAsync<RequestSetupDirectory, IReadOnlyList<string>>(d => d.GetNotesAsync());
-        await SearchAsync();
+        pending = await Services.RunAsync<PurchaseRequestDirectory, PendingApprovalCount>(d => d.CountPendingApprovalAsync());
     }
 
     private string DepartmentName(int id) => departments.FirstOrDefault(d => d.Id == id)?.Name ?? "";
 
+    private enum Browse { Waiting, Unapproved, All }
+
+    /// <summary>What the list shows with no text: ค้างสั่งซื้อ (as it opens), ยังไม่อนุมัติ, or every request (แสดงทั้งหมด).</summary>
+    private Browse browse = Browse.Waiting;
+    private DocumentSearch<PurchaseRequestSummary>? finder;
+
+    private string? BrowseCaption => browse switch { Browse.Waiting => "ค้างสั่งซื้อ", Browse.Unapproved => "ยังไม่อนุมัติ", _ => null };
+
+    private Task<PagedResult<PurchaseRequestSummary>> SearchPageAsync(string? text, bool all, int take)
+        => Services.RunAsync<PurchaseRequestDirectory, PagedResult<PurchaseRequestSummary>>(d => d.SearchPageAsync(text, take,
+            waitingOnly: text is null && browse == Browse.Waiting, needsApprovalOnly: text is null && browse == Browse.Unapproved));
+
     private async Task SearchAsync()
     {
-        var browsing = string.IsNullOrWhiteSpace(search);
-        found = await Services.RunAsync<PurchaseRequestDirectory, IReadOnlyList<PurchaseRequestSummary>>(
-            d => d.SearchAsync(search, waitingOnly: browsing && !onlyUnapproved, needsApprovalOnly: browsing && onlyUnapproved));
+        if (finder is not null) await finder.RefreshAsync();
         pending = await Services.RunAsync<PurchaseRequestDirectory, PendingApprovalCount>(d => d.CountPendingApprovalAsync());
     }
 
     private async Task ShowAsync(bool unapproved)
     {
-        onlyUnapproved = unapproved;
-        search = null;
-        await SearchAsync();
+        browse = unapproved ? Browse.Unapproved : Browse.Waiting;
+        if (finder is not null) await finder.ShowAllFromPageAsync();
     }
 
     private Task ApproveAsync(IReadOnlyList<LineForm> lines)

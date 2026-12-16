@@ -16,11 +16,8 @@
 <h1 class="mb-4">ประวัติใบ ORDER</h1>
 
 <MudPaper Class="pa-4 mb-4" Outlined="true">
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-        <MudTextField @bind-Value="orderNo" Label="เลขที่ ORDER" Immediate="true" OnKeyUp="@(e => e.Key == "Enter" ? SearchAsync() : Task.CompletedTask)"
-                      Style="max-width:20rem" />
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SearchAsync" Disabled="busy" StartIcon="@Icons.Material.Filled.Search">ดูประวัติ</MudButton>
-    </MudStack>
+    @* เลือก ORDER: พิมพ์บางส่วน หรือแสดงทั้งหมด แล้วกดแถวเพื่อดูประวัติ (แก้ไข 16/12/2569) *@
+    <OrderNumberFinder InitialText="@No" Picked="@(o => ShowAsync(o.OrderNo))" InitialFound="@(o => ShowAsync(o.OrderNo))" />
 </MudPaper>
 
 @if (shownNo is not null && entries is not null)
@@ -97,11 +94,12 @@
     {
         var users = await Services.RunAsync<Lockte.Web.Accounts.UserAdminService, IReadOnlyList<UserSummary>>(s => s.ListAsync());
         userNames = users.ToDictionary(u => u.UserName, u => u.DisplayName, StringComparer.OrdinalIgnoreCase);
-        if (!string.IsNullOrWhiteSpace(No))
-        {
-            orderNo = No;
-            await SearchAsync();
-        }
+    }
+
+    private async Task ShowAsync(string number)
+    {
+        orderNo = number;
+        await SearchAsync();
     }
 
     private async Task SearchAsync()

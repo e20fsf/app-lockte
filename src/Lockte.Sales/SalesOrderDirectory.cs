@@ -1,3 +1,4 @@
+using Lockte.SharedKernel;
 using Lockte.Sales.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -120,6 +121,29 @@ public sealed class SalesOrderDirectory(SalesDbContext db, IProductLookup? produ
         return await query.OrderBy(o => o.OrderNo).Take(max).Select(o => new SalesOrderListItem(o.Id, o.OrderNo, o.OrderDate, o.Customer.Code, o.CustomerName,
             search.Side == OrderSide.Outstanding ? o.Lines.Count(l => l.OutstandingQuantity != 0) : o.Lines.Count(l => l.ReceivedQuantity != null),
             search.Side == OrderSide.Outstanding ? o.Lines.Sum(l => l.OutstandingAmount ?? 0) : o.Lines.Sum(l => l.ReceivedAmount ?? 0))).ToListAsync();
+    }
+
+    /// <summary>
+    /// ช่องค้นเลขที่ ORDER (แก้ไข 16/12/2569): the orders of one side (or every order when <paramref name="side"/> is null) whose number
+    /// contains <paramref name="number"/> — the ones that start with it first, then the newest number — or, with no number, every
+    /// one, newest first (วันที่ ORDER, then เลขที่); the first <paramref name="take"/> and how many there are.
+    /// </summary>
+    public async Task<PagedResult<SalesOrderListItem>> SearchPageAsync(OrderSide? side, string? number, int take)
+    {
+        var typed = number?.Trim();
+        var query = db.SalesOrders.AsNoTracking().AsQueryable();
+        if (side == OrderSide.Outstanding) query = query.Where(o => o.Lines.Any(l => l.OutstandingQuantity != 0));
+        else if (side == OrderSide.History) query = query.Where(o => o.Lines.Any(l => l.ReceivedQuantity != null));
+        if (!string.IsNullOrEmpty(typed)) query = query.Where(o => o.OrderNo.Contains(typed));
+        var total = await query.CountAsync();
+        var ordered = string.IsNullOrEmpty(typed)
+            ? query.OrderByDescending(o => o.OrderDate).ThenByDescending(o => o.OrderNo)
+            : query.OrderBy(o => o.OrderNo.StartsWith(typed) ? 0 : 1).ThenByDescending(o => o.OrderNo);
+        var items = await ordered.Take(take).Select(o => new SalesOrderListItem(o.Id, o.OrderNo, o.OrderDate, o.Customer.Code, o.CustomerName,
+            side == OrderSide.Outstanding ? o.Lines.Count(l => l.OutstandingQuantity != 0) : side == OrderSide.History ? o.Lines.Count(l => l.ReceivedQuantity != null) : o.Lines.Count,
+            side == OrderSide.Outstanding ? o.Lines.Sum(l => l.OutstandingAmount ?? 0) : side == OrderSide.History ? o.Lines.Sum(l => l.ReceivedAmount ?? 0)
+                : o.Lines.Sum(l => l.ReceivedAmount ?? l.OutstandingAmount ?? 0))).ToListAsync();
+        return new PagedResult<SalesOrderListItem>(items, total);
     }
 
     public async Task<bool> NumberExistsAsync(string orderNo) => await db.SalesOrders.AnyAsync(o => o.OrderNo == orderNo.Trim());

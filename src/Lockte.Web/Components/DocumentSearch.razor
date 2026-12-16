@@ -1,0 +1,135 @@
+@using Lockte.SharedKernel
+@typeparam TItem
+
+@* ช่องค้นเลขที่เอกสาร (แก้ไข 16/12/2569) — the one search bar of the "find a document by its number" menus: typing part of the
+   number lists the matching ones as soon as typing pauses (or on Enter / ค้นหา); "แสดงทั้งหมด" clears the text and lists every
+   document, newest first. Either way 50 at a time, with "แสดงเพิ่มอีก 50". The page draws the rows (ChildContent gets the items
+   and the term searched, to highlight it); a row click is the page's own. *@
+<MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+    <MudTextField T="string" @bind-Value="text" Label="@Label" Style="@($"max-width:{Width}")" Clearable="true"
+                  Immediate="true" DebounceInterval="400" OnDebounceIntervalElapsed="@(_ => SearchAsync())" MaxLength="MaxLength ?? 524288"
+                  OnKeyDown="@(e => e.Key == "Enter" ? SearchAsync() : Task.CompletedTask)" OnClearButtonClick="@(_ => SearchAsync())" />
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SearchAsync" StartIcon="@Icons.Material.Filled.Search">ค้นหา</MudButton>
+    <MudButton Variant="@(AllShown ? Variant.Filled : Variant.Outlined)" Color="@(AllShown ? Color.Default : Color.Primary)" OnClick="ShowAllClickedAsync"
+               StartIcon="@Icons.Material.Filled.List">แสดงทั้งหมด</MudButton>
+    @Actions
+</MudStack>
+@if (result is not null)
+{
+    <MudText Typo="Typo.caption" Class="d-block mt-2 document-search-count">@CountText</MudText>
+    @ChildContent?.Invoke(new DocumentSearchView<TItem>(result.Items, term))
+    @if (result.Items.Count < result.Total)
+    {
+        <div class="d-flex justify-center mt-2">
+            <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="MoreAsync" StartIcon="@Icons.Material.Filled.ExpandMore" Disabled="busy">
+                แสดงเพิ่มอีก @Math.Min(PageSize, result.Total - result.Items.Count)
+            </MudButton>
+        </div>
+    }
+}
+
+@code {
+    /// <summary>The search: the text typed (null for "แสดงทั้งหมด"), whether it is "แสดงทั้งหมด", and how many to return.</summary>
+    [Parameter, EditorRequired] public Func<string?, bool, int, Task<PagedResult<TItem>>> Search { get; set; } = default!;
+    [Parameter] public RenderFragment<DocumentSearchView<TItem>>? ChildContent { get; set; }
+    /// <summary>More buttons on the bar (e.g. ออกใบใหม่).</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+    [Parameter] public string Label { get; set; } = "เลขที่ (บางส่วนก็ได้)";
+    [Parameter] public string Width { get; set; } = "18rem";
+    [Parameter] public int? MaxLength { get; set; }
+    /// <summary>What the documents are called in the count ("ใบ").</summary>
+    [Parameter] public string Unit { get; set; } = "ใบ";
+    /// <summary>List at once when the page opens: true = everything (as แสดงทั้งหมด), false = nothing until searched.</summary>
+    [Parameter] public bool ShowAllOnStart { get; set; }
+    [Parameter] public int PageSize { get; set; } = 50;
+    /// <summary>Text to search for when the page opens (e.g. a number passed in the address).</summary>
+    [Parameter] public string? InitialText { get; set; }
+    /// <summary>After each new search or แสดงทั้งหมด (not after แสดงเพิ่ม or <see cref="RefreshAsync"/>): what is listed now.</summary>
+    [Parameter] public EventCallback<DocumentSearchView<TItem>> Searched { get; set; }
+    /// <summary>
+    /// A page whose list with no text is narrower than everything (ใบขอซื้อ: ค้างสั่งซื้อ / ยังไม่อนุมัติ): what that list is called in the
+    /// count instead of "ทั้งหมด". Null = the list with no text is every document.
+    /// </summary>
+    [Parameter] public string? BrowseCaption { get; set; }
+    /// <summary>The แสดงทั้งหมด button was pressed (before listing): such a page widens its list to everything here.</summary>
+    [Parameter] public EventCallback ShowAllClicked { get; set; }
+
+    private string? text;
+    private string? term;
+    private bool showingAll;
+    private bool busy;
+    private int take;
+    private int version;
+    private PagedResult<TItem>? result;
+
+    /// <summary>What is listed now.</summary>
+    public IReadOnlyList<TItem> Items => result?.Items ?? [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(InitialText)) { text = InitialText.Trim(); await SearchAsync(); }
+        else if (ShowAllOnStart) await ShowAllAsync();
+    }
+
+    /// <summary>Lists every document, as the แสดงทั้งหมด button.</summary>
+    public Task ShowAllFromPageAsync() => ShowAllAsync();
+
+    private bool AllShown => showingAll && BrowseCaption is null;
+
+    private string CountText => result is null ? "" : showingAll
+        ? result.Total == 0 ? $"ไม่มี{Unit}" + (BrowseCaption is null ? "" : $" ({BrowseCaption})") : $"{BrowseCaption ?? "ทั้งหมด"} {result.Total:N0} {Unit} · แสดง 1–{result.Items.Count:N0}"
+        : result.Total == 0 ? $"ไม่พบ{Unit}ที่มี \"{term}\"" : $"พบ {result.Total:N0} {Unit}" + (result.Items.Count < result.Total ? $" · แสดง 1–{result.Items.Count:N0}" : "");
+
+    private async Task SearchAsync()
+    {
+        var typed = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+        if (typed is null) { await ShowAllAsync(); return; }
+        showingAll = false;
+        term = typed;
+        take = PageSize;
+        await LoadAsync();
+        await NotifyAsync();
+    }
+
+    private async Task ShowAllAsync()
+    {
+        text = null;
+        term = null;
+        showingAll = true;
+        take = PageSize;
+        await LoadAsync();
+        await NotifyAsync();
+    }
+
+    private Task NotifyAsync() => result is not null && Searched.HasDelegate ? Searched.InvokeAsync(new DocumentSearchView<TItem>(result.Items, term)) : Task.CompletedTask;
+
+    private async Task ShowAllClickedAsync()
+    {
+        if (ShowAllClicked.HasDelegate) await ShowAllClicked.InvokeAsync();
+        await ShowAllAsync();
+    }
+
+    private async Task MoreAsync()
+    {
+        take += PageSize;
+        await LoadAsync();
+    }
+
+    /// <summary>Lists again what is shown (after a save or a delete), keeping how many are shown.</summary>
+    public Task RefreshAsync() => result is null ? Task.CompletedTask : LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var mine = ++version;
+        busy = true;
+        try
+        {
+            var found = await Search(term, showingAll, take);
+            if (mine == version) result = found; // a newer search was started meanwhile: drop this one
+        }
+        finally
+        {
+            if (mine == version) busy = false;
+        }
+    }
+}

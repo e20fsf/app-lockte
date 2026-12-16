@@ -16,31 +16,23 @@
 <h1 class="mb-4">@Title</h1>
 
 <MudPaper Class="pa-4" Outlined="true">
-    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-        @if (Mode == "date")
-        {
-            <MudDatePicker Editable="true" @bind-Date="searchDate" Label="วันที่ผลิต" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:14rem" />
-        }
-        else
-        {
-            <MudTextField @bind-Value="searchNumber" Label="เลขที่ใบรายงาน" Style="max-width:14rem" Clearable="true" />
-        }
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="FindAsync" StartIcon="@Icons.Material.Filled.Search">ค้นหา</MudButton>
-    </MudStack>
-    @if (found is not null)
+    @if (Mode == "date")
     {
-        <MudTable Items="found" Dense="true" Hover="true" Class="mt-3" T="ProductionReportSummary" Breakpoint="Breakpoint.None"
-                  OnRowClick="@((TableRowClickEventArgs<ProductionReportSummary> e) => OpenAsync(e.Item!.Id))">
-            <HeaderContent><MudTh>เลขที่</MudTh><MudTh>แผนก</MudTh><MudTh>วันที่</MudTh><MudTh>บรรทัด</MudTh><MudTh>สต็อก</MudTh></HeaderContent>
-            <RowTemplate>
-                <MudTd>@context.ReportNo</MudTd>
-                <MudTd>@context.DepartmentName</MudTd>
-                <MudTd>@(context.ReportDate is { } d ? ThaiDate.Format(d) : "")</MudTd>
-                <MudTd>@context.Lines</MudTd>
-                <MudTd>@(context.StockedAt is null ? "ยังไม่โอน" : "เข้าสต็อกแล้ว")</MudTd>
-            </RowTemplate>
-            <NoRecordsContent><MudText>ไม่พบใบรายงาน</MudText></NoRecordsContent>
-        </MudTable>
+        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+            <MudDatePicker Editable="true" @bind-Date="searchDate" Label="วันที่ผลิต" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:14rem" />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="FindAsync" StartIcon="@Icons.Material.Filled.Search">ค้นหา</MudButton>
+        </MudStack>
+        @if (found is not null)
+        {
+            @ReportTable(new DocumentSearchView<ProductionReportSummary>(found, null))
+        }
+    }
+    else
+    {
+        @* ช่องค้นเลขที่ใบรายงาน: พิมพ์บางส่วน หรือแสดงทั้งหมด ทีละ 50 ใบ (แก้ไข 16/12/2569) *@
+        <DocumentSearch @ref="finder" TItem="ProductionReportSummary" Label="เลขที่ใบรายงาน (บางส่วนก็ได้)" Search="SearchNumberAsync" Searched="NumberSearchedAsync">
+            @ReportTable(context)
+        </DocumentSearch>
     }
 </MudPaper>
 
@@ -122,7 +114,6 @@
 
     private string Title => Mode == "date" ? "แก้ไขผลผลิตตามวันที่" : "แก้ไขผลผลิตตามเลขที่ใบรายงาน";
 
-    private string? searchNumber;
     private DateTime? searchDate = DateTime.Today;
     private IReadOnlyList<ProductionReportSummary>? found;
     private ProductionReportDto? report;
@@ -150,11 +141,49 @@
         report = null;
     }
 
+    private DocumentSearch<ProductionReportSummary>? finder;
+
+    /// <summary>What the list shows now, whichever way it was found.</summary>
+    private IReadOnlyList<ProductionReportSummary> Listed => Mode == "date" ? found ?? [] : finder?.Items ?? [];
+
+    private RenderFragment ReportTable(DocumentSearchView<ProductionReportSummary> view) => __builder =>
+    {
+        <MudTable Items="view.Items" Dense="true" Hover="true" Class="mt-2" T="ProductionReportSummary" Breakpoint="Breakpoint.None" Style="max-height:22rem;overflow:auto"
+                  RowClassFunc="@((r, _) => r.Id == report?.Id ? "mud-selected-item" : "")"
+                  OnRowClick="@((TableRowClickEventArgs<ProductionReportSummary> e) => OpenAsync(e.Item!.Id))">
+            <HeaderContent><MudTh>เลขที่</MudTh><MudTh>แผนก</MudTh><MudTh>วันที่</MudTh><MudTh>บรรทัด</MudTh><MudTh>สต็อก</MudTh></HeaderContent>
+            <RowTemplate>
+                <MudTd><HighlightText Text="@context.ReportNo" Term="@view.Term" /></MudTd>
+                <MudTd>@context.DepartmentName</MudTd>
+                <MudTd>@(context.ReportDate is { } d ? ThaiDate.Format(d) : "")</MudTd>
+                <MudTd>@context.Lines</MudTd>
+                <MudTd>@(context.StockedAt is null ? "ยังไม่โอน" : "เข้าสต็อกแล้ว")</MudTd>
+            </RowTemplate>
+            <NoRecordsContent><MudText>ไม่พบใบรายงาน</MudText></NoRecordsContent>
+        </MudTable>
+    };
+
+    private Task<PagedResult<ProductionReportSummary>> SearchNumberAsync(string? text, bool all, int take)
+        => Services.RunAsync<ProductionReportDirectory, PagedResult<ProductionReportSummary>>(r => r.SearchPageAsync(text, take));
+
+    /// <summary>A number typed that finds one report opens it (as before); แสดงทั้งหมด opens none.</summary>
+    private async Task NumberSearchedAsync(DocumentSearchView<ProductionReportSummary> view)
+    {
+        report = null;
+        if (view.Term is not null && view.Items.Count == 1) await OpenAsync(view.Items[0].Id);
+    }
+
     private async Task FindAsync()
     {
         report = null;
-        var (number, date) = Mode == "date" ? ((string?)null, searchDate is { } d ? DateOnly.FromDateTime(d) : (DateOnly?)null) : (searchNumber, (DateOnly?)null);
-        found = await Services.RunAsync<ProductionReportDirectory, IReadOnlyList<ProductionReportSummary>>(r => r.SearchAsync(number, date));
+        if (Mode != "date")
+        {
+            if (finder is not null) await finder.RefreshAsync();
+            if (Listed.Count == 1) await OpenAsync(Listed[0].Id);
+            return;
+        }
+        var date = searchDate is { } d ? DateOnly.FromDateTime(d) : (DateOnly?)null;
+        found = await Services.RunAsync<ProductionReportDirectory, IReadOnlyList<ProductionReportSummary>>(r => r.SearchAsync(null, date));
         if (found.Count == 1) await OpenAsync(found[0].Id);
     }
 
@@ -238,7 +267,7 @@
             if (!await PersistAsync(rows.Where(r => r != row))) return;
             Snackbar.Add("ลบบรรทัดแล้ว", Severity.Success);
             await FindAsync();
-            if (found is { Count: > 0 } && found.Any(f => f.Id == report?.Id)) await OpenAsync(report!.Id);
+            if (Listed.Any(f => f.Id == report?.Id)) await OpenAsync(report!.Id);
             else report = null;
         }
         catch (ConcurrencyConflictException ex)

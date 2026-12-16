@@ -385,6 +385,22 @@ public sealed class PurchaseOrderDirectory(PurchDbContext db)
     /// <summary>
     /// ใบสั่งซื้อที่เลขที่มี <paramref name="text"/> (ว่าง = ทั้งหมด), the highest number first (SCR-07/09: there is no number register), at most <paramref name="max"/>.
     /// </summary>
+    /// <summary>
+    /// ช่องค้นเลขที่ใบสั่งซื้อ (แก้ไข 16/12/2569): as <see cref="SearchAsync"/> — those that start with the text first — with how many
+    /// there are; no text = every order, the newest number first.
+    /// </summary>
+    public async Task<PagedResult<PurchaseOrderSummary>> SearchPageAsync(string? text, int take)
+    {
+        var term = text?.Trim();
+        var query = db.PurchaseOrders.AsNoTracking().Where(o => string.IsNullOrEmpty(term) || o.OrderNo.Contains(term));
+        var total = await query.CountAsync();
+        var ordered = string.IsNullOrEmpty(term)
+            ? query.OrderByDescending(o => (o.OrderNo + "-").IndexOf("-")).ThenByDescending(o => o.OrderNo)
+            : query.OrderBy(o => o.OrderNo.StartsWith(term) ? 0 : 1).ThenByDescending(o => (o.OrderNo + "-").IndexOf("-")).ThenByDescending(o => o.OrderNo);
+        var items = await ordered.Take(take).Select(o => new PurchaseOrderSummary(o.Id, o.OrderNo, o.OrderDate, o.SupplierName, o.Lines.Count, o.Total)).ToListAsync();
+        return new PagedResult<PurchaseOrderSummary>(items, total);
+    }
+
     public async Task<IReadOnlyList<PurchaseOrderSummary>> SearchAsync(string? text = null, int max = 100)
     {
         var term = text?.Trim();

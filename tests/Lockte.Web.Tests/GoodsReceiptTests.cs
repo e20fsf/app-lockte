@@ -348,4 +348,21 @@ public sealed class GoodsReceiptTests(LocalDbFixture db)
         Assert.Equal(("ชื่อที่ QA แก้", "ถัง", supplier), (edited.MaterialName, edited.Unit, edited.SupplierId));
         Assert.Contains("ไม่พบผู้ขายที่เลือก", (await AsAsync(s => s.Get<GoodsReceiptRegistry>().SaveQaAsync(new GoodsReceiptQaUpdate(edited.Id, edited.RowVersion, null, false, null, null, SupplierId: int.MaxValue)))).Errors);
     }
+
+    [Fact] // แก้ไข 16/12/2569: ช่องค้นเลขที่ใบสั่งซื้อ/ใบขอซื้อ — บางส่วนก็ได้ หรือแสดงทั้งหมด พร้อมจำนวนทั้งหมด
+    public async Task The_purchase_finders_list_part_matches_or_everything_with_the_total()
+    {
+        var (_, _, _, no) = await OrderAsync(10, 2m, main: true);
+
+        var typed = await AsAsync(s => s.Get<PurchaseOrderDirectory>().SearchPageAsync(no[2..], 50));
+        Assert.Equal(1, typed.Total);
+        Assert.Equal(no, typed.Items.Single().OrderNo);
+        var all = await AsAsync(s => s.Get<PurchaseOrderDirectory>().SearchPageAsync(null, 2));
+        Assert.True(all.Total >= 1 && all.Items.Count == Math.Min(2, all.Total));
+
+        var requests = await AsAsync(s => s.Get<PurchaseRequestDirectory>().SearchPageAsync(null, 2));
+        var waiting = await AsAsync(s => s.Get<PurchaseRequestDirectory>().SearchPageAsync(null, 2, waitingOnly: true));
+        Assert.True(requests.Total >= 1 && requests.Items.Count == Math.Min(2, requests.Total));
+        Assert.True(waiting.Total <= requests.Total); // the request above was ordered in full: in all, not necessarily in ค้างสั่งซื้อ
+    }
 }

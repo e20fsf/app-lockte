@@ -17,10 +17,11 @@
 
 <MudPaper Class="pa-4" Outlined="true">
     <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-        <MudAutocomplete T="string" Value="orderNo" ValueChanged="OpenAsync" Label="เลือกใบ ORDER ที่ต้องการ (เลขที่)" SearchFunc="SearchNumbersAsync"
-                         Clearable="true" ResetValueOnEmptyText="true" MaxItems="100" Style="min-width:20rem" />
         <MudText Typo="Typo.body2">มี @pending บรรทัดที่กรอกจำนวนส่งไว้ในทุกใบ — "บันทึก" จะประมวลผลทั้งหมด</MudText>
     </MudStack>
+    @* เลือกใบ ORDER ที่ค้างส่ง: พิมพ์บางส่วน หรือแสดงทั้งหมด แล้วกดแถว (แก้ไข 16/12/2569) *@
+    <OrderNumberFinder @ref="finder" Side="OrderSide.Outstanding" Label="เลือกใบ ORDER ที่ต้องการ (เลขที่ บางส่วนก็ได้)" SelectedId="openId"
+                       Picked="@(o => { openId = o.Id; return OpenAsync(o.OrderNo); })" />
 </MudPaper>
 
 <MudPaper Class="pa-4 mt-4" Outlined="true">
@@ -65,8 +66,8 @@
 
     private async Task CountAsync() => pending = await Services.RunAsync<SalesDeliveryDirectory, int>(d => d.CountPendingAsync());
 
-    private async Task<IEnumerable<string>> SearchNumbersAsync(string? text, CancellationToken _)
-        => await Services.RunAsync<SalesDeliveryDirectory, IReadOnlyList<string>>(d => d.BackorderNumbersAsync(text));
+    private OrderNumberFinder? finder;
+    private int? openId;
 
     private async Task OpenAsync(string? number)
     {
@@ -125,6 +126,7 @@
             var result = await Services.RunAsync<SalesDeliveryRegistry, DeliverySaveResult>(r => r.SaveAsync());
             Snackbar.Add($"บันทึกการส่งแล้ว {result.Total} บรรทัด (ส่งครบ {result.Complete}, ส่งไม่ครบ {result.Partial}" + (result.Zero > 0 ? $", จำนวน 0 ไม่บันทึก {result.Zero}" : "") + ")", Severity.Success);
             await ReloadAsync();
+            if (finder is not null) await finder.RefreshAsync(); // an order sent in full leaves the list
         }
         finally
         {

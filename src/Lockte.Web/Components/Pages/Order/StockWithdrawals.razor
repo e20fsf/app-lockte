@@ -15,14 +15,28 @@
 <h1 class="mb-4">เบิกเพื่อผลิต</h1>
 
 <MudPaper Class="pa-4" Outlined="true">
-    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-        <MudAutocomplete T="string" Value="editing" ValueChanged="OpenAsync" Label="แก้ไขใบเบิก — เลือกเลขที่ใบเบิก" SearchFunc="SearchSlipsAsync" Clearable="true"
-                         ResetValueOnEmptyText="true" MaxItems="100" Style="min-width:20rem" />
-        @if (editing is not null)
-        {
-            <MudText Typo="Typo.body2">กำลังแก้ใบเบิกเลขที่ @editing — ล้างจำนวนเพื่อลบบรรทัด</MudText>
-        }
-    </MudStack>
+    @* แก้ไขใบเบิก — เลือกเลขที่: พิมพ์บางส่วน หรือแสดงทั้งหมด แล้วกดแถว (แก้ไข 16/12/2569) *@
+    <DocumentSearch @ref="slipFinder" TItem="WithdrawalSlipSummary" Label="แก้ไขใบเบิก — เลขที่ใบเบิก (บางส่วนก็ได้)" Search="SearchSlipsAsync" Context="slips">
+        <MudTable Items="slips.Items" Dense="true" Hover="true" Class="mt-2" T="WithdrawalSlipSummary" Breakpoint="Breakpoint.None" Style="max-height:18rem;overflow:auto"
+                  RowClassFunc="@((w, _) => w.DocumentNo == editing ? "mud-selected-item" : "")"
+                  OnRowClick="@((TableRowClickEventArgs<WithdrawalSlipSummary> e) => OpenAsync(e.Item!.DocumentNo))">
+            <HeaderContent><MudTh>เลขที่ใบเบิก</MudTh><MudTh>วันที่</MudTh><MudTh Style="text-align:right">บรรทัด</MudTh><MudTh Style="text-align:right">จำนวนรวม</MudTh></HeaderContent>
+            <RowTemplate>
+                <MudTd><HighlightText Text="@context.DocumentNo" Term="@slips.Term" /></MudTd>
+                <MudTd>@(context.Date is { } sd ? ThaiDate.Format(sd) : "")</MudTd>
+                <MudTd Style="text-align:right">@context.Lines</MudTd>
+                <MudTd Style="text-align:right">@context.Quantity.ToString("#,0.####")</MudTd>
+            </RowTemplate>
+            <NoRecordsContent><MudText>ไม่พบใบเบิก</MudText></NoRecordsContent>
+        </MudTable>
+    </DocumentSearch>
+    @if (editing is not null)
+    {
+        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mt-2">
+            <MudText Typo="Typo.body2">กำลังแก้ใบเบิกเลขที่ <b>@editing</b> — ล้างจำนวนเพื่อลบบรรทัด</MudText>
+            <MudButton Size="Size.Small" OnClick="NewSlip" StartIcon="@Icons.Material.Filled.Add">เริ่มใบใหม่</MudButton>
+        </MudStack>
+    }
 </MudPaper>
 
 <MudPaper Class="pa-4 mt-4" Outlined="true">
@@ -91,8 +105,10 @@
 
     private void AddRow() => rows.Add(new Row { LineNo = rows.Count + 1 });
 
-    private async Task<IEnumerable<string>> SearchSlipsAsync(string? text, CancellationToken _)
-        => await Services.RunAsync<StockWithdrawalDirectory, IReadOnlyList<string>>(d => d.GetSlipNumbersAsync(text));
+    private DocumentSearch<WithdrawalSlipSummary>? slipFinder;
+
+    private Task<PagedResult<WithdrawalSlipSummary>> SearchSlipsAsync(string? text, bool all, int take)
+        => Services.RunAsync<StockWithdrawalDirectory, PagedResult<WithdrawalSlipSummary>>(d => d.SlipPageAsync(text, take));
 
     private async Task<IEnumerable<ProductListItem>> SearchProductAsync(string? text, CancellationToken _)
         => await Services.RunAsync<ProductDirectory, IReadOnlyList<ProductListItem>>(d => d.SearchAsync(text, null, 30));
@@ -129,6 +145,7 @@
             if (!result.Succeeded) return;
             Snackbar.Add($"บันทึกใบเบิกเลขที่ {number} แล้ว", Severity.Success);
             NewSlip();
+            if (slipFinder is not null) await slipFinder.RefreshAsync();
         }
         catch (ConcurrencyConflictException ex)
         {
