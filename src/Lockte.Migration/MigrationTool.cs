@@ -20,7 +20,7 @@ namespace Lockte.Migration;
 /// <c>employee</c>); run it after the employee program's migration on the same database.
 /// </summary>
 public sealed record MigrationOptions(string SourceFile, string ConnectionString, string? CodeMapFile, string OutputFolder, string Program = MigrationOptions.EmployeeProgram, bool RemoveStockDuplicates = false,
-    string? EmployeeFile = null, string? OrderFile = null, string? QaDefinitionsFolder = null, string? BaselineFolder = null, DateOnly? CutDate = null, DateOnly? PeriodFrom = null, bool Calculate = false, string? JigImagesFolder = null, string? CashFile = null)
+    string? EmployeeFile = null, string? OrderFile = null, string? QaDefinitionsFolder = null, string? BaselineFolder = null, DateOnly? CutDate = null, DateOnly? PeriodFrom = null, bool Calculate = false, string? JigImagesFolder = null, string? CashFile = null, bool Replace = false)
 {
     public const string EmployeeProgram = "employee";
     public const string OrderProgram = "order";
@@ -33,6 +33,8 @@ public sealed record MigrationOptions(string SourceFile, string ConnectionString
     /// <summary>The history of <c>วัตถุดิบ.accdb</c> (#268 ผลประเมินผู้ขาย; documents and stock book in #266, #267), run after <see cref="PurchMasterProgram"/>.</summary>
     public const string PurchHistoryProgram = "purch-history";
     public const string QaSpecProgram = "qa-spec";
+    /// <summary>The pictures of the parts (from <c>tools/qa-spec-images</c>) onto the QA specs of the same name; changes nothing else, so it runs on a database in use.</summary>
+    public const string QaSpecImagesProgram = "qa-spec-images";
     /// <summary>Both programs (and the QA specs) in one run, with one report.</summary>
     public const string AllProgram = "all";
     /// <summary>Sets the go-live flag on the database: the tool will not run on it again.</summary>
@@ -64,6 +66,7 @@ public sealed record MigrationOptions(string SourceFile, string ConnectionString
                          --out <folder> [--map <code-map.csv>] [--program employee|order|qa-spec] [--remove-stock-duplicates yes]
           ลบข้อมูลหลักและประวัติในฐานข้อมูล <database> แล้วโหลดใหม่จากสำเนาของไฟล์ต้นทาง (ไฟล์ต้นทางไม่ถูกแก้)
           --program qa-spec = สกัดสเปคตรวจ QA จากโฟลเดอร์นิยามรายงานที่กู้ไว้ (--source เป็นโฟลเดอร์ reports_decompiled; ผลอยู่ในฐานข้อมูลและ <folder> เท่านั้น ห้าม commit)
+          --program qa-spec-images = ใส่รูปชิ้นงานให้สเปคตรวจ QA ที่ชื่อตรงกับรายงาน (--source เป็นโฟลเดอร์จาก tools/qa-spec-images) ไม่ลบอะไร · สเปคที่มีรูปแล้วคงรูปเดิม เว้นแต่ --replace yes
           --program order = ย้ายข้อมูลหลักของ ผลผลิตและORDER.accdb (รันหลังย้ายข้อมูลโปรแกรมพนักงานลงฐานข้อมูลเดียวกัน)
           --program purch-history = ย้ายประวัติของ วัตถุดิบ.accdb (ผลประเมินผู้ขาย) หลัง purch-master บนฐานข้อมูลเดียวกัน; จับคู่ชื่อผู้ขาย→รหัสด้วยชื่อ หรือ kind supplier-name ในตารางจับคู่ (ตารางนี้มีชื่อจริง เก็บนอก git)
           --program calib = ย้ายข้อมูลหลักของ สอบเทียบ.accdb: เครื่องมือวัด 6 ชนิดและบริษัทที่สอบเทียบ (--map ใช้ kind calib-department, calibrator, calib-date; ไฟล์จับคู่ผู้สอบเทียบเก็บนอก git) · --jig-images <โฟลเดอร์จาก tools/calib-jig-images> โหลดรูป JIG ต่อท้าย
@@ -92,8 +95,8 @@ public sealed record MigrationOptions(string SourceFile, string ConnectionString
         }
         var connection = values.GetValueOrDefault("connection") ?? Environment.GetEnvironmentVariable(ConnectionVariable);
         var program = values.GetValueOrDefault("program") ?? EmployeeProgram;
-        if (program is not (EmployeeProgram or OrderProgram or PurchMasterProgram or PurchHistoryProgram or CalibProgram or CashProgram or CalibCompareProgram or CashCompareProgram or PurchCompareProgram or QaSpecProgram or AllProgram or MarkGoLiveProgram or CompareProgram or ComparePeriodProgram))
-            return (null, $"--program ต้องเป็น {EmployeeProgram}, {OrderProgram}, {PurchMasterProgram}, {PurchHistoryProgram}, {CalibProgram}, {CashProgram}, {CalibCompareProgram}, {CashCompareProgram}, {PurchCompareProgram}, {QaSpecProgram}, {AllProgram}, {MarkGoLiveProgram}, {CompareProgram} หรือ {ComparePeriodProgram}");
+        if (program is not (EmployeeProgram or OrderProgram or PurchMasterProgram or PurchHistoryProgram or CalibProgram or CashProgram or CalibCompareProgram or CashCompareProgram or PurchCompareProgram or QaSpecProgram or QaSpecImagesProgram or AllProgram or MarkGoLiveProgram or CompareProgram or ComparePeriodProgram))
+            return (null, $"--program ต้องเป็น {EmployeeProgram}, {OrderProgram}, {PurchMasterProgram}, {PurchHistoryProgram}, {CalibProgram}, {CashProgram}, {CalibCompareProgram}, {CashCompareProgram}, {PurchCompareProgram}, {QaSpecProgram}, {QaSpecImagesProgram}, {AllProgram}, {MarkGoLiveProgram}, {CompareProgram} หรือ {ComparePeriodProgram}");
         var whole = program is AllProgram or MarkGoLiveProgram or CompareProgram or ComparePeriodProgram or CalibCompareProgram or CashCompareProgram or PurchCompareProgram;
         if (!whole && values.GetValueOrDefault("source") is null) return (null, "ไม่ได้ระบุ --source");
         var source = values.GetValueOrDefault("source") ?? "";
@@ -134,7 +137,8 @@ public sealed record MigrationOptions(string SourceFile, string ConnectionString
         if (program is not (CompareProgram or ComparePeriodProgram or CalibCompareProgram or CashCompareProgram or PurchCompareProgram) && !string.Equals(values.GetValueOrDefault("confirm"), database, StringComparison.OrdinalIgnoreCase))
             return (null, $"ต้องยืนยันด้วย --confirm {database} (ข้อมูลหลักในฐานข้อมูลนี้จะถูกลบแล้วโหลดใหม่)");
         return (new MigrationOptions(source, connection, values.GetValueOrDefault("map"), output, program, string.Equals(values.GetValueOrDefault("remove-stock-duplicates"), "yes", StringComparison.OrdinalIgnoreCase),
-            values.GetValueOrDefault("employee"), values.GetValueOrDefault("order"), values.GetValueOrDefault("qa"), values.GetValueOrDefault("baseline"), cut, periodFrom, string.Equals(values.GetValueOrDefault("calculate"), "yes", StringComparison.OrdinalIgnoreCase), values.GetValueOrDefault("jig-images"), values.GetValueOrDefault("cash")), null);
+            values.GetValueOrDefault("employee"), values.GetValueOrDefault("order"), values.GetValueOrDefault("qa"), values.GetValueOrDefault("baseline"), cut, periodFrom, string.Equals(values.GetValueOrDefault("calculate"), "yes", StringComparison.OrdinalIgnoreCase), values.GetValueOrDefault("jig-images"), values.GetValueOrDefault("cash"),
+            string.Equals(values.GetValueOrDefault("replace"), "yes", StringComparison.OrdinalIgnoreCase)), null);
     }
 }
 
@@ -149,7 +153,7 @@ public static class MigrationTool
             .AddScoped<HrDataReset>().AddScoped<OrgDataReset>().AddScoped<SalesDataReset>().AddScoped<HrHistoryImport>()
             .AddScoped<WarningMigration>().AddScoped<HrWarningImport>()
             .AddScoped<ProdDataReset>().AddScoped<OrgMachineReset>().AddScoped<OrderMasterDataMigration>()
-            .AddScoped<SalesOrderImport>().AddScoped<OrderHistoryMigration>().AddScoped<ProductionReportImport>().AddScoped<ProductionReportMigration>().AddScoped<StockImport>().AddScoped<StockMigration>().AddScoped<QaSpecImport>().AddScoped<QaSpecMigration>()
+            .AddScoped<SalesOrderImport>().AddScoped<OrderHistoryMigration>().AddScoped<ProductionReportImport>().AddScoped<ProductionReportMigration>().AddScoped<StockImport>().AddScoped<StockMigration>().AddScoped<QaSpecImport>().AddScoped<QaSpecMigration>().AddScoped<QaSpecImageMigration>()
             .AddScoped<CalibMasterImport>().AddScoped<CalibMasterDataMigration>().AddScoped<CashMasterImport>().AddScoped<CashMasterDataMigration>().AddScoped<CashExpenseLineImport>().AddScoped<CashExpenseLineMigration>().AddScoped<CashReceiptImport>().AddScoped<CashReceiptMigration>().AddScoped<PurchMasterImport>().AddScoped<PurchMasterDataMigration>().AddScoped<PurchHistoryImport>().AddScoped<PurchHistoryMigration>().AddScoped<PurchDocumentMigration>()
             .AddScoped<OrphanPayEmployeeMigration>().AddScoped<HrStubEmployeeImport>().AddScoped<PayHistoryMigration>().AddScoped<HrPayHistoryImport>();
 

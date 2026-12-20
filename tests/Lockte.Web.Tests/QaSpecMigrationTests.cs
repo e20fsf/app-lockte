@@ -228,6 +228,43 @@ public sealed class QaSpecMigrationTests(MigrationDbFixture db) : IDisposable
         Assert.Equal(2, (await AsAsync(s => s.Get<QaSpecDirectory>().GetTypesAsync())).Count);
     }
 
+    [Fact] // the pictures from tools/qa-spec-images go on the specs of the same name; one the QA put there stays; the rest is listed by name (the pictures here are fake)
+    public async Task Pictures_go_on_the_specs_of_the_same_name_and_the_rest_is_listed()
+    {
+        Standard();
+        await RunAsync();
+        byte[] png(string seed) => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, .. Encoding.UTF8.GetBytes("fake-qa-" + seed)];
+        var images = Directory.CreateDirectory(Path.Combine(work.FullName, "images", "images")).FullName;
+        File.WriteAllBytes(Path.Combine(images, "aaaa1111.png"), png("a"));
+        File.WriteAllBytes(Path.Combine(images, "bbbb2222.png"), png("b"));
+        File.WriteAllText(Path.Combine(images, "cccc3333.png"), "not a picture");
+        File.WriteAllLines(Path.Combine(work.FullName, "images", "mapping.csv"),
+            ["report,image", "ทดสอบแผ่นA1,aaaa1111.png", "ทดสอบแผ่นA2,bbbb2222.png", "ทดสอบฉีด029,cccc3333.png", "\"ทดสอบ,ไม่มี\",aaaa1111.png", "ทดสอบดึงไม่ได้,"], new UTF8Encoding(true));
+        var specs = await AsAsync(s => s.Get<QaSpecDirectory>().GetSpecsAsync());
+        int id(string name) => specs.Single(s => s.Name == name).Id;
+        await using (var scope = db.Services.CreateAsyncScope()) // the QA already put a picture on A2
+            await scope.ServiceProvider.GetRequiredService<QaSpecImport>().AttachImagesAsync([new("ทดสอบแผ่นA2", png("qa"), "image/jpeg")]);
+
+        MigrationReport report;
+        await using (var scope = db.Services.CreateAsyncScope())
+            report = await scope.ServiceProvider.GetRequiredService<QaSpecImageMigration>().RunAsync(Path.Combine(work.FullName, "images"), Path.Combine(work.FullName, "out-images"));
+
+        Assert.True(report.Balanced, string.Join("; ", report.Tables));
+        var a1 = (await AsAsync(s => s.Get<QaSpecDirectory>().GetImageAsync(id("ทดสอบแผ่นA1"))))!.Value;
+        Assert.Equal(png("a"), a1.Data); // byte arrays: by content
+        Assert.Equal("image/png", a1.ContentType);
+        var a2 = (await AsAsync(s => s.Get<QaSpecDirectory>().GetImageAsync(id("ทดสอบแผ่นA2"))))!.Value;
+        Assert.Equal(png("qa"), a2.Data);
+        Assert.Equal("image/jpeg", a2.ContentType);
+        Assert.Null(await AsAsync(s => s.Get<QaSpecDirectory>().GetImageAsync(id("ทดสอบฉีด029"))));
+        string[] listed = ["ทดสอบแผ่นA2 คงรูปเดิม", "ทดสอบฉีด029 ไม่โหลด", "ทดสอบ,ไม่มี ไม่โหลด", "ทดสอบดึงไม่ได้ ไม่มีรูป ให้ QA เพิ่มในหน้าสเปค"];
+        Assert.Equal(listed.Order(StringComparer.Ordinal), report.Exceptions.Select(e => $"{e.Key} {e.Action}").Order(StringComparer.Ordinal));
+
+        await using (var scope = db.Services.CreateAsyncScope()) // asked to replace: A2 takes the extracted one
+            await scope.ServiceProvider.GetRequiredService<QaSpecImageMigration>().RunAsync(Path.Combine(work.FullName, "images"), replace: true);
+        Assert.Equal(png("b"), (await AsAsync(s => s.Get<QaSpecDirectory>().GetImageAsync(id("ทดสอบแผ่นA2"))))!.Value.Data);
+    }
+
     [Fact] // the reader on its own: captions with quotes, nested blobs and controls other than labels
     public void The_reader_takes_the_place_and_caption_of_each_label()
     {
