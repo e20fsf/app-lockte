@@ -134,18 +134,25 @@ public static class QaSheetReader
                     && !Range.IsMatch(l.Caption!))
                 .OrderBy(l => l.Top).ThenBy(l => l.Left).ToList();
             var stop = labels.Where(l => l.Section == firstSpecification.Section && Math.Abs(l.Left - specHeader.Left) <= 250 && l.Caption!.StartsWith("หมายเหตุ", StringComparison.Ordinal)).Select(l => l.Top).DefaultIfEmpty(int.MaxValue).Min();
+            // the little labels laid over the points (+0.3 / -0.5), to the right of the column
+            var over = labels.Where(l => l.Section == firstSpecification.Section && l.Top > firstSpecification.Top && l.Left > specHeader.Left + 250 && l.Left < specHeader.Left + specHeader.Width
+                    && Regex.IsMatch(l.Caption!, @"^[+\-±]\s*\d+([.,]\d+)?$")).ToList();
+            var used = new HashSet<ReportControl>();
             var inDefects = false;
             foreach (var label in column.Where(l => l.Top < stop))
             {
                 var text = label.Caption!;
                 if (!inDefects && !Digit.IsMatch(text)) inDefects = true;
-                if (inDefects) defects.Add(text);
-                else points.Add(PointOf(text));
+                if (inDefects) { defects.Add(text); continue; }
+                // แก้ไขเว็ป6 (20/12/2569): the ± and the +x/−y the recovered text lost go back in, when the range printed after "/" agrees with them
+                var near = over.Where(o => o.Top >= label.Top - 150 && o.Top <= label.Top + 250).ToList();
+                var point = PointOf(text);
+                var (standard, took) = QaTolerance.Restore(point.Standard, near.Select(o => o.Caption!).ToList());
+                if (took) used.UnionWith(near);
+                points.Add(point with { Standard = standard });
             }
-            // the little labels laid over the points (+0.3 / -0.5), to the right of the column: kept out of the standard and listed
-            var over = labels.Where(l => l.Section == firstSpecification.Section && l.Top > firstSpecification.Top && l.Left > specHeader.Left + 250 && l.Left < specHeader.Left + specHeader.Width
-                    && Regex.IsMatch(l.Caption!, @"^[+\-±]\s*\d+([.,]\d+)?$")).Select(l => l.Caption!).ToList();
-            if (over.Count > 0) { overlays.AddRange(over); notes.Add($"มีป้ายพิกัดซ้อนบนจุดวัด {over.Count} ป้าย ({string.Join(", ", over.Distinct())}) — ไม่ได้รวมในค่ามาตรฐาน ให้ QA ตรวจ"); }
+            var left = over.Where(o => !used.Contains(o)).Select(o => o.Caption!).ToList();
+            if (left.Count > 0) { overlays.AddRange(left); notes.Add($"มีป้ายพิกัดซ้อนบนจุดวัด {left.Count} ป้าย ({string.Join(", ", left.Distinct())}) — ไม่ได้รวมในค่ามาตรฐาน ให้ QA ตรวจ"); }
             if (points.Count == 0) notes.Add("ไม่พบจุดวัด");
         }
 

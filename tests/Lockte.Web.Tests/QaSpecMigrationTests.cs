@@ -133,7 +133,7 @@ public sealed class QaSpecMigrationTests(MigrationDbFixture db) : IDisposable
 
         Assert.Equal((12, "FAKE-A"), (spec.DocumentSequence, spec.Models));
         Assert.Equal(2, spec.Points.Count);
-        Assert.Equal(("ความหนา", "3.50 mm.    0.15 mm./3.35-3.65 mm."), (spec.Points[0].Description, spec.Points[0].Standard));
+        Assert.Equal(("ความหนา", "3.50 mm.  ± 0.15 mm./3.35-3.65 mm."), (spec.Points[0].Description, spec.Points[0].Standard)); // the ± the recovered text lost (3.50 ± 0.15 = 3.35–3.65)
         Assert.Equal((null, "กว้าง", "20.0 mm."), (spec.Points[1].PointNo, spec.Points[1].Description, spec.Points[1].Standard));
         Assert.Equal(["แตก", "รอยบิ่น"], spec.Defects);
     }
@@ -147,11 +147,46 @@ public sealed class QaSpecMigrationTests(MigrationDbFixture db) : IDisposable
         var summary = (await AsAsync(s => s.Get<QaSpecDirectory>().GetSpecsAsync())).Single(s => s.Name == "ทดสอบฉีด029");
         var spec = (await AsAsync(s => s.Get<QaSpecDirectory>().GetSpecAsync(summary.Id)))!;
 
-        Assert.Equal(("P.1", "     51.0     0.2  mm.  /  50.80-51.20  mm."), (spec.Points[0].PointNo, spec.Points[0].Standard)); // the spaces after the number stay
+        Assert.Equal(("P.1", "     51.0  ± 0.2  mm.  /  50.80-51.20  mm."), (spec.Points[0].PointNo, spec.Points[0].Standard)); // the spaces after the number stay; the lost ± is back
         Assert.Equal(["ขาเหล็ก ไม่ตรง", "ผิวชิ้นงานเป็นรอย"], spec.Defects);
         Assert.Equal((3, "029"), (spec.DocumentSequence, spec.Models));
         Assert.Contains(report.Exceptions, e => e.Table == "ทดสอบฉีด029" && e.Problem.Contains("ป้ายพิกัดซ้อน") && e.Problem.Contains("+0.3"));
     }
+
+    [Fact] // แก้ไขเว็ป6: "+0.3" and "-0.5" beside a point whose range agrees (76.0 +0.3/−0.5 = 75.50–76.30) go into its standard, and are no longer listed
+    public async Task Tolerance_labels_beside_a_point_go_into_its_standard_when_the_range_agrees()
+    {
+        new FakeReport()
+            .Label(0, -3, 15696, "LOCKTE CO.,LTD.").Label(0, 396, 15696, "รายงานตรวจชิ้นงานสมมุติ").Label(13426, 396, 2271, "WI-QA997-8/2547 ฉบับที่ 3")
+            .Label(0, 850, 4101, "รหัสสินค้า.....................").Label(6301, 1247, 2076, "จำนวนที่ยอมรับ      0    ชิ้น")
+            .Label(4081, 1644, 5391, "ค่าที่กำหนด").Label(8893, 1644, 6816, "ผลการตรวจสอบ").Label(4081, 2041, 5391, "(Specification)")
+            .Label(0, 2437, 4146, "LOT NO..........................................................................")
+            .Label(8900, 2040, 851, "1").Label(9751, 2040, 851, "2")
+            .Label(4081, 2891, 5391, "จุดที่1     76.0          mm.  /  75.50-76.30  mm.").Label(5102, 2834, 397, "-0.5").Label(5102, 3004, 397, "+0.3")
+            .Label(4081, 3288, 5391, "จุดที่2     76.0          mm.  /  75.00-76.30  mm.").Label(5102, 3231, 397, "-0.5").Label(5102, 3401, 397, "+0.3") // range disagrees: kept
+            .Label(4081, 3685, 5391, "จุดที่3     น้อยกว่า 15.80  mm.").Label(1304, 3856, 1134, "168")
+            .Label(4081, 4818, 3861, "ขาเหล็ก ไม่ตรง").Label(4081, 5612, 3861, "หมายเหตุ").Label(0, 9524, 4101, "ผลการตรวจสอบ")
+            .Save(Folder, "ทดสอบตกแต่ง168");
+        var report = await RunAsync();
+
+        var summary = (await AsAsync(s => s.Get<QaSpecDirectory>().GetSpecsAsync())).Single(s => s.Name == "ทดสอบตกแต่ง168");
+        var spec = (await AsAsync(s => s.Get<QaSpecDirectory>().GetSpecAsync(summary.Id)))!;
+
+        Assert.Equal("     76.0  +0.3/-0.5  mm.  /  75.50-76.30  mm.", spec.Points[0].Standard);
+        Assert.Equal("     76.0          mm.  /  75.00-76.30  mm.", spec.Points[1].Standard);
+        Assert.Equal("     น้อยกว่า 15.80  mm.", spec.Points[2].Standard);
+        var note = Assert.Single(report.Exceptions, e => e.Table == "ทดสอบตกแต่ง168" && e.Problem.Contains("ป้ายพิกัดซ้อน"));
+        Assert.Contains("2 ป้าย", note.Problem); // only the two beside จุดที่2
+    }
+
+    [Theory] // แก้ไขเว็ป6: ± only where the range is nominal ± tolerance; anything else stays as read
+    [InlineData("     51.0     0.2  mm.  /  50.80-51.20  mm.", "     51.0  ± 0.2  mm.  /  50.80-51.20  mm.")]
+    [InlineData("3.50 mm.    0.15 mm./3.35-3.65 mm.", "3.50 mm.  ± 0.15 mm./3.35-3.65 mm.")]
+    [InlineData("     51.0     0.2  mm.  /  50.80-51.30  mm.", "     51.0     0.2  mm.  /  50.80-51.30  mm.")]
+    [InlineData("     น้อยกว่า 15.80  mm.", "     น้อยกว่า 15.80  mm.")]
+    [InlineData("20.0 mm.", "20.0 mm.")]
+    public void The_plus_minus_goes_back_only_where_the_range_agrees(string read, string expected)
+        => Assert.Equal(expected, QaTolerance.Restore(read, []).Standard);
 
     [Fact] // everything it cannot take is listed for the QA: the pictures, a sheet of a group without a document number
     public async Task Lists_what_it_could_not_read()
