@@ -25,6 +25,18 @@
         @if (found is not null)
         {
             @ReportTable(new DocumentSearchView<ProductionReportSummary>(found, null))
+            @if (foundDate is { } day && QaDepartments.Count > 0)
+            {
+                @* แก้ไขเว็ป6 (20/12/2569): Access reached the QA forms (P_REP6…) from here — the sheets of the day, one button per แผนก with lines that day *@
+                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Class="mt-3 qa-print-shortcut">
+                    <MudText Typo="Typo.body2">พิมพ์ใบตรวจ QA ของวันที่ @ThaiDate.Format(day):</MudText>
+                    @foreach (var department in QaDepartments)
+                    {
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Print"
+                                   Href="@($"order/qa/production/{department.Code}?date={day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}")">แผนก@(department.Name)</MudButton>
+                    }
+                </MudStack>
+            }
         }
     }
     else
@@ -142,6 +154,11 @@
     }
 
     private DocumentSearch<ProductionReportSummary>? finder;
+    private DateOnly? foundDate;
+
+    /// <summary>The แผนก with a report on the day found, in the order of the QA menu.</summary>
+    private IReadOnlyList<ProductionDepartment> QaDepartments
+        => found is null ? [] : ProductionDepartments.All.Where(d => found.Any(r => r.DepartmentCode == d.Code)).ToList();
 
     /// <summary>What the list shows now, whichever way it was found.</summary>
     private IReadOnlyList<ProductionReportSummary> Listed => Mode == "date" ? found ?? [] : finder?.Items ?? [];
@@ -184,6 +201,7 @@
         }
         var date = searchDate is { } d ? DateOnly.FromDateTime(d) : (DateOnly?)null;
         found = await Services.RunAsync<ProductionReportDirectory, IReadOnlyList<ProductionReportSummary>>(r => r.SearchAsync(null, date));
+        foundDate = date;
         if (found.Count == 1) await OpenAsync(found[0].Id);
     }
 

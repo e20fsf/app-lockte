@@ -83,6 +83,12 @@ else
 @code {
     [Parameter] public string Dept { get; set; } = "";
 
+    /// <summary>?date=yyyy-MM-dd (แก้ไขเว็ป6: the button "พิมพ์ใบตรวจ QA" of แก้ไขผลผลิตตามวันที่): open on that day instead of the one remembered.</summary>
+    [SupplyParameterFromQuery(Name = "date")]
+    public string? DateQuery { get; set; }
+
+    private bool dateGiven;
+
     private ProductionDepartment? department;
     private DateTime? date = DateTime.Today;
     private List<LineRow> rows = [];
@@ -110,13 +116,18 @@ else
     {
         department = ProductionDepartments.Find(Dept);
         if (department is null) return;
+        if (DateOnly.TryParseExact(DateQuery, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var given))
+        {
+            date = given.ToDateTime(TimeOnly.MinValue);
+            dateGiven = true;
+        }
         specs = await Services.RunAsync<QaSelectionDirectory, IReadOnlyList<QaSheetButtonView>>(d => d.GetButtonsAsync(department.Code));
         await LoadAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender || department is null) return;
+        if (!firstRender || department is null || dateGiven) return;
         try
         {
             if (await Storage.GetAsync<DateOnly>("order.qa." + department.Code) is { Success: true, Value: var saved } && saved != default)
