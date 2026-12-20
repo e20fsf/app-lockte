@@ -162,7 +162,7 @@ public static class QaSheetReader
         var models = specHeader is null || lot is null ? [] : labels.Where(l => l.Section == lot.Section && l.Top > lot.Top && l.Top < signatures && l.Left < specHeader.Left - 200 && !IsFixed(l.Caption!)
                 && !Regex.IsMatch(l.Caption!, @"^P\.?$") && !l.Caption!.Contains("....")).Select(l => l.Caption!).Distinct().ToList();
         if (models.Count == 0) notes.Add("ไม่พบรุ่น (ข้อความใต้ช่องรหัสสินค้า) — ใช้ชื่อรายงานเป็นชื่อสเปคอย่างเดียว");
-        if (controls.Any(c => c.Kind is "UnboundObjectFrame" or "BoundObjectFrame" && c.Top > 0 && c.Width >= 1000)) notes.Add("มีรูปชิ้นงานในรายงาน (OLE) — ไม่ได้ดึงรูป ให้ QA เพิ่มรูปในหน้าสเปค");
+        if (controls.Any(c => c.Kind is "UnboundObjectFrame" or "BoundObjectFrame" && c.Top > 0 && c.Width >= 1000)) notes.Add("มีรูปชิ้นงานในรายงาน (OLE) — ขั้นนี้ไม่ได้ดึงรูป ใส่ด้วย tools/qa-spec-images แล้ว --program qa-spec-images");
 
         var unit = labels.Select(l => Accepted.Match(l.Caption!)).FirstOrDefault(x => x.Success)?.Groups[1].Value;
         if (unit is null) { unit = labels.Select(l => l.Caption!).FirstOrDefault(c => c is "แผ่น" or "ชิ้น" or "คู่"); if (unit is null) notes.Add("ไม่พบหน่วยสุ่ม"); }
@@ -286,7 +286,7 @@ public sealed class QaSpecMigration(QaSpecImport import)
 
         var counts = await import.GetCountsAsync();
         report.Notes.Add($"อ่านนิยามรายงาน {files.Count} ไฟล์: ใบตรวจ QA {sheets.Count} ใบ, ไม่ใช่ใบตรวจ {others} ไฟล์ · ได้ชนิดเอกสาร {counts.Types} ชนิด, สเปค {counts.Specs}, จุดวัด {counts.Points}, รายการตำหนิ {counts.Defects}");
-        report.Notes.Add($"ใบตรวจที่มีข้อสังเกตให้ QA ตรวจ {report.Exceptions.Select(e => e.Table).Distinct().Count()} ใบ ({report.Exceptions.Count} รายการ) — รายการอยู่ใน dq-exceptions.csv · รูปชิ้นงานไม่ได้ดึง ต้องเพิ่มในหน้าสเปค");
+        report.Notes.Add($"ใบตรวจที่มีข้อสังเกตให้ QA ตรวจ {report.Exceptions.Select(e => e.Table).Distinct().Count()} ใบ ({report.Exceptions.Count} รายการ) — รายการอยู่ใน dq-exceptions.csv · รูปชิ้นงานใส่ต่อด้วย tools/qa-spec-images และ --program qa-spec-images");
         if (outputFolder is not null) report.WriteTo(outputFolder);
         return report;
     }

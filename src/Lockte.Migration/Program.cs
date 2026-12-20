@@ -67,6 +67,15 @@ if (options.Program == MigrationOptions.QaSpecProgram)
     Console.WriteLine($"รายงานอยู่ใน {Path.GetFullPath(options.OutputFolder)}");
     return qaReport.Balanced ? 0 : 1;
 }
+if (options.Program == MigrationOptions.QaSpecImagesProgram)
+{
+    Console.WriteLine($"ใส่รูปชิ้นงานจาก {options.SourceFile} …");
+    await using var imageScope = services.CreateAsyncScope();
+    var imageReport = await imageScope.ServiceProvider.GetRequiredService<QaSpecImageMigration>().RunAsync(options.SourceFile, options.OutputFolder, options.Replace);
+    foreach (var note in imageReport.Notes) Console.WriteLine(note);
+    Console.WriteLine($"รายชื่อที่ไม่ได้รูปอยู่ใน {Path.GetFullPath(options.OutputFolder)}");
+    return imageReport.Balanced ? 0 : 1;
+}
 if (options.Program == MigrationOptions.CompareProgram)
 {
     Console.WriteLine($"เทียบฐานข้อมูลกับ baseline ใน {options.BaselineFolder} (วันตัด {options.CutDate:yyyy-MM-dd}) …");
