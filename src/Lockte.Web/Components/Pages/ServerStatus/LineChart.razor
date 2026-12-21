@@ -1,4 +1,5 @@
-@* A small time graph for /admin/monitor (plain SVG): one line, gaps where a minute has no value. *@
+@* A small time graph for /admin/monitor (plain SVG): one line, gaps where a minute has no value; the Y axis has its values and wwwroot/js/chart-hover.js shows time + value under the mouse (แก้ไข 21/12/2569). *@
+@using System.Text.Json
 @using Lockte.Web.Monitoring
 <figure class="monitor-chart">
     <figcaption><strong>@Title</strong> <span>@Summary</span></figcaption>
@@ -8,17 +9,30 @@
     }
     else
     {
-        <svg viewBox="0 0 @W @H" preserveAspectRatio="none" role="img" aria-label="@Title">
-            @foreach (var y in new[] { 0.0, 0.5, 1.0 })
-            {
-                <line x1="0" x2="@W" y1="@Y(y * Top)" y2="@Y(y * Top)" class="grid" />
-            }
-            @foreach (var line in Segments())
-            {
-                <polyline points="@line" class="line" />
-            }
-        </svg>
-        <div class="axis"><span>@Tx.Format(Points[0].At, TimeFormat)</span><span>@Tx["สูงสุดแกน", "scale top"] @Format(Top)</span><span>@Tx.Format(Points[^1].At, TimeFormat)</span></div>
+        <div class="chart-body">
+            <div class="yaxis" aria-hidden="true">
+                @foreach (var tick in Ticks)
+                {
+                    <span style="top:@Pct(tick)">@TickLabel(tick)</span>
+                }
+            </div>
+            <div class="plot" data-x="@HoverX" data-y="@HoverY" data-t="@HoverT" data-v="@HoverV">
+                <svg viewBox="0 0 @W @H" preserveAspectRatio="none" role="img" aria-label="@Title">
+                    @foreach (var tick in Ticks)
+                    {
+                        <line x1="0" x2="@W" y1="@Y(tick)" y2="@Y(tick)" class="grid" />
+                    }
+                    @foreach (var line in Segments())
+                    {
+                        <polyline points="@line" class="line" />
+                    }
+                </svg>
+                <div class="chart-cursor" hidden></div>
+                <div class="chart-dot" hidden></div>
+                <div class="chart-tip" hidden></div>
+            </div>
+        </div>
+        <div class="axis"><span>@Tx.Format(Points[0].At, TimeFormat)</span><span>@Tx.Format(Points[^1].At, TimeFormat)</span></div>
     }
 </figure>
 
@@ -27,13 +41,61 @@
 
     [Parameter, EditorRequired] public string Title { get; set; } = "";
     [Parameter, EditorRequired] public IReadOnlyList<(DateTimeOffset At, double? Value)> Points { get; set; } = [];
-    /// <summary>Fixed top of the scale (100 for percents); null = the largest value.</summary>
+    /// <summary>Fixed top of the scale (100 for percents); null = a round number above the largest value.</summary>
     [Parameter] public double? Max { get; set; }
     [Parameter] public Func<double, string> Format { get; set; } = v => v.ToString("0.#", MonitorFormat.Thai);
+    /// <summary>How the numbers on the Y axis are written; null = <see cref="Format"/>.</summary>
+    [Parameter] public Func<double, string>? TickFormat { get; set; }
+    /// <summary>Whole numbers only (connections, users): the steps of the axis are never below 1.</summary>
+    [Parameter] public bool Integer { get; set; }
+    /// <summary>Sizes in bytes: the steps of the axis are round in KB, MB or GB, not in bytes.</summary>
+    [Parameter] public bool Bytes { get; set; }
     [Parameter] public string TimeFormat { get; set; } = "d MMM HH:mm";
     [CascadingParameter] public MonitorText Tx { get; set; } = new(false);
 
-    private double Top => Max ?? Math.Max(1e-9, Points.Where(p => p.Value is not null).Max(p => p.Value!.Value) * 1.1);
+    private double Top { get; set; } = 1;
+    private IReadOnlyList<double> Ticks { get; set; } = [];
+    private string HoverX = "[]", HoverY = "[]", HoverT = "[]", HoverV = "[]";
+
+    protected override void OnParametersSet()
+    {
+        var values = Points.Where(p => p.Value is not null).Select(p => p.Value!.Value).ToList();
+        (Top, Ticks) = Scale(values.Count == 0 ? 0 : values.Max(), Max, Integer, Bytes);
+        if (values.Count < 2) return;
+
+        var first = Points[0].At;
+        var span = Math.Max(1, (Points[^1].At - first).TotalSeconds);
+        var shown = Points.Where(p => p.Value is not null).ToList();
+        HoverX = JsonSerializer.Serialize(shown.Select(p => Math.Round((p.At - first).TotalSeconds / span, 4)));
+        HoverY = JsonSerializer.Serialize(shown.Select(p => Math.Round(1 - Math.Clamp(p.Value!.Value / Top, 0, 1), 4)));
+        HoverT = JsonSerializer.Serialize(shown.Select(p => Tx.Format(p.At, "d MMM HH:mm")));
+        HoverV = JsonSerializer.Serialize(shown.Select(p => Format(p.Value!.Value)));
+    }
+
+    /// <summary>The top of the axis and its lines: 0 to Max in fifths, or round steps (1, 2, 5 × 10ⁿ) over the largest value.</summary>
+    public static (double Top, IReadOnlyList<double> Ticks) Scale(double largest, double? max, bool integer, bool bytes)
+    {
+        if (max is { } fixedTop && fixedTop > 0) return (fixedTop, Enumerable.Range(0, 6).Select(i => fixedTop * i / 5).ToList());
+
+        var unit = !bytes ? 1.0 : largest >= 1073741824 ? 1073741824.0 : largest >= 1048576 ? 1048576.0 : largest >= 1024 ? 1024.0 : 1.0;
+        var wanted = Math.Max(largest * 1.05, 1e-9) / unit;
+        var step = Nice(wanted / 4);
+        if (integer) step = Math.Max(1, step);
+        var count = Math.Max(1, (int)Math.Ceiling(wanted / step - 1e-9));
+        var ticks = Enumerable.Range(0, count + 1).Select(i => i * step * unit).ToList();
+        return (ticks[^1], ticks);
+    }
+
+    private static double Nice(double raw)
+    {
+        if (raw <= 0) return 1;
+        var power = Math.Pow(10, Math.Floor(Math.Log10(raw)));
+        var f = raw / power;
+        return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * power;
+    }
+
+    private string TickLabel(double value) => (TickFormat ?? Format)(value);
+    private string Pct(double value) => FormattableString.Invariant($"{Y(value) / H * 100:0.##}%");
 
     private string Summary
     {

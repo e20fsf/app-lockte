@@ -411,7 +411,17 @@ tr.prod-line-carried > td { background: color-mix(in srgb, var(--mud-palette-inf
 .monitor-chart { margin: 0 0 1rem; background: var(--mud-palette-surface); border: 1px solid var(--lk-line); border-radius: 10px; padding: .6rem .9rem; }
 .monitor-chart figcaption { display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; font-size: .9rem; }
 .monitor-chart figcaption span { color: var(--mud-palette-text-secondary); font-size: .8rem; }
-.monitor-chart svg { width: 100%; height: 120px; display: block; margin: .3rem 0; }
+.monitor-chart .chart-body { display: flex; margin: .3rem 0; }
+.monitor-chart .yaxis { position: relative; flex: 0 0 3.6rem; height: 120px; }
+.monitor-chart .yaxis span { position: absolute; right: .4rem; transform: translateY(-50%); font-size: .7rem; line-height: 1; color: var(--mud-palette-text-secondary); white-space: nowrap; }
+.monitor-chart .plot { position: relative; flex: 1; min-width: 0; height: 120px; cursor: crosshair; touch-action: pan-y; }
+.monitor-chart svg { width: 100%; height: 120px; display: block; }
+.monitor-chart .chart-cursor { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed var(--mud-palette-text-secondary); pointer-events: none; }
+.monitor-chart .chart-dot { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--mud-palette-primary); pointer-events: none; }
+.monitor-chart .chart-tip { position: absolute; display: flex; flex-direction: column; gap: 1px; padding: 3px 7px; font-size: .72rem; line-height: 1.25; white-space: nowrap; background: var(--mud-palette-surface); border: 1px solid var(--lk-line); border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.15); pointer-events: none; z-index: 2; }
+.monitor-chart .chart-tip span { color: var(--mud-palette-text-secondary); }
+.monitor-chart .axis { margin-left: 3.6rem; }
+.monitor-chart [hidden] { display: none; }
 .monitor-chart .grid { stroke: var(--lk-line); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .monitor-chart .line { fill: none; stroke: var(--mud-palette-primary); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .monitor-chart .axis { display: flex; justify-content: space-between; font-size: .72rem; color: var(--mud-palette-text-secondary); }

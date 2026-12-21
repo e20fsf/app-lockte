@@ -76,7 +76,7 @@
 {
     <h2 class="monitor-subhead">@Tx[$"ไฟล์ backup ทั้งหมด ({Backup.Files.Count} ไฟล์ รวม {Tx.Bytes(Backup.TotalBytes)})", $"All backup files ({Backup.Files.Count} files, {Tx.Bytes(Backup.TotalBytes)})"]</h2>
     <LineChart Title="@Tx["ขนาดไฟล์ backup", "Backup file size"]" Points="@Backup.Files.OrderBy(f => f.WrittenAt).Select(f => (f.WrittenAt, (double?)f.SizeBytes)).ToList()"
-               Format="@(v => MonitorFormat.Bytes((long)v))" />
+               Bytes="true" Format="@(v => MonitorFormat.Bytes((long)v))" />
     <MudSimpleTable Dense="true" Class="monitor-table">
         <thead><tr><th>@Tx["ไฟล์", "File"]</th><th>@Tx["เวลา", "Time"]</th><th class="num">@Tx["ขนาด", "Size"]</th><th class="num">@Tx["เทียบครั้งก่อน", "vs previous"]</th></tr></thead>
         <tbody>
