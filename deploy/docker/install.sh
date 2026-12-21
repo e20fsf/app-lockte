@@ -69,6 +69,17 @@ if [ "$state" != healthy ]; then
     echo "the app did not become healthy" >&2; exit 1
 fi
 
+# Every install builds a new lockte-web image (~1.6 GB) — 15 of them filled 80 GB in a week. Keep the one now running and the one before it
+# (to go back to: LOCKTE_VERSION in .env), remove the older ones and the layers nothing uses. Volumes (database, keys, backups) are never touched.
+say "removing old app images"
+keep_images="$(docker image ls lockte-web --format '{{.Repository}}:{{.Tag}}' --filter "before=lockte-web:$(grep '^LOCKTE_VERSION=' .env | cut -d= -f2-)" | head -1)"
+for image in $(docker image ls lockte-web --format '{{.Repository}}:{{.Tag}}'); do
+    [ "$image" = "lockte-web:$(grep '^LOCKTE_VERSION=' .env | cut -d= -f2-)" ] && continue
+    [ "$image" = "$keep_images" ] && continue
+    docker rmi "$image" >/dev/null 2>&1 && echo "  removed $image" || true
+done
+docker image prune -f >/dev/null || true
+
 # /admin/monitor's slowest queries (needs shared_preload_libraries, set in compose.yaml)
 docker compose exec -T db psql -q -U lockte -d lockte -c 'create extension if not exists pg_stat_statements' || true
 
