@@ -66,6 +66,8 @@ else if (orderId is not null)
     private int? orderId;
     private List<Row> rows = [];
     private bool busy;
+    /// <summary>แก้ไข 21/12/2569: the วันที่รับ the user chose stays on the page after "บันทึกการรับ" and for the next ใบสั่งซื้อ (it went back to today).</summary>
+    private DateTime? chosenDate;
 
     protected override async Task OnInitializedAsync() => await ReloadOrdersAsync();
 
@@ -78,7 +80,7 @@ else if (orderId is not null)
         if (orderId is not { } id) return;
         var lines = await Services.RunAsync<GoodsReceiptDirectory, IReadOnlyList<ReceivableLine>>(d => d.GetReceivableLinesAsync(id));
         var today = Clock.GetLocalNow().DateTime.Date;
-        rows = lines.Select(l => new Row { Line = l, Date = today, Price = l.UnitPrice }).ToList();
+        rows = lines.Select(l => new Row { Line = l, Date = chosenDate ?? today, Price = l.UnitPrice }).ToList();
     }
 
     private async Task SaveAsync()
@@ -86,6 +88,7 @@ else if (orderId is not null)
         busy = true;
         try
         {
+            chosenDate = rows.FirstOrDefault(r => r.Quantity is > 0)?.Date ?? chosenDate;
             var inputs = rows.Select(r => new GoodsReceiptInput(r.Line.OrderLineId, DateOnly.FromDateTime(r.Date ?? Clock.GetLocalNow().DateTime), r.Quantity, r.InvoiceNo, r.InvoiceLineNo, r.Price, null, r.ReturnNote, r.Failed)).ToList();
             var result = await Services.RunAsync<GoodsReceiptRegistry, ServiceResult>(r => r.ReceiveAsync(inputs));
             foreach (var e in result.Errors) Snackbar.Add(e, Severity.Error);
