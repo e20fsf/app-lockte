@@ -303,4 +303,70 @@ public sealed class SalesDeliveryTests(LocalDbFixture db)
         var typed = await AsAsync(s => s.Get<SalesDeliveryDirectory>().InvoicePageAsync(bill[1..5], 50));
         Assert.Equal((1, bill), (typed.Total, typed.Items.Single().InvoiceNo));
     }
+
+    private Task<Lockte.SharedKernel.ServiceResult> AddDeliveryAsync(DeliveryLineDto line, decimal quantity, string? invoice = "0118460", string? lot = null, int? invoiceLine = 1, decimal? boxes = null)
+        => AsAsync(s => s.Get<SalesDeliveryEditor>().AddAsync(new DeliveryAdd(line.LineId, line.RowVersion, new DateOnly(2026, 12, 14), invoice, invoiceLine, lot, quantity, boxes)));
+
+    [Fact] // แก้ไข 21/12/2569 เพิ่มรายการส่ง: a part delivery keyed on the edit screen — the delivery has the order's customer, product and price; the backorder is ค้าง − ส่ง
+    public async Task A_delivery_added_on_the_edit_screen_takes_the_order_and_lowers_the_backorder()
+    {
+        var f = await NewSetupAsync();
+        await NewOrderAsync(f, 100, 10m);
+        var line = (await LinesAsync(f.Number)).Single();
+
+        var result = await AddDeliveryAsync(line, 40, invoice: "0118460", lot: "ab9", invoiceLine: 3, boxes: 2);
+
+        Assert.True(result.Succeeded, string.Join(" ", result.Errors));
+        var delivery = (await AsAsync(s => s.Get<SalesDeliveryDirectory>().SearchAsync(new DeliverySearch(InvoiceNo: "0118460", OrderNo: f.Number)))).Single();
+        Assert.Equal((40m, 400m, false, "AB9", 2m, 3, 10m, new DateOnly(2026, 12, 14), "สินค้าส่งของ"),
+            (delivery.Quantity, delivery.Amount, delivery.Complete, delivery.Lot, delivery.Boxes, delivery.InvoiceLine, delivery.UnitPrice, delivery.DeliveryDate, delivery.ProductName));
+        Assert.Equal(f.Number, delivery.OrderNo);
+        var left = (await LinesAsync(f.Number)).Single();
+        Assert.Equal(60m, left.OutstandingQuantity);
+    }
+
+    [Fact] // sent in full from the edit screen: the line and the order leave the backorder, the delivery stays — as "บันทึก" of บันทึกการส่งของ
+    public async Task A_delivery_added_in_full_closes_the_line_and_the_order()
+    {
+        var f = await NewSetupAsync();
+        await NewOrderAsync(f, 100, 10m);
+        var line = (await LinesAsync(f.Number)).Single();
+
+        Assert.True((await AddDeliveryAsync(line, 100)).Succeeded);
+
+        Assert.Empty(await LinesAsync(f.Number));
+        var delivery = (await AsAsync(s => s.Get<SalesDeliveryDirectory>().SearchAsync(new DeliverySearch(OrderNo: f.Number)))).Single();
+        Assert.True(delivery.Complete);
+    }
+
+    [Fact] // the bill and the quantity are required; nothing is recorded when refused
+    public async Task A_delivery_without_a_bill_or_a_quantity_is_refused_and_changes_nothing()
+    {
+        var f = await NewSetupAsync();
+        await NewOrderAsync(f, 100, 10m);
+        var line = (await LinesAsync(f.Number)).Single();
+
+        var noBill = await AddDeliveryAsync(line, 10, invoice: " ");
+        var zero = await AddDeliveryAsync(line, 0);
+        var longBill = await AddDeliveryAsync(line, 10, invoice: new string('9', SalesDeliveryRegistry.InvoiceNoLength + 1));
+
+        Assert.False(noBill.Succeeded);
+        Assert.False(zero.Succeeded);
+        Assert.False(longBill.Succeeded);
+        Assert.Empty(await AsAsync(s => s.Get<SalesDeliveryDirectory>().SearchAsync(new DeliverySearch(OrderNo: f.Number))));
+        Assert.Equal(100m, (await LinesAsync(f.Number)).Single().OutstandingQuantity);
+    }
+
+    [Fact] // the line as the screen loaded it: another delivery in between is a conflict, not a double cut of the backorder
+    public async Task A_delivery_added_on_a_stale_line_is_a_conflict()
+    {
+        var f = await NewSetupAsync();
+        await NewOrderAsync(f, 100, 10m);
+        var stale = (await LinesAsync(f.Number)).Single();
+        Assert.True((await AddDeliveryAsync(stale, 30)).Succeeded);
+
+        await Assert.ThrowsAsync<ConcurrencyConflictException>(() => AddDeliveryAsync(stale, 30));
+
+        Assert.Equal(70m, (await LinesAsync(f.Number)).Single().OutstandingQuantity);
+    }
 }

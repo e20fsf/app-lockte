@@ -94,6 +94,12 @@ public sealed record DeliveryEdit(
     decimal? Boxes,
     byte[] RowVersion);
 
+/// <summary>
+/// A delivery added on SCR-09 (แก้ไข 21/12/2569): the backorder line it is sent from (with its <see cref="LineRowVersion"/> as the screen loaded it),
+/// the quantity and the details of the bill. The customer, product and price come from the order.
+/// </summary>
+public sealed record DeliveryAdd(int LineId, byte[] LineRowVersion, DateOnly? DeliveryDate, string? InvoiceNo, int? InvoiceLine, string? Lot, decimal Quantity, decimal? Boxes);
+
 /// <summary>How a delivery is found on SCR-09: by เลขที่บิล, เลขที่ ORDER or วันที่ส่ง.</summary>
 public sealed record DeliverySearch(string? InvoiceNo = null, string? OrderNo = null, DateOnly? Date = null);
 
@@ -251,6 +257,49 @@ public sealed class SalesDeliveryEditor(SalesDbContext db, IProductLookup? produ
         delivery.Quantity = edit.Quantity;
         delivery.Boxes = edit.Boxes;
         if (recompute) delivery.Amount = SalesOrderRules.Amount(edit.Quantity, edit.UnitPrice); // DL_NET = DL_QTY × U_PRICE (BR-004)
+        await db.SaveChangesAsync();
+        return ServiceResult.Ok(delivery.Id);
+    }
+
+    /// <summary>
+    /// เพิ่มรายการส่ง (แก้ไข 21/12/2569): a delivery keyed from the edit screen on a backorder line, with the same effect as "บันทึก" of SCR-08 (BR-003):
+    /// sent in full → the line (and an order left with no line) leaves the backorder; in part → the backorder is ค้าง − ส่ง. Lot in capitals;
+    /// the value is quantity × the price of the order line (BR-004). The invoice number is required — the delivery belongs to a bill.
+    /// </summary>
+    public async Task<ServiceResult> AddAsync(DeliveryAdd add)
+    {
+        var order = await db.SalesOrders.Include(o => o.Customer).Include(o => o.Lines).FirstOrDefaultAsync(o => o.Lines.Any(l => l.Id == add.LineId));
+        var line = order?.Lines.FirstOrDefault(l => l.Id == add.LineId);
+        if (order is null || line is null) return ServiceResult.Fail("ไม่พบบรรทัด ORDER นี้ อาจถูกส่งครบหรือลบไปแล้ว");
+        line.ExpectRowVersion(add.LineRowVersion);
+
+        var invoiceNo = Clean(add.InvoiceNo);
+        var lot = Clean(add.Lot)?.ToUpperInvariant();
+        var errors = new List<string>();
+        if (invoiceNo is null) errors.Add("กรุณากรอกเลขที่บิล");
+        else if (invoiceNo.Length > SalesDeliveryRegistry.InvoiceNoLength) errors.Add($"เลขที่บิลยาวได้ไม่เกิน {SalesDeliveryRegistry.InvoiceNoLength} ตัว");
+        if (lot?.Length > SalesDeliveryRegistry.LotLength) errors.Add($"Lot ยาวได้ไม่เกิน {SalesDeliveryRegistry.LotLength} ตัว");
+        if (add.Quantity <= 0) errors.Add("จำนวนส่งต้องมากกว่า 0");
+        if (add.Boxes < 0) errors.Add("จำนวนกล่องต้องไม่ติดลบ");
+        if (errors.Count > 0) return new ServiceResult(false, errors);
+
+        var done = line.OutstandingQuantity - add.Quantity == 0; // MARK a: ส่งครบ
+        var delivery = new Delivery
+        {
+            OrderNo = order.OrderNo, OrderDate = order.OrderDate, LineNo = line.LineNo, Customer = order.Customer,
+            CustomerName = order.CustomerName, SalesTerritoryId = order.SalesTerritoryId, ProductId = line.ProductId,
+            ProductName = line.ProductName, Unit = line.Unit, UnitPrice = line.UnitPrice, DueDate = order.DeliveryDate,
+            DeliveryDate = add.DeliveryDate, InvoiceNo = invoiceNo, InvoiceLine = add.InvoiceLine, Lot = lot, Quantity = add.Quantity,
+            Amount = SalesOrderRules.Amount(add.Quantity, line.UnitPrice), Boxes = add.Boxes, Complete = done,
+        };
+        db.Deliveries.Add(delivery);
+        line.OutstandingQuantity -= add.Quantity;
+        line.OutstandingAmount = done ? null : SalesOrderRules.Amount(line.OutstandingQuantity, line.UnitPrice);
+        if (done && line.ReceivedQuantity is null)
+        {
+            db.SalesOrderLines.Remove(line);
+            if (order.Lines.All(l => l.Id == line.Id)) db.SalesOrders.Remove(order); // BR-003 step 6: an order left with no line goes, its deliveries stay
+        }
         await db.SaveChangesAsync();
         return ServiceResult.Ok(delivery.Id);
     }
