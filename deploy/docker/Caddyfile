@@ -13,6 +13,16 @@
 #       redir https://172.31.255.22{uri} permanent
 #   }
 
+# Cloudflare Tunnel (README "ชื่อเว็บผ่าน Cloudflare"): the tunnel container reaches this port 80 and Cloudflare holds the certificate,
+# so this site is plain HTTP. Put it ABOVE the :80 / http:// site; it is told the request came in over HTTPS and from which address.
+#   http://lockte-app.shun.co.th {
+#       import access_log
+#       reverse_proxy app:8080 {
+#           header_up X-Forwarded-Proto https
+#           header_up X-Forwarded-For {http.request.header.Cf-Connecting-Ip}
+#       }
+#   }
+
 # The access log /admin/monitor reads (requests by IP, errors, scans): JSON, rolled at 10 MB, 5 files kept.
 (access_log) {
 	log {

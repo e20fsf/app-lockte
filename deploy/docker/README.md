@@ -73,6 +73,20 @@ servers {
 
 แล้ว `docker compose up -d proxy` — พอร์ตที่ Docker เปิดไม่ผ่าน ufw จึงเข้าได้ทันทีโดยไม่ต้อง `ufw allow`
 
+## ชื่อเว็บผ่าน Cloudflare (ใบรับรองฟรี ไม่ต้องเปิดพอร์ตที่ router)
+
+ใช้ Cloudflare Tunnel: container `cloudflared` ต่อออกไปหา Cloudflare เอง Cloudflare เป็นผู้ถือใบรับรองและต่ออายุให้ ผู้ใช้พิมพ์ `https://lockte-app.shun.co.th` ได้เลยไม่ต้องมีเลขพอร์ต
+ชื่อต้องเป็นชั้นเดียวใต้โดเมน (`xxx.shun.co.th`) เพราะใบรับรองฟรีของ Cloudflare ไม่ครอบชื่อสองชั้น และคนในโรงงานที่ใช้ชื่อนี้จะวิ่งผ่านอินเทอร์เน็ต — ที่อยู่ `https://<IP>` เดิมยังใช้ได้เมื่อเน็ตล่ม
+
+1. Cloudflare → Zero Trust → Networks → Tunnels → Create tunnel (Cloudflared) ตั้งชื่อ `lockte` — ก๊อป **token** จากคำสั่งที่หน้านั้นแสดง
+2. Public Hostname: Subdomain `lockte-app` Domain `shun.co.th` Service `HTTP` `proxy:80` (Cloudflare สร้าง DNS record ให้เอง)
+3. บนเซิร์ฟเวอร์ เพิ่มใน `~/lockte/.env` (พิมพ์เอง อย่าส่ง token ทางแชต): `COMPOSE_PROFILES=tunnel` และ `TUNNEL_TOKEN=<token>`
+4. เพิ่ม site ในตัวอย่างของ `Caddyfile` (หัวข้อ "Cloudflare Tunnel") ไว้เหนือ site `http://` เดิม แล้ว `docker compose up -d`
+5. เปิด `https://lockte-app.shun.co.th` — `docker compose logs cloudflared` ต้องขึ้น "Registered tunnel connection"
+
+`X-Forwarded-Proto https` จำเป็น: Caddy เห็นว่ารับมาทาง HTTP แต่ผู้ใช้เข้า HTTPS ถ้าไม่ใส่ แอปจะเด้งไป https ซ้ำไม่รู้จบ และ cookie login ไม่ปลอดภัย
+`X-Forwarded-For` อ่านจาก `Cf-Connecting-Ip` เพื่อให้ audit และ access log เห็น IP จริงของผู้ใช้
+
 ## อัปเดตเวอร์ชัน
 
 ```bash
