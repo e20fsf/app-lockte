@@ -18,12 +18,12 @@ else
     <div class="monitor-charts">
         <LineChart Title="CPU %" Points="@Series(s, x => x.CpuPercent)" Max="100" TimeFormat="@fmt" Format="@(v => $"{v:0}%")" />
         <LineChart Title="RAM %" Points="@Series(s, x => x.MemoryPercent)" Max="100" TimeFormat="@fmt" Format="@(v => $"{v:0}%")" />
-        <LineChart Title="@Tx["ดิสก์ %", "Disk %"]" Points="@Series(s, x => x.DiskPercent)" Max="100" TimeFormat="@fmt" Format="@(v => $"{v:0.0}%")" />
+        <LineChart Title="@Tx["ดิสก์ %", "Disk %"]" Points="@Series(s, x => x.DiskPercent)" Max="100" TimeFormat="@fmt" Format="@(v => $"{v:0.0}%")" TickFormat="@(v => $"{v:0}%")" />
         <LineChart Title="@Tx["Load 1 นาที", "Load 1 min"]" Points="@Series(s, x => x.Load1)" TimeFormat="@fmt" Format="@(v => v.ToString("0.00"))" />
-        <LineChart Title="@Tx["ขนาดฐานข้อมูล", "Database size"]" Points="@Series(s, x => x.DatabaseBytes)" TimeFormat="@fmt" Format="@(v => MonitorFormat.Bytes((long)v))" />
-        <LineChart Title="@Tx["Connection ฐานข้อมูล", "Database connections"]" Points="@Series(s, x => x.Connections)" TimeFormat="@fmt" Format="@(v => v.ToString("0"))" />
-        <LineChart Title="@Tx["ผู้ใช้ออนไลน์ (หน้าต่าง)", "Online (windows)"]" Points="@Series(s, x => x.OnlineUsers)" TimeFormat="@fmt" Format="@(v => v.ToString("0"))" />
-        <LineChart Title="@Tx["หน่วยความจำของแอป", "App memory"]" Points="@Series(s, x => x.AppMemoryBytes)" TimeFormat="@fmt" Format="@(v => MonitorFormat.Bytes((long)v))" />
+        <LineChart Title="@Tx["ขนาดฐานข้อมูล", "Database size"]" Points="@Series(s, x => x.DatabaseBytes)" Bytes="true" TimeFormat="@fmt" Format="@(v => MonitorFormat.Bytes((long)v))" />
+        <LineChart Title="@Tx["Connection ฐานข้อมูล", "Database connections"]" Points="@Series(s, x => x.Connections)" Integer="true" TimeFormat="@fmt" Format="@(v => v.ToString("0"))" />
+        <LineChart Title="@Tx["ผู้ใช้ออนไลน์ (หน้าต่าง)", "Online (windows)"]" Points="@Series(s, x => x.OnlineUsers)" Integer="true" TimeFormat="@fmt" Format="@(v => v.ToString("0"))" />
+        <LineChart Title="@Tx["หน่วยความจำของแอป", "App memory"]" Points="@Series(s, x => x.AppMemoryBytes)" Bytes="true" TimeFormat="@fmt" Format="@(v => MonitorFormat.Bytes((long)v))" />
     </div>
     <p class="monitor-muted">@Tx["เก็บค่าทุก 1 นาที เก็บไว้ 30 วัน", "Sampled every minute, kept 30 days"]</p>
 }
