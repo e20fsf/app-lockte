@@ -7,10 +7,11 @@ namespace Lockte.Web;
 /// The versions shown on หน้าประวัติโปรแกรม: CHANGELOG.md at the repo root, embedded in the app (Lockte.Web.csproj), newest first.
 /// A release is a "## vX.Y.Z — d/M/yyyy" heading (Buddhist year, the line deploy/Build-Package.ps1 reads the number from),
 /// then plain lines (a note about the release) and "- " lines (what changed). Anything above the first heading is for the file's editors.
+/// The "## ก่อนปล่อยรุ่นแรก — range" heading holds the history before v1.0.0 (no number); it is only shown to the admin.
 /// </summary>
 public static partial class ReleaseNotes
 {
-    public sealed record Release(string Version, string Date, IReadOnlyList<string> Notes, IReadOnlyList<string> Changes);
+    public sealed record Release(string Version, string Date, IReadOnlyList<string> Notes, IReadOnlyList<string> Changes, bool BeforeFirstRelease = false);
 
     private const string ResourceName = "Lockte.Web.CHANGELOG.md";
 
@@ -29,11 +30,12 @@ public static partial class ReleaseNotes
     {
         var releases = new List<Release>();
         string? version = null, date = null;
+        var early = false;
         List<string> notes = [], changes = [];
 
         void Close()
         {
-            if (version is not null) releases.Add(new Release(version, date!, notes, changes));
+            if (version is not null) releases.Add(new Release(version, date!, notes, changes, early));
             notes = [];
             changes = [];
         }
@@ -42,11 +44,13 @@ public static partial class ReleaseNotes
         {
             var line = raw.Trim();
             var heading = Heading().Match(line);
-            if (heading.Success)
+            var before = BeforeFirst().Match(line);
+            if (heading.Success || before.Success)
             {
                 Close();
-                version = heading.Groups[1].Value;
-                date = ThaiDate(heading.Groups[2].Value);
+                early = before.Success;
+                version = early ? BeforeFirstTitle : heading.Groups[1].Value;
+                date = ThaiDate((early ? before : heading).Groups[early ? 1 : 2].Value);
             }
             else if (version is null || line.Length == 0) { }
             else if (line.StartsWith("- ")) changes.Add(line[2..].Trim());
@@ -72,6 +76,11 @@ public static partial class ReleaseNotes
         var match = Number().Match(version.Text);
         return match.Success ? match.Value : null;
     }
+
+    public const string BeforeFirstTitle = "ก่อนปล่อยรุ่นแรก";
+
+    [GeneratedRegex(@"^## ก่อนปล่อยรุ่นแรก\s*(?:[—–-]\s*(.*))?$")]
+    private static partial Regex BeforeFirst();
 
     [GeneratedRegex(@"^## (v\d+\.\d+\.\d+)\s*(?:[—–-]\s*(.*))?$")]
     private static partial Regex Heading();

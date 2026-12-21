@@ -1,9 +1,11 @@
 @page "/program-history"
 @attribute [Authorize(Policy = AuthPolicies.SignedIn)]
 @inject AppVersion Version
+@inject AuthenticationStateProvider Auth
 
 @* หน้าประวัติโปรแกรม: what each version of the program changed, newest first, for everybody who signed in.
-   The text is CHANGELOG.md (ReleaseNotes) — write it for the people who use the program, not for programmers. *@
+   The text is CHANGELOG.md (ReleaseNotes) — write it for the people who use the program, not for programmers.
+   The part before the first version (ก่อนปล่อยรุ่นแรก) is shown to the admin only. *@
 <PageTitle>ประวัติโปรแกรม — LOCKTE</PageTitle>
 <h1 class="mb-1">ประวัติโปรแกรม</h1>
 <p class="mb-4 program-history-lead">
@@ -14,7 +16,7 @@
     รุ่นใหม่อยู่บนสุด
 </p>
 
-@foreach (var release in releases)
+@foreach (var release in releases.Where(r => isAdmin || !r.BeforeFirstRelease))
 {
     var current = release.Version == running;
     <MudPaper Outlined="true" Class="@($"pa-4 mb-3 program-release{(current ? " program-release-current" : "")}")">
@@ -45,6 +47,11 @@
 @code {
     private readonly IReadOnlyList<ReleaseNotes.Release> releases = ReleaseNotes.All;
     private string? running;
+    private bool isAdmin;
 
-    protected override void OnInitialized() => running = ReleaseNotes.Running(Version);
+    protected override async Task OnInitializedAsync()
+    {
+        running = ReleaseNotes.Running(Version);
+        isAdmin = AccountClaims.IsAdmin((await Auth.GetAuthenticationStateAsync()).User);
+    }
 }

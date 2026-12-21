@@ -1,4 +1,7 @@
+using System.Security.Claims;
+using Lockte.Web.Accounts;
 using Lockte.Web.Components.Pages;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,6 +40,17 @@ public sealed class ReleaseNotesTests
         Assert.Empty(releases[0].Notes);
         Assert.Equal(["รุ่นแรก"], releases[1].Notes);
         Assert.Equal(["ข้อเดียว"], releases[1].Changes);
+    }
+
+    [Fact]
+    public void The_part_before_the_first_version_is_its_own_release_and_does_not_leak_into_v1_0_0()
+    {
+        var releases = ReleaseNotes.Parse("## v1.0.0 — 11/12/2569\n\n- รุ่นแรก\n\n## ก่อนปล่อยรุ่นแรก — 4/10/2569 ถึง 10/12/2569\n\n- ก่อนหน้า\n");
+
+        Assert.Equal(["รุ่นแรก"], releases[0].Changes);
+        Assert.False(releases[0].BeforeFirstRelease);
+        Assert.True(releases[1].BeforeFirstRelease);
+        Assert.Equal(["ก่อนหน้า"], releases[1].Changes);
     }
 
     [Theory]
@@ -85,25 +99,48 @@ public sealed class ReleaseNotesTests
     public async Task Page_lists_every_version_newest_first_and_marks_the_running_one()
     {
         var top = ReleaseNotes.All[0];
-        var html = await Render(new AppVersion($"{top.Version}-20261212-1657-01234"));
+        var html = await Render(new AppVersion($"{top.Version}-20261212-1657-01234"), admin: true);
 
         Assert.Contains($"รุ่นที่ใช้อยู่ตอนนี้: {top.Version}", html);
         Assert.Contains("รุ่นที่ใช้อยู่</", html);
-        var positions = ReleaseNotes.All.Select(r => html.IndexOf($">{r.Version}</h2>", StringComparison.Ordinal)).ToList();
+        Assert.Contains(ReleaseNotes.All, r => r.BeforeFirstRelease);
+        var positions = ReleaseNotes.All.Select(r => html.IndexOf($">{Encoded(r.Version)}</h2>", StringComparison.Ordinal)).ToList();
         Assert.DoesNotContain(-1, positions);
         Assert.Equal(positions.Order(), positions);
+    }
+
+    [Fact]
+    public async Task The_part_before_the_first_version_is_for_the_admin_only()
+    {
+        var staff = await Render(new AppVersion("1.0.0"), admin: false);
+        var admin = await Render(new AppVersion("1.0.0"), admin: true);
+
+        Assert.DoesNotContain(Encoded(ReleaseNotes.BeforeFirstTitle), staff);
+        Assert.Contains($">{Encoded(ReleaseNotes.BeforeFirstTitle)}</h2>", admin);
+        Assert.Contains(">v1.0.0</h2>", staff);
     }
 
     [Fact]
     public async Task A_dev_build_marks_no_version() =>
         Assert.DoesNotContain("รุ่นที่ใช้อยู่", await Render(new AppVersion("1.0.0")));
 
-    private static async Task<string> Render(AppVersion version)
+    /// <summary>The page writes Thai as character references.</summary>
+    private static string Encoded(string text) => System.Text.Encodings.Web.HtmlEncoder.Default.Encode(text);
+
+    private sealed class FakeAuth(bool admin) : AuthenticationStateProvider
+    {
+        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
+            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity(
+                admin ? [new Claim(AccountClaims.Admin, "1")] : [], "test"))));
+    }
+
+    private static async Task<string> Render(AppVersion version, bool admin = false)
     {
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddMudServices();
         services.AddSingleton(version);
+        services.AddSingleton<AuthenticationStateProvider>(new FakeAuth(admin));
         await using var sp = services.BuildServiceProvider();
         await using var renderer = new HtmlRenderer(sp, NullLoggerFactory.Instance);
         return await renderer.Dispatcher.InvokeAsync(async () =>
