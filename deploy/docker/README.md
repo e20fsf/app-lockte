@@ -60,10 +60,10 @@ services:
       - "8080:8080"
 ```
 
-ให้พิมพ์ `http://<IP>:8080` แล้วถูกส่งต่อไป `https://<IP>:8080` ด้วย ใส่ในบล็อก `{ ... }` บนสุดของ `Caddyfile`:
+ให้พิมพ์ `http://<IP>:8080` แล้วถูกส่งต่อไป `https://<IP>:8080` ด้วย ใส่ในบล็อก `{ ... }` บนสุดของ `Caddyfile` — **ระบุพอร์ต HTTPS ทีละพอร์ต** (`servers :8080 {` และ `servers :443 {`) ห้ามใช้ `servers { ... }` ไม่ระบุพอร์ต เพราะจะครอบพอร์ต 80 ด้วย แล้ว Cloudflare Tunnel ที่เข้ามาทาง HTTP ธรรมดาถูกส่งไป https ไม่จบ:
 
 ```
-servers {
+servers :8080 {
 	listener_wrappers {
 		http_redirect
 		tls
