@@ -67,6 +67,17 @@ services:
       - caddy-config:/config
       - caddy-logs:/var/log/caddy
 
+  # Cloudflare Tunnel (README "ชื่อเว็บผ่าน Cloudflare"): only started with COMPOSE_PROFILES=tunnel in .env, which also needs TUNNEL_TOKEN.
+  # It dials out to Cloudflare, so no port is opened on the router; the hostname is set in the Cloudflare dashboard (service http://proxy:80).
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: [tunnel]
+    restart: unless-stopped
+    depends_on: [proxy]
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+
   backup:
     image: postgres:17
     restart: unless-stopped
