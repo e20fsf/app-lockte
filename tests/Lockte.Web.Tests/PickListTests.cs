@@ -18,6 +18,25 @@ public sealed class PickListTests
         => PickList.Arrange(Items, text, sort, pinned.ToHashSet()).Select(i => i.Code).ToArray();
 
     [Fact]
+    public void Starts_with_keeps_only_what_begins_with_the_text_and_shows_how_much_to_mark()
+    {
+        PickItem<string>[] items =
+        [
+            new("1", "MI0877", "ของไหว้", "ครั้ง · บิลเงินสด", null),
+            new("2", "MI0754", "จ้างรถส่งของ", "คัน", null),
+            new("3", "MI1517", "ค่าเดินทางของ Auditor", "บาท · บริษัท เอสจีเอส", null),
+        ];
+        string[] Hits(string text) => PickList.Arrange(items, text, PickSort.All, new HashSet<string>(), startsWith: true).Select(i => i.Code).ToArray();
+        Assert.Equal(["MI0877"], Hits("ของ"));
+        Assert.Equal(["MI0754"], Hits("mi07"));
+        Assert.Equal(["MI0877"], Hits("MI0877 ของ"));
+        Assert.Equal(["MI1517"], Hits("บริษัท"));
+        Assert.Equal(3, Hits("").Length);
+        Assert.Equal(3, PickItem<string>.HitLength("ของไหว้", " ของ "));
+        Assert.Equal(0, PickItem<string>.HitLength("จ้างรถส่งของ", "ของ"));
+    }
+
+    [Fact]
     public void Used_often_goes_by_count_then_latest_then_code()
         => Assert.Equal(["01-002", "02-002", "01-001", "02-001"], Codes(null, PickSort.Frequent));
 

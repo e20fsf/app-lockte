@@ -312,6 +312,7 @@ summary.history-line:hover { background: color-mix(in srgb, var(--mud-palette-in
 .pick-row { display: grid; grid-template-columns: 2rem minmax(6rem, auto) 1fr auto; align-items: center; gap: .6rem; padding: .45rem .5rem; border-bottom: 1px solid var(--lk-line); cursor: pointer; }
 .pick-row.active { background: var(--lk-primary-tint); }
 .pick-row .pick-code { font-weight: 600; white-space: nowrap; }
+.pick-row .pick-hit { color: var(--mud-palette-primary, #b71c1c); font-weight: 800; }
 .pick-row .pick-name small { display: block; color: var(--lk-muted); }
 .pick-row .pick-meta { color: var(--lk-muted); font-size: .85rem; white-space: nowrap; }
 .pick-pin { border: 0; background: none; cursor: pointer; font-size: 1.15rem; color: var(--lk-muted); padding: 0; }
