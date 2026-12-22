@@ -12,6 +12,28 @@ public sealed record PickItem<T>(T Value, string Code, string Name, string? Deta
     public bool Matches(IReadOnlyList<string> words)
         => words.All(w => Code.Contains(w, StringComparison.OrdinalIgnoreCase) || Name.Contains(w, StringComparison.OrdinalIgnoreCase)
                           || (Detail?.Contains(w, StringComparison.OrdinalIgnoreCase) ?? false));
+
+    /// <summary>
+    /// ค้นแบบขึ้นต้นด้วย (22/12/2569): the whole text typed must be the start of the รหัส, of the ชื่อ, of "รหัส ชื่อ", or of one part of the detail
+    /// (หน่วย · ผู้ขาย) — not somewhere inside. No text = every row.
+    /// </summary>
+    public bool StartsWith(string? text)
+    {
+        var term = Normalize(text);
+        if (term.Length == 0) return true;
+        return Code.StartsWith(term, StringComparison.OrdinalIgnoreCase) || Normalize(Name).StartsWith(term, StringComparison.OrdinalIgnoreCase)
+               || Normalize($"{Code} {Name}").StartsWith(term, StringComparison.OrdinalIgnoreCase)
+               || (Detail?.Split('·').Any(part => Normalize(part).StartsWith(term, StringComparison.OrdinalIgnoreCase)) ?? false);
+    }
+
+    /// <summary>How many leading characters of <paramref name="value"/> the text typed covers (to show red and bold), 0 when it is not the start of it.</summary>
+    public static int HitLength(string value, string? text)
+    {
+        var term = (text ?? "").Trim();
+        return term.Length > 0 && value.StartsWith(term, StringComparison.OrdinalIgnoreCase) ? term.Length : 0;
+    }
+
+    private static string Normalize(string? text) => string.Join(' ', (text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 }
 
 /// <summary>The tabs of the หน้าต่างเลือก: how the list is sorted (and, for ปักหมุด, which rows it keeps).</summary>
@@ -19,11 +41,12 @@ public enum PickSort { Frequent, Recent, Pinned, All }
 
 public static class PickList
 {
-    /// <summary>The rows to show for <paramref name="text"/> under <paramref name="sort"/>; ties and the ทั้งหมด tab go by รหัส.</summary>
-    public static IEnumerable<PickItem<T>> Arrange<T>(IEnumerable<PickItem<T>> items, string? text, PickSort sort, IReadOnlySet<string> pinned)
+    /// <summary>The rows to show for <paramref name="text"/> under <paramref name="sort"/>; ties and the ทั้งหมด tab go by รหัส. <paramref name="startsWith"/> = only what starts with the text (วัตถุดิบ).</summary>
+    public static IEnumerable<PickItem<T>> Arrange<T>(IEnumerable<PickItem<T>> items, string? text, PickSort sort, IReadOnlySet<string> pinned,
+        bool startsWith = false)
     {
         var words = (text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        var found = items.Where(i => i.Matches(words));
+        var found = startsWith ? items.Where(i => i.StartsWith(text)) : items.Where(i => i.Matches(words));
         return sort switch
         {
             PickSort.Frequent => found.OrderByDescending(i => i.Uses).ThenByDescending(i => i.Last).ThenBy(i => i.Code, StringComparer.Ordinal),

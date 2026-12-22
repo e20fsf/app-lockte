@@ -44,8 +44,8 @@
                     <div id="@($"{id}-{i}")" class="pick-row @(i == active ? "active" : "")" @onclick="() => Choose(row)" @onmouseenter="() => active = i">
                         <button type="button" class="pick-pin @(pinned.Contains(row.Code) ? "on" : "")" title="ปักหมุด" @onclick="() => TogglePinAsync(row)"
                                 @onclick:stopPropagation="true">@(pinned.Contains(row.Code) ? "★" : "☆")</button>
-                        <span class="pick-code">@row.Code</span>
-                        <span class="pick-name">@row.Name @if (!string.IsNullOrEmpty(row.Detail)) { <small>@row.Detail</small> }</span>
+                        <span class="pick-code">@Hit(row.Code)</span>
+                        <span class="pick-name">@Hit(row.Name) @if (!string.IsNullOrEmpty(row.Detail)) { <small>@row.Detail</small> }</span>
                         <span class="pick-meta">
                             @if (sort == PickSort.Recent) { @(row.Last is { } d ? ThaiDate.Format(d) : "-") }
                             else if (row.Uses > 0) { @($"{row.Uses:N0} ใบ/ปี") }
@@ -78,6 +78,8 @@
     [Parameter] public Func<Task<IReadOnlyList<PickItem<T>>>> Load { get; set; } = default!;
     /// <summary>The code prefixes to offer as หมวด (PickGroups); none = no หมวด row.</summary>
     [Parameter] public Func<Task<IReadOnlyList<string>>>? LoadGroups { get; set; }
+    /// <summary>วัตถุดิบ (22/12/2569): search only what starts with the text, and show that start red and bold.</summary>
+    [Parameter] public bool StartsWith { get; set; }
 
     private readonly string id = $"pick-{Guid.NewGuid():N}";
     private IReadOnlyList<PickItem<T>>? items;
@@ -109,6 +111,13 @@
         if (pinned.Count > 0) { Arrange(); StateHasChanged(); }
     }
 
+    private MarkupString Hit(string value)
+    {
+        var n = StartsWith ? PickItem<T>.HitLength(value, text) : 0;
+        var plain = System.Net.WebUtility.HtmlEncode(value[n..]);
+        return new MarkupString(n == 0 ? plain : $"<span class=\"pick-hit\">{System.Net.WebUtility.HtmlEncode(value[..n])}</span>{plain}");
+    }
+
     private string Tab(PickSort tab) => tab == sort ? "pick-tab on" : "pick-tab";
 
     private void SortBy(PickSort tab) { sort = tab; Arrange(); }
@@ -125,7 +134,7 @@
         if (items is null) return;
         if (!keepPlace) limit = MaxRows;
         var source = group is null ? items : items.Where(i => groupOf.GetValueOrDefault(i) == group);
-        var all = PickList.Arrange(source, text, sort, pinned).ToList();
+        var all = PickList.Arrange(source, text, sort, pinned, StartsWith).ToList();
         shownOf = all.Count;
         rows = all.Take(limit).ToList();
         if (!keepPlace) active = 0;
