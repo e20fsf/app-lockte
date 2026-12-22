@@ -429,15 +429,3 @@ tr.prod-line-carried > td { background: color-mix(in srgb, var(--mud-palette-inf
 /* แก้ไขใบสั่งซื้อ: สถานะรับของท้ายแถว */
 .po-receive-status { display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; min-width: 12rem; }
 .po-outstanding { color: var(--mud-palette-warning-darken); font-weight: 600; }
-
-/* หน้าจัดซื้อรับวัตถุดิบ: หนึ่งการ์ดต่อรายการ ช่องกรอกจัดเป็น 4 กลุ่ม */
-.receipt-line-head { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; padding-bottom: .75rem; border-bottom: 1px solid var(--lk-head-line); }
-.receipt-line-no { width: 1.8rem; height: 1.8rem; border-radius: 50%; background: #EEF1F4; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; }
-.receipt-line-name { flex: 1; min-width: 12rem; font-weight: 600; font-size: 1.05rem; }
-.receipt-chip { font-size: .85rem; padding: .1rem .7rem; border-radius: 6px; background: #EEF1F4; color: #4B5560; }
-.receipt-chip-warn { background: #FFF4DB; color: #7A5200; }
-.receipt-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem 1.5rem; margin-top: 1rem; }
-.receipt-group-title { font-size: .8rem; font-weight: 600; color: #6B7580; margin-bottom: .5rem; }
-.receipt-note { font-size: .82rem; color: #6B7580; margin-top: .5rem; }
-.receipt-note-ok { color: #1E6B34; }
-.receipt-note-late { color: #B3261E; }
