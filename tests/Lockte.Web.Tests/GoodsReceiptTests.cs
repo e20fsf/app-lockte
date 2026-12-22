@@ -370,7 +370,7 @@ public sealed class GoodsReceiptTests(LocalDbFixture db)
     [Fact] // แก้ไข 16/12/2569: ช่องค้นเลขที่ใบสั่งซื้อ/ใบขอซื้อ — บางส่วนก็ได้ หรือแสดงทั้งหมด พร้อมจำนวนทั้งหมด
     public async Task The_purchase_finders_list_part_matches_or_everything_with_the_total()
     {
-        var (_, _, _, no) = await OrderAsync(10, 2m, main: true);
+        var (_, _, _, no, _) = await OrderAsync(10, 2m, main: true);
 
         var typed = await AsAsync(s => s.Get<PurchaseOrderDirectory>().SearchPageAsync(no[2..], 50));
         Assert.Equal(1, typed.Total);
