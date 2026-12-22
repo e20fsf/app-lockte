@@ -39,7 +39,7 @@ public sealed class GoodsReceiptTests(LocalDbFixture db)
         => (await AsAsync(s => s.Get<SupplierRegistry>().SaveAsync(new SupplierInput(null, Unique("rc").ToUpperInvariant(), "ผู้ขายรับของ", null, Vat: true)))).Id!.Value;
 
     /// <summary>An order of one line of a new material: ordered <paramref name="quantity"/> at <paramref name="price"/>, wanted by <paramref name="wanted"/>.</summary>
-    private async Task<(int OrderLineId, int MaterialId, int SupplierId, string OrderNo)> OrderAsync(decimal quantity, decimal price, bool main, DateOnly? wanted = null)
+    private async Task<(int OrderLineId, int MaterialId, int SupplierId, string OrderNo, int OrderId)> OrderAsync(decimal quantity, decimal price, bool main, DateOnly? wanted = null)
     {
         var material = (await AsAsync(s => s.Get<MaterialRegistry>().SaveAsync(new MaterialInput(null, Unique("rm").ToUpperInvariant(), "วัตถุดิบรับ", null, "กก.", Cost: 1m, IsMain: main)))).Id!.Value;
         int department;
@@ -57,7 +57,7 @@ public sealed class GoodsReceiptTests(LocalDbFixture db)
         var order = await AsAsync(s => s.Get<PurchaseOrderRegistry>().IssueAsync(new PurchaseOrderInput(no, Oct2026, supplier, "ผู้ขายรับของ", null, null, null, null, 30, true, "F", null, null,
             [new PurchaseOrderLineInput(requestLine.Id, quantity, price)])));
         var orderLine = (await AsAsync(s => s.Get<PurchaseOrderDirectory>().GetAsync(order.Id!.Value)))!.Lines.Single();
-        return (orderLine.Id, material, supplier, no);
+        return (orderLine.Id, material, supplier, no, order.Id!.Value);
     }
 
     private Task<Lockte.SharedKernel.ServiceResult> ReceiveAsync(params GoodsReceiptInput[] inputs) => AsAsync(s => s.Get<GoodsReceiptRegistry>().ReceiveAsync(inputs));
@@ -65,6 +65,24 @@ public sealed class GoodsReceiptTests(LocalDbFixture db)
     private Task<IReadOnlyList<GoodsReceiptDto>> ReceiptsAsync(int line) => AsAsync(s => s.Get<GoodsReceiptDirectory>().GetReceiptsAsync(line));
 
     private Task<decimal> StockAsync(int material) => AsAsync(s => s.Get<StockDirectory>().GetBalanceAsync(material));
+
+    [Fact] // แก้ไข 22/12/2569: วันที่ต้องการแก้ได้ที่หน้ารับของ
+    public async Task The_date_wanted_can_be_changed_with_or_without_a_quantity_and_audit_keeps_the_change()
+    {
+        var order = await OrderAsync(100m, 10m, main: true, wanted: new DateOnly(2026, 12, 18));
+        Assert.Equal(new DateOnly(2026, 12, 18), (await AsAsync(s => s.Get<GoodsReceiptDirectory>().GetReceivableLinesAsync(order.OrderId))).Single().DesiredDate);
+
+        // no quantity: only the date changes, nothing is received
+        Assert.True((await ReceiveAsync(new GoodsReceiptInput(order.OrderLineId, Oct2026, null, DesiredDate: new DateOnly(2026, 12, 30)))).Succeeded);
+        var line = (await AsAsync(s => s.Get<GoodsReceiptDirectory>().GetReceivableLinesAsync(order.OrderId))).Single();
+        Assert.Equal(new DateOnly(2026, 12, 30), line.DesiredDate);
+        Assert.Equal(0m, line.Received);
+
+        // with a quantity: received against the new date; null leaves the date as it is
+        Assert.True((await ReceiveAsync(new GoodsReceiptInput(order.OrderLineId, new DateOnly(2026, 12, 29), 40m))).Succeeded);
+        Assert.Equal(new DateOnly(2026, 12, 30), (await AsAsync(s => s.Get<GoodsReceiptDirectory>().GetReceivableLinesAsync(order.OrderId))).Single().DesiredDate);
+        Assert.True((await ReceiptsAsync(order.OrderLineId)).Single().OnTime);
+    }
 
     [Fact]
     public async Task A_main_material_received_in_full_goes_into_the_stock_and_closes_the_line_BR_031_1_AC_12()

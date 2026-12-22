@@ -7,11 +7,12 @@ namespace Lockte.Web;
 /// The versions shown on หน้าประวัติโปรแกรม: CHANGELOG.md at the repo root, embedded in the app (Lockte.Web.csproj), newest first.
 /// A release is a "## vX.Y.Z — d/M/yyyy" heading (Buddhist year, the line deploy/Build-Package.ps1 reads the number from),
 /// then plain lines (a note about the release) and "- " lines (what changed). Anything above the first heading is for the file's editors.
-/// The "## ก่อนปล่อยรุ่นแรก — range" heading holds the history before v1.0.0 (no number); it is only shown to the admin.
+/// The "## ก่อนปล่อยรุ่นแรก — range" (history before v1.0.0) and "## ภาพรวมระบบ" (what the program is, its technology) headings have no number;
+/// they are only shown to the admin.
 /// </summary>
 public static partial class ReleaseNotes
 {
-    public sealed record Release(string Version, string Date, IReadOnlyList<string> Notes, IReadOnlyList<string> Changes, bool BeforeFirstRelease = false);
+    public sealed record Release(string Version, string Date, IReadOnlyList<string> Notes, IReadOnlyList<string> Changes, bool AdminOnly = false);
 
     private const string ResourceName = "Lockte.Web.CHANGELOG.md";
 
@@ -44,13 +45,13 @@ public static partial class ReleaseNotes
         {
             var line = raw.Trim();
             var heading = Heading().Match(line);
-            var before = BeforeFirst().Match(line);
+            var before = AdminSection().Match(line);
             if (heading.Success || before.Success)
             {
                 Close();
                 early = before.Success;
-                version = early ? BeforeFirstTitle : heading.Groups[1].Value;
-                date = ThaiDate((early ? before : heading).Groups[early ? 1 : 2].Value);
+                version = early ? before.Groups[1].Value : heading.Groups[1].Value;
+                date = ThaiDate((early ? before : heading).Groups[2].Value);
             }
             else if (version is null || line.Length == 0) { }
             else if (line.StartsWith("- ")) changes.Add(line[2..].Trim());
@@ -78,9 +79,10 @@ public static partial class ReleaseNotes
     }
 
     public const string BeforeFirstTitle = "ก่อนปล่อยรุ่นแรก";
+    public const string OverviewTitle = "ภาพรวมระบบ";
 
-    [GeneratedRegex(@"^## ก่อนปล่อยรุ่นแรก\s*(?:[—–-]\s*(.*))?$")]
-    private static partial Regex BeforeFirst();
+    [GeneratedRegex(@"^## (ก่อนปล่อยรุ่นแรก|ภาพรวมระบบ)\s*(?:[—–-]\s*(.*))?$")]
+    private static partial Regex AdminSection();
 
     [GeneratedRegex(@"^## (v\d+\.\d+\.\d+)\s*(?:[—–-]\s*(.*))?$")]
     private static partial Regex Heading();
