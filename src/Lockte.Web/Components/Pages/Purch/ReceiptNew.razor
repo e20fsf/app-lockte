@@ -32,7 +32,7 @@
                 <MudText Style="width:2rem">@row.Line.LineNo</MudText>
                 <MudText Style="width:22rem">@row.Line.MaterialCode  @row.Line.MaterialName@(row.Line.MaterialIsMain ? "" : " (ไม่เข้าสต็อก)")</MudText>
                 <MudText Style="width:13rem">สั่ง @row.Line.Ordered.ToString("#,0.####") รับแล้ว @row.Line.Received.ToString("#,0.####") ค้างรับ @row.Line.Outstanding.ToString("#,0.####")</MudText>
-                <MudText Style="width:10rem">ต้องการ @(row.Line.DesiredDate is { } d ? ThaiDate.Format(d) : "-")</MudText>
+                <MudDatePicker Editable="true" @bind-Date="row.Desired" Label="วันที่ต้องการ" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Margin="Margin.Dense" Style="width:11rem" />
                 <MudDatePicker Editable="true" @bind-Date="row.Date" Label="วันที่รับ" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Margin="Margin.Dense" Style="width:11rem" />
                 @* แก้ไขครั้งที่ 4: the second line starts here, so จำนวนรับ sits under the item, next to ราคา/หน่วย *@
                 <div style="flex-basis:100%;height:0"></div>
@@ -80,7 +80,7 @@ else if (orderId is not null)
         if (orderId is not { } id) return;
         var lines = await Services.RunAsync<GoodsReceiptDirectory, IReadOnlyList<ReceivableLine>>(d => d.GetReceivableLinesAsync(id));
         var today = Clock.GetLocalNow().DateTime.Date;
-        rows = lines.Select(l => new Row { Line = l, Date = chosenDate ?? today, Price = l.UnitPrice }).ToList();
+        rows = lines.Select(l => new Row { Line = l, Date = chosenDate ?? today, Desired = l.DesiredDate?.ToDateTime(TimeOnly.MinValue), Price = l.UnitPrice }).ToList();
     }
 
     private async Task SaveAsync()
@@ -89,11 +89,13 @@ else if (orderId is not null)
         try
         {
             chosenDate = rows.FirstOrDefault(r => r.Quantity is > 0)?.Date ?? chosenDate;
-            var inputs = rows.Select(r => new GoodsReceiptInput(r.Line.OrderLineId, DateOnly.FromDateTime(r.Date ?? Clock.GetLocalNow().DateTime), r.Quantity, r.InvoiceNo, r.InvoiceLineNo, r.Price, null, r.ReturnNote, r.Failed)).ToList();
+            var inputs = rows.Select(r => new GoodsReceiptInput(r.Line.OrderLineId, DateOnly.FromDateTime(r.Date ?? Clock.GetLocalNow().DateTime), r.Quantity, r.InvoiceNo, r.InvoiceLineNo, r.Price, null, r.ReturnNote, r.Failed, DesiredChanged(r))).ToList();
             var result = await Services.RunAsync<GoodsReceiptRegistry, ServiceResult>(r => r.ReceiveAsync(inputs));
             foreach (var e in result.Errors) Snackbar.Add(e, Severity.Error);
             if (!result.Succeeded) return;
-            Snackbar.Add(result.Id is null or 0 ? "ไม่มีรายการที่กรอกจำนวนรับ" : $"บันทึกการรับ {result.Id} รายการแล้ว", result.Id is null or 0 ? Severity.Info : Severity.Success);
+            if (result.Id is null or 0)
+                Snackbar.Add(inputs.Any(i => i.DesiredDate is not null) ? "บันทึกวันที่ต้องการแล้ว" : "ไม่มีรายการที่กรอกจำนวนรับ", inputs.Any(i => i.DesiredDate is not null) ? Severity.Success : Severity.Info);
+            else Snackbar.Add($"บันทึกการรับ {result.Id} รายการแล้ว", Severity.Success);
             await ReloadOrdersAsync();
             await LoadAsync();
         }
@@ -102,6 +104,10 @@ else if (orderId is not null)
             busy = false;
         }
     }
+
+    /// <summary>The date wanted of a row, when it was changed on the screen; null leaves the order line as it is.</summary>
+    private static DateOnly? DesiredChanged(Row row) =>
+        row.Desired is { } d && DateOnly.FromDateTime(d) != row.Line.DesiredDate ? DateOnly.FromDateTime(d) : null;
 
     private async Task CancelAsync(Row row)
     {
@@ -126,6 +132,7 @@ else if (orderId is not null)
     {
         public required ReceivableLine Line { get; init; }
         public DateTime? Date { get; set; }
+        public DateTime? Desired { get; set; }
         public decimal? Quantity { get; set; }
         public string? InvoiceNo { get; set; }
         public string? InvoiceLineNo { get; set; }
@@ -136,6 +143,6 @@ else if (orderId is not null)
         /// <summary>ส่งทัน/ไม่ทัน, ยอดค้างรับ and จำนวนเงิน as the legacy showed them while typing (BR-030).</summary>
         public string Result => Quantity is not > 0 ? "" :
             Failed ? "ไม่ผ่าน: บันทึกเป็นหลักฐาน ค้างรับเท่าเดิม ไม่เข้าสต็อก"
-                : $"{(GoodsReceiptMath.OnTime(Line.DesiredDate, DateOnly.FromDateTime(Date ?? DateTime.Today)) ? "ทัน" : "ไม่ทัน")} · ค้าง {(Line.Outstanding - Quantity.Value):#,0.####} · {PurchaseOrderMath.LineNet(Price ?? 0, Quantity.Value):N2}";
+                : $"{(GoodsReceiptMath.OnTime(Desired is { } want ? DateOnly.FromDateTime(want) : null, DateOnly.FromDateTime(Date ?? DateTime.Today)) ? "ทัน" : "ไม่ทัน")} · ค้าง {(Line.Outstanding - Quantity.Value):#,0.####} · {PurchaseOrderMath.LineNet(Price ?? 0, Quantity.Value):N2}";
     }
 }

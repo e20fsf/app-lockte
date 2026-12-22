@@ -5,7 +5,7 @@
 
 @* หน้าประวัติโปรแกรม: what each version of the program changed, newest first, for everybody who signed in.
    The text is CHANGELOG.md (ReleaseNotes) — write it for the people who use the program, not for programmers.
-   The part before the first version (ก่อนปล่อยรุ่นแรก) is shown to the admin only. *@
+   The sections without a version number (ก่อนปล่อยรุ่นแรก, ภาพรวมระบบ) are shown to the admin only. *@
 <PageTitle>ประวัติโปรแกรม — LOCKTE</PageTitle>
 <h1 class="mb-1">ประวัติโปรแกรม</h1>
 <p class="mb-4 program-history-lead">
@@ -16,7 +16,7 @@
     รุ่นใหม่อยู่บนสุด
 </p>
 
-@foreach (var release in releases.Where(r => isAdmin || !r.BeforeFirstRelease))
+@foreach (var release in releases.Where(r => isAdmin || !r.AdminOnly))
 {
     var current = release.Version == running;
     <MudPaper Outlined="true" Class="@($"pa-4 mb-3 program-release{(current ? " program-release-current" : "")}")">

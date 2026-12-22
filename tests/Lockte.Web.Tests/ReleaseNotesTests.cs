@@ -48,8 +48,8 @@ public sealed class ReleaseNotesTests
         var releases = ReleaseNotes.Parse("## v1.0.0 — 11/12/2569\n\n- รุ่นแรก\n\n## ก่อนปล่อยรุ่นแรก — 4/10/2569 ถึง 10/12/2569\n\n- ก่อนหน้า\n");
 
         Assert.Equal(["รุ่นแรก"], releases[0].Changes);
-        Assert.False(releases[0].BeforeFirstRelease);
-        Assert.True(releases[1].BeforeFirstRelease);
+        Assert.False(releases[0].AdminOnly);
+        Assert.True(releases[1].AdminOnly);
         Assert.Equal(["ก่อนหน้า"], releases[1].Changes);
     }
 
@@ -103,7 +103,8 @@ public sealed class ReleaseNotesTests
 
         Assert.Contains($"รุ่นที่ใช้อยู่ตอนนี้: {top.Version}", html);
         Assert.Contains("รุ่นที่ใช้อยู่</", html);
-        Assert.Contains(ReleaseNotes.All, r => r.BeforeFirstRelease);
+        Assert.Contains(ReleaseNotes.All, r => r.Version == ReleaseNotes.OverviewTitle);
+        Assert.Contains(ReleaseNotes.All, r => r.Version == ReleaseNotes.BeforeFirstTitle);
         var positions = ReleaseNotes.All.Select(r => html.IndexOf($">{Encoded(r.Version)}</h2>", StringComparison.Ordinal)).ToList();
         Assert.DoesNotContain(-1, positions);
         Assert.Equal(positions.Order(), positions);
@@ -116,7 +117,9 @@ public sealed class ReleaseNotesTests
         var admin = await Render(new AppVersion("1.0.0"), admin: true);
 
         Assert.DoesNotContain(Encoded(ReleaseNotes.BeforeFirstTitle), staff);
+        Assert.DoesNotContain(Encoded(ReleaseNotes.OverviewTitle), staff);
         Assert.Contains($">{Encoded(ReleaseNotes.BeforeFirstTitle)}</h2>", admin);
+        Assert.Contains($">{Encoded(ReleaseNotes.OverviewTitle)}</h2>", admin);
         Assert.Contains(">v1.0.0</h2>", staff);
     }
 

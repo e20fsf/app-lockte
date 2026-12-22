@@ -114,7 +114,8 @@ public sealed record GoodsReceiptInput(
     decimal? UnitPrice = null,
     int? SupplierId = null,
     string? ReturnNote = null,
-    bool Failed = false);
+    bool Failed = false,
+    DateOnly? DesiredDate = null);
 
 /// <summary>
 /// A receipt in the history as SCR-12 edits it (BR-034). <see cref="MaterialName"/>/<see cref="Unit"/> are the document's text; changing <see cref="MaterialId"/> refills them.
@@ -178,15 +179,23 @@ public sealed class GoodsReceiptRegistry(PurchDbContext db, StockLedger ledger, 
         if (kept.Any(i => i.ReceiveDate == default)) errors.Add("กรุณากรอกวันที่รับ");
         if (kept.Any(i => Clean(i.InvoiceNo)?.Length > StockLedger.TextLength || Clean(i.InvoiceLineNo)?.Length > StockLedger.TextLength || Clean(i.ReturnNote)?.Length > StockLedger.TextLength))
             errors.Add($"เลขที่ใบส่งสินค้า ลำดับ และอื่น ๆ ยาวได้ไม่เกิน {StockLedger.TextLength} ตัว");
-        var lineIds = kept.Select(i => i.OrderLineId).Distinct().ToList();
+        // the date wanted can be changed on the screen, with or without a quantity (แก้ไข 22/12/2569): the order line takes the new date
+        var dated = inputs.Where(i => i.DesiredDate is not null).ToList();
+        var lineIds = kept.Concat(dated).Select(i => i.OrderLineId).Distinct().ToList();
         var lines = await db.PurchaseOrderLines.Include(l => l.PurchaseOrder).Include(l => l.Material)
             .Where(l => lineIds.Contains(l.Id)).ToDictionaryAsync(l => l.Id);
         if (lineIds.Any(id => !lines.ContainsKey(id))) errors.Add("ไม่พบรายการใบสั่งซื้อที่รับ (อาจถูกลบไปแล้ว)");
-        else if (lines.Values.Any(l => l.ReceivingCancelled)) errors.Add("รายการใบสั่งซื้อที่ยกเลิกการรับแล้ว รับของไม่ได้");
+        else if (kept.Any(i => lines[i.OrderLineId].ReceivingCancelled)) errors.Add("รายการใบสั่งซื้อที่ยกเลิกการรับแล้ว รับของไม่ได้");
         var supplierIds = kept.Where(i => i.SupplierId is not null).Select(i => i.SupplierId!.Value).Distinct().ToList();
         if (supplierIds.Count > 0 && await db.Suppliers.CountAsync(s => supplierIds.Contains(s.Id)) != supplierIds.Count) errors.Add("ไม่พบผู้ขายที่เลือก");
         if (errors.Count > 0) return new ServiceResult(false, errors);
-        if (kept.Count == 0) return ServiceResult.Ok();
+        foreach (var input in dated)
+            if (lines[input.OrderLineId] is { } wanted && wanted.DesiredDate != input.DesiredDate) wanted.DesiredDate = input.DesiredDate;
+        if (kept.Count == 0)
+        {
+            await db.SaveChangesAsync();
+            return ServiceResult.Ok();
+        }
 
         foreach (var input in kept)
         {
