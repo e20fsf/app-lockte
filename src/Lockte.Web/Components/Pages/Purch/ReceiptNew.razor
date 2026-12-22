@@ -89,6 +89,9 @@ else if (orderId is not null)
         try
         {
             chosenDate = rows.FirstOrDefault(r => r.Quantity is > 0)?.Date ?? chosenDate;
+            // a part receipt leaves ยอดค้างรับ; after saving the user is asked whether to cut what is left (แก้ไข 22/12/2569)
+            var partial = rows.Where(r => r.Quantity is > 0 && !r.Failed && r.Quantity < r.Line.Outstanding)
+                .Select(r => (r.Line.OrderLineId, r.Line.MaterialCode, r.Line.OrderNo, Left: r.Line.Outstanding - r.Quantity!.Value)).ToList();
             var inputs = rows.Select(r => new GoodsReceiptInput(r.Line.OrderLineId, DateOnly.FromDateTime(r.Date ?? Clock.GetLocalNow().DateTime), r.Quantity, r.InvoiceNo, r.InvoiceLineNo, r.Price, null, r.ReturnNote, r.Failed, DesiredChanged(r))).ToList();
             var result = await Services.RunAsync<GoodsReceiptRegistry, ServiceResult>(r => r.ReceiveAsync(inputs));
             foreach (var e in result.Errors) Snackbar.Add(e, Severity.Error);
@@ -98,11 +101,40 @@ else if (orderId is not null)
             else Snackbar.Add($"บันทึกการรับ {result.Id} รายการแล้ว", Severity.Success);
             await ReloadOrdersAsync();
             await LoadAsync();
+            if (result.Id is > 0 && partial.Count > 0) await AskCutRestAsync(partial);
         }
         finally
         {
             busy = false;
         }
+    }
+
+    /// <summary>ตัดยอดที่เหลือ: after a part receipt, cut the rest of the lines the user chooses — the same as ยกเลิกยอดค้างรับ (BR-033), which can be undone with เปิดรับค้างอีกครั้ง.</summary>
+    private async Task AskCutRestAsync(List<(int OrderLineId, string MaterialCode, string OrderNo, decimal Left)> partial)
+    {
+        var list = string.Concat(partial.Select(p => $"<li>{System.Net.WebUtility.HtmlEncode(p.MaterialCode)} — ค้างรับอีก {p.Left:#,0.####}</li>"));
+        var cut = await Dialogs.ShowMessageBoxAsync("ตัดยอดที่เหลือด้วยไหม",
+            new MarkupString($"รับบางส่วนแล้ว ยังมียอดค้างรับ:<ul>{list}</ul>ถ้าผู้ขายจะไม่ส่งส่วนที่เหลือ ให้ตัดยอดที่เหลือออกจากใบสั่งซื้อ (เปิดรับค้างอีกครั้งได้ภายหลังที่หน้าแก้ไขใบสั่งซื้อ)"),
+            yesText: "ตัดยอดที่เหลือ", cancelText: "ไม่ตัด");
+        if (cut != true) return;
+        var done = 0;
+        foreach (var p in partial)
+        {
+            if (rows.FirstOrDefault(r => r.Line.OrderLineId == p.OrderLineId) is not { } row) continue;
+            try
+            {
+                var cutResult = await Services.RunAsync<GoodsReceiptRegistry, ServiceResult>(r => r.CancelOutstandingAsync(row.Line.OrderLineId, row.Line.RowVersion, "ตัดยอดที่เหลือหลังรับบางส่วน"));
+                foreach (var e in cutResult.Errors) Snackbar.Add(e, Severity.Error);
+                if (cutResult.Succeeded) done++;
+            }
+            catch (ConcurrencyConflictException ex)
+            {
+                Snackbar.Add(ex.Message, Severity.Warning);
+            }
+        }
+        if (done > 0) Snackbar.Add($"ตัดยอดที่เหลือ {done} รายการแล้ว", Severity.Success);
+        await ReloadOrdersAsync();
+        await LoadAsync();
     }
 
     /// <summary>The date wanted of a row, when it was changed on the screen; null leaves the order line as it is.</summary>
