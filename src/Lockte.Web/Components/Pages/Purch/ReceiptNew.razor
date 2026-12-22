@@ -25,58 +25,34 @@
 
 @if (rows.Count > 0)
 {
-    @* แก้ไข 22/12/2569: one card per รายการ, the fields in four groups (วันที่ · ใบส่งสินค้า · จำนวนและราคา · ผลตรวจ) *@
-    @foreach (var row in rows)
-    {
-        <MudPaper Class="pa-4 mt-4 receipt-line" Outlined="true">
-            <div class="receipt-line-head">
-                <span class="receipt-line-no">@row.Line.LineNo</span>
-                <span class="receipt-line-name">@row.Line.MaterialCode  @row.Line.MaterialName@(row.Line.MaterialIsMain ? "" : " (ไม่เข้าสต็อก)")</span>
-                <span class="receipt-chip">สั่ง @row.Line.Ordered.ToString("#,0.####")</span>
-                <span class="receipt-chip">รับแล้ว @row.Line.Received.ToString("#,0.####")</span>
-                <span class="receipt-chip receipt-chip-warn">ค้างรับ @row.Line.Outstanding.ToString("#,0.####")</span>
+    <MudPaper Class="pa-4 mt-4" Outlined="true">
+        @foreach (var row in rows)
+        {
+            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Class="mb-3">
+                <MudText Style="width:2rem">@row.Line.LineNo</MudText>
+                <MudText Style="width:22rem">@row.Line.MaterialCode  @row.Line.MaterialName@(row.Line.MaterialIsMain ? "" : " (ไม่เข้าสต็อก)")</MudText>
+                <MudText Style="width:13rem">สั่ง @row.Line.Ordered.ToString("#,0.####") รับแล้ว @row.Line.Received.ToString("#,0.####") ค้างรับ @row.Line.Outstanding.ToString("#,0.####")</MudText>
+                <MudDatePicker Editable="true" @bind-Date="row.Desired" Label="วันที่ต้องการ" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Margin="Margin.Dense" Style="width:11rem" />
+                <MudDatePicker Editable="true" @bind-Date="row.Date" Label="วันที่รับ" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Margin="Margin.Dense" Style="width:11rem" />
+                @* แก้ไขครั้งที่ 4: the second line starts here, so จำนวนรับ sits under the item, next to ราคา/หน่วย *@
+                <div style="flex-basis:100%;height:0"></div>
+                <MudTextField @bind-Value="row.InvoiceNo" Label="เลขที่ใบส่งสินค้า" Margin="Margin.Dense" Style="width:10rem" MaxLength="StockLedger.TextLength" />
+                <MudTextField @bind-Value="row.InvoiceLineNo" Label="ลำดับ" Margin="Margin.Dense" Style="width:5rem" MaxLength="StockLedger.TextLength" />
+                <MudNumericField T="decimal?" @bind-Value="row.Price" Label="ราคา/หน่วย" Min="0" Margin="Margin.Dense" Style="width:9rem" />
+                <MudNumericField T="decimal?" @bind-Value="row.Quantity" Label="จำนวนรับ" Min="0" Margin="Margin.Dense" Style="width:9rem" />
+                <MudText Style="width:13rem">@row.Result</MudText>
+                <MudTextField @bind-Value="row.ReturnNote" Label="อื่น ๆ (ส่งคืน)" Margin="Margin.Dense" Style="width:11rem" MaxLength="StockLedger.TextLength" />
+                <MudSelect T="bool" @bind-Value="row.Failed" Label="ผลตรวจ" Margin="Margin.Dense" Style="width:8rem">
+                    @foreach (var (failed, text) in PurchChoices.InspectionResults)
+                    {
+                        <MudSelectItem T="bool" Value="failed">@text</MudSelectItem>
+                    }
+                </MudSelect>
                 <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="@(() => CancelAsync(row))" aria-label="ลบรายการค้างรับ" />
-            </div>
-            <div class="receipt-groups">
-                <div>
-                    <div class="receipt-group-title">วันที่</div>
-                    <MudDatePicker Editable="true" @bind-Date="row.Desired" Label="วันที่ต้องการ" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Margin="Margin.Dense" />
-                    <MudDatePicker Editable="true" @bind-Date="row.Date" Label="วันที่รับ" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Margin="Margin.Dense" Class="mt-3" />
-                    @if (row.OnTimeText is { } onTime)
-                    {
-                        <div class="receipt-note @(row.OnTime ? "receipt-note-ok" : "receipt-note-late")">@onTime</div>
-                    }
-                </div>
-                <div>
-                    <div class="receipt-group-title">ใบส่งสินค้า</div>
-                    <MudTextField @bind-Value="row.InvoiceNo" Label="เลขที่ใบส่งสินค้า" Margin="Margin.Dense" MaxLength="StockLedger.TextLength" />
-                    <MudTextField @bind-Value="row.InvoiceLineNo" Label="ลำดับ" Margin="Margin.Dense" Class="mt-3" MaxLength="StockLedger.TextLength" />
-                </div>
-                <div>
-                    <div class="receipt-group-title">จำนวนและราคา</div>
-                    <MudNumericField T="decimal?" @bind-Value="row.Quantity" Label="จำนวนรับ" Min="0" Margin="Margin.Dense" />
-                    <MudNumericField T="decimal?" @bind-Value="row.Price" Label="ราคา/หน่วย" Min="0" Margin="Margin.Dense" Class="mt-3" />
-                    @if (row.Result.Length > 0)
-                    {
-                        <div class="receipt-note">@row.Result</div>
-                    }
-                </div>
-                <div>
-                    <div class="receipt-group-title">ผลตรวจ</div>
-                    <MudSelect T="bool" @bind-Value="row.Failed" Label="ผลตรวจ" Margin="Margin.Dense">
-                        @foreach (var (failed, text) in PurchChoices.InspectionResults)
-                        {
-                            <MudSelectItem T="bool" Value="failed">@text</MudSelectItem>
-                        }
-                    </MudSelect>
-                    <MudTextField @bind-Value="row.ReturnNote" Label="อื่น ๆ (ส่งคืน)" Margin="Margin.Dense" Class="mt-3" MaxLength="StockLedger.TextLength" />
-                </div>
-            </div>
-        </MudPaper>
-    }
-    <div class="mt-4">
+            </MudStack>
+        }
         <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="busy" StartIcon="@Icons.Material.Filled.Save">บันทึกการรับ</MudButton>
-    </div>
+    </MudPaper>
 }
 else if (orderId is not null)
 {
@@ -167,11 +143,6 @@ else if (orderId is not null)
         /// <summary>ส่งทัน/ไม่ทัน, ยอดค้างรับ and จำนวนเงิน as the legacy showed them while typing (BR-030).</summary>
         public string Result => Quantity is not > 0 ? "" :
             Failed ? "ไม่ผ่าน: บันทึกเป็นหลักฐาน ค้างรับเท่าเดิม ไม่เข้าสต็อก"
-                : $"มูลค่า {PurchaseOrderMath.LineNet(Price ?? 0, Quantity.Value):N2} · ค้างหลังรับ {(Line.Outstanding - Quantity.Value):#,0.####}";
-
-        public bool OnTime => GoodsReceiptMath.OnTime(Desired is { } want ? DateOnly.FromDateTime(want) : null, DateOnly.FromDateTime(Date ?? DateTime.Today));
-
-        /// <summary>ทัน/ไม่ทัน next to the two dates, once a quantity is entered (BR-030).</summary>
-        public string? OnTimeText => Quantity is > 0 && !Failed ? (OnTime ? "ทัน — รับไม่เกินวันที่ต้องการ" : "ไม่ทัน — รับหลังวันที่ต้องการ") : null;
+                : $"{(GoodsReceiptMath.OnTime(Desired is { } want ? DateOnly.FromDateTime(want) : null, DateOnly.FromDateTime(Date ?? DateTime.Today)) ? "ทัน" : "ไม่ทัน")} · ค้าง {(Line.Outstanding - Quantity.Value):#,0.####} · {PurchaseOrderMath.LineNet(Price ?? 0, Quantity.Value):N2}";
     }
 }
