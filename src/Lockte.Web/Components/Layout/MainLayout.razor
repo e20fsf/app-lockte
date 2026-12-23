@@ -20,7 +20,14 @@
         <MudSpacer />
         <AuthorizeView Policy="@AuthPolicies.Staff"><ProgramSwitcher /></AuthorizeView>
         <AuthorizeView Policy="@AuthPolicies.Admin">
-            <MudButton Href="history" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.History" Class="mr-2">ประวัติการแก้ไข</MudButton>
+            @* หน้าของแอดมิน: เป็นปุ่มบนแถบ ไม่ซ่อนในเมนูชื่อผู้ใช้ (23/12/2569); ปุ่มของหน้าที่เปิดอยู่ติดสี *@
+            <nav class="admin-nav" aria-label="เมนูผู้ดูแลระบบ">
+                <MudButton Href="history" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.History" Class="@AdminNavClass("history")" title="ประวัติการแก้ไข"><span class="admin-nav-text">ประวัติการแก้ไข</span></MudButton>
+                <MudButton Href="admin/users" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ManageAccounts" Class="@AdminNavClass("admin/users")" title="จัดการ user"><span class="admin-nav-text">จัดการ user</span></MudButton>
+                <MudButton Href="admin/monitor" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.MonitorHeart" Class="@AdminNavClass("admin/monitor")" title="สถานะเซิร์ฟเวอร์"><span class="admin-nav-text">สถานะเซิร์ฟเวอร์</span></MudButton>
+                <MudButton Href="program-history" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Article" Class="@AdminNavClass("program-history")" title="ประวัติโปรแกรม"><span class="admin-nav-text">ประวัติโปรแกรม</span></MudButton>
+            </nav>
+            <span class="admin-nav-sep" aria-hidden="true"></span>
         </AuthorizeView>
         <AuthorizeView Policy="@AuthPolicies.SignedIn"> @* not the default policy (Staff): the admin and a temporary password need the log out button too (UAT-2, #276) *@
             <Authorized>
@@ -31,18 +38,16 @@
                                    Class="user-menu-button" OnClick="@menu.ToggleAsync">@AccountClaims.DisplayNameOf(context.User)</MudButton>
                     </ActivatorContent>
                     <ChildContent>
-                        @* แอดมิน: หน้าจัดการ user และสถานะเซิร์ฟเวอร์ (เพิ่ม 16/12/2569) *@
-                        <AuthorizeView Policy="@AuthPolicies.Admin" Context="admin">
-                            <MudMenuItem Href="admin/users" Icon="@Icons.Material.Filled.ManageAccounts">จัดการ user</MudMenuItem>
-                            <MudMenuItem Href="admin/monitor" Icon="@Icons.Material.Filled.MonitorHeart">สถานะเซิร์ฟเวอร์</MudMenuItem>
-                            <MudDivider Class="my-1" />
-                        </AuthorizeView>
                         <MudMenuItem Href="Account/ChangePassword" ForceLoad="true" Icon="@Icons.Material.Filled.Key">เปลี่ยนรหัสผ่าน</MudMenuItem>
                         <ThemeMenuItems @bind-Value="theme" />
                         @* ประวัติโปรแกรม: พนักงานเปิดจากเมนูเลือกโปรแกรม; แอดมินและรหัสผ่านชั่วคราวไม่มีเมนูนั้น จึงอยู่ที่นี่ (แก้ไข 13/12/2569) *@
                         <AuthorizeView Policy="@AuthPolicies.Staff" Context="staff">
                             <NotAuthorized>
-                                <MudMenuItem Href="program-history" Icon="@Icons.Material.Filled.Article">ประวัติโปรแกรม</MudMenuItem>
+                                <AuthorizeView Policy="@AuthPolicies.Admin" Context="admin">
+                                    <NotAuthorized>
+                                        <MudMenuItem Href="program-history" Icon="@Icons.Material.Filled.Article">ประวัติโปรแกรม</MudMenuItem>
+                                    </NotAuthorized>
+                                </AuthorizeView>
                             </NotAuthorized>
                         </AuthorizeView>
                         <MudDivider Class="my-1" />
@@ -79,6 +84,14 @@
 </div>
 
 @code {
+    /// <summary>The class of an admin bar button: the page that is open is coloured.</summary>
+    private string AdminNavClass(string path)
+    {
+        var current = new Uri(Navigation.Uri).AbsolutePath.Trim('/');
+        var on = current.Equals(path, StringComparison.OrdinalIgnoreCase) || current.StartsWith(path + "/", StringComparison.OrdinalIgnoreCase);
+        return on ? "admin-nav-button on" : "admin-nav-button";
+    }
+
     private async Task LogOutAsync() => await JS.InvokeVoidAsync("lkSubmit", "logout-form");
 
     [CascadingParameter]

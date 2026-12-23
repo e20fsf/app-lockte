@@ -86,13 +86,18 @@ public sealed class ReleaseNotesTests
 
         var chooser = switcher.IndexOf("หน้าเลือกโปรแกรม</MudMenuItem>", StringComparison.Ordinal);
         Assert.True(chooser > 0 && switcher.IndexOf("Href=\"program-history\"", chooser, StringComparison.Ordinal) > chooser, "ประวัติโปรแกรม อยู่ท้ายเมนูเลือกโปรแกรม");
-        Assert.DoesNotContain("<MudButton Href=\"program-history\"", layout);
+        // the admin has it as a button on the bar (23/12/2569), inside the admin-only block and before the user menu
+        var bar = layout.IndexOf("<MudButton Href=\"program-history\"", StringComparison.Ordinal);
+        Assert.True(bar > 0 && bar < layout.IndexOf("<MudMenu", StringComparison.Ordinal), "ปุ่มบนแถบ ก่อนเมนูชื่อผู้ใช้");
+        Assert.Contains("AuthPolicies.Admin", layout[layout.LastIndexOf("<AuthorizeView", bar, StringComparison.Ordinal)..bar]);
 
-        var link = layout.IndexOf("Href=\"program-history\"", StringComparison.Ordinal);
+        // who has neither (a temporary password) keeps it in the user menu
+        var link = layout.IndexOf("<MudMenuItem Href=\"program-history\"", StringComparison.Ordinal);
         Assert.True(link > layout.IndexOf("<MudMenu", StringComparison.Ordinal), "อยู่ในเมนูชื่อผู้ใช้");
-        var guard = layout[layout.LastIndexOf("<AuthorizeView", link, StringComparison.Ordinal)..link];
-        Assert.Contains("AuthPolicies.Staff", guard);
+        var guard = layout[layout.LastIndexOf("<AuthorizeView Policy=\"@AuthPolicies.Staff\"", link, StringComparison.Ordinal)..link];
+        Assert.Contains("AuthPolicies.Admin", guard);
         Assert.Contains("<NotAuthorized>", guard);
+        Assert.DoesNotContain("admin/users\" Icon", layout[layout.IndexOf("<MudMenu", StringComparison.Ordinal)..]);
     }
 
     [Fact]
