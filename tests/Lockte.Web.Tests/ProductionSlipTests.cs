@@ -69,9 +69,16 @@ public sealed class ProductionSlipTests(LocalDbFixture db)
             => new(no, null, null, null, null, "X1", "สินค้า", "ชิ้น", good, null, good, null, null, null, machine);
         var slip = new ProductionSlip("D69001", ProductionDepartments.Find("D")!, null, [Line(1, 10, "D01"), Line(2, 20, "D02"), Line(3, 30, "D01")]);
 
-        var html = System.Net.WebUtility.HtmlDecode(await ReportBody.RenderAsync<ProductionSlipsView>(new() { ["Report"] = new ProductionSlipsReport([slip]) }));
+        var html = System.Net.WebUtility.HtmlDecode(await ReportBody.RenderAsync<ProductionSlipsView>(new() { ["Report"] = new ProductionSlipsReport([slip]), ["FormNo"] = "PC-PD003-4/2547 ฉบับที่2" }));
 
         Assert.Equal("D01, D02", slip.Machines);
+        // the head as Access prints it: the company, the title with เลขที่ at its right, then แผนก, and the form number at the right of that line
+        Assert.Contains("บริษัท ล็อคเต้ จำกัด", html);
+        Assert.Contains("เลขที่ D69001", html);
+        Assert.Contains("PC-PD003-4/2547 ฉบับที่2", html);
+        // one decimal on every quantity, good and reject too
+        Assert.Contains(">10.0<", html);
+        Assert.Contains(">60.0<", html); // the report total
         Assert.Equal([40m, 20m], slip.ByMachine.Select(g => g.Sum(l => l.Good)));
         Assert.Contains("<th>เครื่อง</th>", html);
         Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(html, "<td>D01</td>").Count); // D01 has two lines: the machine is on the first only

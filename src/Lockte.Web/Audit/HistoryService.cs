@@ -15,7 +15,8 @@ public sealed record HistoryFilter(
     string? Table = null,
     string? RowKey = null,
     int Max = HistoryService.DefaultMax,
-    bool? Logins = null);
+    bool? Logins = null,
+    bool ExcludeMigration = false);
 
 public sealed record HistoryRow(
     long Id,
@@ -48,6 +49,9 @@ public sealed record HistoryEntry(DateTimeOffset At, string UserName, string Act
 public sealed class HistoryService(AuditDbContext db)
 {
     public const int DefaultMax = 500;
+
+    /// <summary>The user name the data migration writes its history under.</summary>
+    public const string MigrationUser = "migration";
     public const string LoginTable = "การเข้าระบบ";
     public const string LoginSucceeded = "login สำเร็จ";
     public const string LoginFailed = "login ไม่สำเร็จ";
@@ -71,6 +75,8 @@ public sealed class HistoryService(AuditDbContext db)
         if (!string.IsNullOrWhiteSpace(filter.RowKey)) query = query.Where(h => h.RowKey!.Contains(filter.RowKey.Trim()));
 
         if (filter.Logins is { } logins) query = query.Where(h => (h.Kind == HistoryKind.Login) == logins);
+        // a data migration writes tens of thousands of rows in one second: they fill the page's 2,000 rows and push every earlier day out of sight
+        if (filter.ExcludeMigration) query = query.Where(h => h.UserName != HistoryService.MigrationUser);
 
         return await query
             .OrderByDescending(h => h.At).ThenByDescending(h => h.Id)

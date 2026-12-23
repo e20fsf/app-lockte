@@ -69,12 +69,14 @@ public static class ProductionSlipReports
     public static RouteGroupBuilder MapProductionSlipReports(this RouteGroupBuilder reports)
     {
         reports.MapGet("/order/production/slips", async (DateOnly? from, DateOnly? to, string? dept, string? no, HttpContext http, ProductionReportDirectory directory, ProductDirectory products,
-            OrgDirectory org, IProductionEmployeeLookup employees, ReportPrinter printer, CancellationToken ct) =>
+            OrgDirectory org, IProductionEmployeeLookup employees, ReportPrinter printer, DocumentNumberService numbers, CancellationToken ct) =>
         {
             if (HrAttendanceReports.Range(from, to) is { } bad) return bad;
             if (!string.IsNullOrWhiteSpace(dept) && ProductionDepartments.Find(dept) is null) return Results.BadRequest("ไม่รู้จักแผนกนี้");
             var report = await BuildAsync(directory, products, org, employees, from!.Value, to!.Value, dept, no);
-            var pdf = await printer.PrintAsync<ProductionSlipsView>(Title, Paper.A4Landscape, new() { ["Report"] = report }, Accounts.AccountClaims.DisplayNameOf(http.User), DocumentKeys.ProductionSlip, ct);
+            // the sheet draws its own head (the company, the title with เลขที่, then แผนก … and the form number), as Access does: the form number is not in the page margin
+            var formNo = (await numbers.PrintedTextAsync(DocumentKeys.ProductionSlip))?.Replace('\n', ' ').Trim();
+            var pdf = await printer.PrintAsync<ProductionSlipsView>(Title, Paper.A4Landscape, new() { ["Report"] = report, ["FormNo"] = formNo }, Accounts.AccountClaims.DisplayNameOf(http.User), cancellationToken: ct, header: false);
             return ReportsRegistration.Pdf(http, pdf, "ใบรายงานผลผลิต");
         });
         return reports;

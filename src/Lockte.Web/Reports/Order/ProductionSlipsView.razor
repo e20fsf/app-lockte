@@ -12,11 +12,19 @@ else
         var slip = Report.Slips[i];
         var department = slip.Department;
         <div style="@(i < Report.Slips.Count - 1 ? "page-break-after:always" : null)">
-            <table style="margin-bottom:2mm">
+            @* the head as Access prints it (23/12/2569): the company, the title with เลขที่ at its right, then แผนก, the day and the form number (PC-PD003) at the right *@
+            <div style="text-align:center;font-weight:bold;font-size:15pt;line-height:1.2">บริษัท ล็อคเต้ จำกัด</div>
+            <table style="margin-bottom:1mm">
+                <colgroup><col style="width:22%" /><col style="width:56%" /><col style="width:22%" /></colgroup>
+                <tr>
+                    <td></td>
+                    <td style="text-align:center;font-weight:bold;font-size:13pt">@ProductionSlipReports.Title</td>
+                    <td style="text-align:right"><b>เลขที่ @slip.ReportNo</b></td>
+                </tr>
                 <tr>
                     <td><b>แผนก@(department.Name)</b></td>
-                    <td style="text-align:center">@(slip.Date is { } date ? ProductionSlipReports.DateText(date) : "")</td>
-                    <td style="text-align:right"><b>เลขที่ @slip.ReportNo</b></td>
+                    <td style="text-align:center"><b>@(slip.Date is { } date ? ProductionSlipReports.DateText(date) : "")</b></td>
+                    <td style="text-align:right"><b>@FormNo</b></td>
                 </tr>
             </table>
             <table class="grid">
@@ -46,8 +54,8 @@ else
                                 <td>@line.ProductCode</td>
                                 <td>@line.ProductName</td>
                                 <td>@line.Unit</td>
-                                <td class="num">@OrderReports.Qty(line.Good)</td>
-                                <td class="num">@(line.Reject is { } reject ? OrderReports.Qty(reject) : "")</td>
+                                <td class="num">@One(line.Good)</td>
+                                <td class="num">@(line.Reject is { } reject ? One(reject) : "")</td>
                                 <td class="num">@line.Total.ToString("#,##0.0")</td>
                                 <td>@line.Mold</td>
                                 <td>@line.Lot</td>
@@ -57,8 +65,8 @@ else
                     }
                     <tr class="total">
                         <td colspan="9"><b>รวมทั้งหมด</b></td>
-                        <td class="num"><b>@OrderReports.Qty(slip.Good)</b></td>
-                        <td class="num"><b>@OrderReports.Qty(slip.Reject)</b></td>
+                        <td class="num"><b>@One(slip.Good)</b></td>
+                        <td class="num"><b>@One(slip.Reject)</b></td>
                         <td class="num"><b>@slip.Total.ToString("#,##0.0")</b></td>
                         <td colspan="3"><b>เปอร์เซ็นต์เสียรวม @(slip.RejectPercent is { } q ? ReportText.Decimal2(q) : "-")@(slip.Passed is { } passed ? $"   {(passed ? "ผ่าน" : "ไม่ผ่าน")} ไม่เกิน {slip.Department.RejectTargetPercent:0.##}" : "")</b></td>
                     </tr>
@@ -71,4 +79,10 @@ else
 
 @code {
     [Parameter, EditorRequired] public ProductionSlipsReport Report { get; set; } = null!;
+
+    /// <summary>The printed form number (PC-PD003-4/2547 ฉบับที่2), drawn at the right of the แผนก line.</summary>
+    [Parameter] public string? FormNo { get; set; }
+
+    /// <summary>One decimal for every quantity, as Access prints them (1,240.0 · 16.0 · 1,256.0).</summary>
+    private static string One(decimal value) => value.ToString("#,##0.0", Lockte.SharedKernel.ThaiDate.Culture);
 }

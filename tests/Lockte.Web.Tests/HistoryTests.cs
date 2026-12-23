@@ -17,6 +17,28 @@ public sealed class HistoryTests(LocalDbFixture db)
 
     private static string NewCode() => "W" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
 
+    [Fact] // 23/12/2569: a migration's tens of thousands of rows must not push the people's edits of the earlier days out of the page
+    public async Task Migration_rows_can_be_left_out_so_earlier_edits_are_seen()
+    {
+        var key = Guid.NewGuid().ToString("N");
+        await using (var scope = db.Scope())
+        {
+            var audit = scope.Get<AuditDbContext>();
+            var now = DateTimeOffset.UtcNow;
+            audit.History.Add(new HistoryRecord { At = now.AddDays(-3), UserName = "user05", Kind = HistoryKind.Change, Table = "ทดสอบ", RowKey = key, Action = HistoryActions.Added });
+            for (var i = 0; i < 30; i++)
+                audit.History.Add(new HistoryRecord { At = now.AddSeconds(-i), UserName = HistoryService.MigrationUser, Kind = HistoryKind.Change, Table = "ทดสอบ", RowKey = key, Action = HistoryActions.Added });
+            await audit.SaveChangesAsync();
+        }
+
+        var all = await SearchAsync(new HistoryFilter(RowKey: key, Max: 10));
+        var without = await SearchAsync(new HistoryFilter(RowKey: key, Max: 10, ExcludeMigration: true));
+
+        Assert.DoesNotContain(all, r => r.UserName == "user05");   // 30 newer migration rows fill the 10 read
+        Assert.Contains(without, r => r.UserName == "user05");     // left out: the earlier edit is there
+        Assert.DoesNotContain(without, r => r.UserName == HistoryService.MigrationUser);
+    }
+
     [Fact]
     public async Task Logins_can_be_left_out_or_shown_alone_and_the_editor_list_keeps_deleted_users()
     {
