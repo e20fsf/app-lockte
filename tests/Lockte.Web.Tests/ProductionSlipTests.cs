@@ -59,10 +59,11 @@ public sealed class ProductionSlipTests(LocalDbFixture db)
         Assert.Contains("หัวหน้าแผนกรับโอน", html);
         Assert.Contains("หัวหน้าแผนกประกันคุณภาพ", html);
         Assert.Equal(7, System.Text.RegularExpressions.Regex.Matches(html, "<table class=\"grid\">").Count); // a line round every cell, every department
+        Assert.Equal(7, System.Text.RegularExpressions.Regex.Matches(html, "<th>เครื่อง</th>").Count);        // the machine column first, on every department's page
     }
 
-    [Fact] // the machine is keyed line by line: the head names them all and each has its own subtotal
-    public async Task Lines_of_one_machine_are_totalled_together()
+    [Fact] // the machine is keyed line by line: its own column, shown on the first line of the machine, and one total for the whole report (no subtotal per machine, 23/12/2569)
+    public async Task Lines_of_one_machine_are_kept_together_with_one_total_for_the_report()
     {
         static ProductionSlipLine Line(int no, decimal good, string machine)
             => new(no, null, null, null, null, "X1", "สินค้า", "ชิ้น", good, null, good, null, null, null, machine);
@@ -72,9 +73,12 @@ public sealed class ProductionSlipTests(LocalDbFixture db)
 
         Assert.Equal("D01, D02", slip.Machines);
         Assert.Equal([40m, 20m], slip.ByMachine.Select(g => g.Sum(l => l.Good)));
-        Assert.Contains("เครื่อง D01, D02", html);
-        Assert.Contains("รวม D01", html);
-        Assert.Contains("รวม D02", html);
+        Assert.Contains("<th>เครื่อง</th>", html);
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(html, "<td>D01</td>").Count); // D01 has two lines: the machine is on the first only
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(html, "<td>D02</td>").Count);
+        Assert.DoesNotContain("เครื่อง D01", html); // not in the head either
+        Assert.DoesNotContain("รวม D0", html);      // no subtotal of a machine
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(html, "รวมทั้งหมด").Count);
     }
 
     [Fact] // pass when not over the target; บรรจุ has no target and no pass text
