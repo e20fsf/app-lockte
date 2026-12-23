@@ -50,6 +50,11 @@ public sealed class PickDialogs(IDialogService dialogs, ScopedServices services,
             return (IReadOnlyList<PickItem<MaterialDto>>)list.Select(m => new PickItem<MaterialDto>(m, m.Code, m.Name, Join(m.Unit, m.LatestSupplierName), usage.GetValueOrDefault(m.Id))).ToList();
         }, () => services.RunAsync<MaterialDirectory, IReadOnlyList<string>>(d => d.GetGroupsAsync()), startsWith: true);
 
+    /// <summary>The orders of one screen's own list (แก้ไขและลบการรับวัตถุดิบ): หมายเลขใบสั่งซื้อ and the supplier, no usage.</summary>
+    public Task<ReceivableOrder?> PurchaseOrderAsync(IReadOnlyList<ReceivableOrder> candidates)
+        => OpenAsync<ReceivableOrder>("purchase-order", "เลือกใบสั่งซื้อ", "พิมพ์เลขที่ใบสั่งซื้อ หรือชื่อผู้ขาย",
+            () => Task.FromResult<IReadOnlyList<PickItem<ReceivableOrder>>>(candidates.Select(o => new PickItem<ReceivableOrder>(o, PurchaseOrderNo.Shown(o.OrderNo), o.SupplierName, null, null)).ToList()));
+
     private static string Join(params string?[] parts) => string.Join(" · ", parts.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p!.Trim()));
 
     private async Task<T?> OpenAsync<T>(string kind, string title, string placeholder, Func<Task<IReadOnlyList<PickItem<T>>>> load,

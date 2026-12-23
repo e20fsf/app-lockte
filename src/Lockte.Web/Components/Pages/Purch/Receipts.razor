@@ -6,6 +6,7 @@
 @inject ScopedServices Services
 @inject ISnackbar Snackbar
 @inject IDialogService Dialogs
+@inject PickDialogs Picks
 
 @* แก้ไขและลบการรับวัตถุดิบ (SCR-12, BR-034): pick an order from the history of receipts, correct the date, quantity, price, material, supplier, result or return note of a delivery
    (the amount is recomputed as in BR-030), or delete it. As before, **the stock is not adjusted** and the order does not go back to ยอดค้างรับ — correct the stock on
@@ -16,12 +17,12 @@
 <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">การแก้หรือลบประวัติรับของ <b>ไม่ปรับสต็อก</b> และไม่ทำให้ใบสั่งซื้อกลับไปค้างรับ — ไปปรับที่ "แก้ไขหรือเพิ่ม STOCK วัตถุดิบ" (<MudLink Href="purch/stock/entries">เปิด</MudLink>)</MudAlert>
 
 <MudPaper Class="pa-4" Outlined="true">
-    <MudSelect T="int?" @bind-Value="orderId" @bind-Value:after="LoadAsync" Label="เลือกเลขที่ใบสั่งซื้อที่ต้องการแก้ไข" Style="max-width:30rem">
-        @foreach (var o in orders)
-        {
-            <MudSelectItem T="int?" Value="@((int?)o.OrderId)">@PurchaseOrderNo.Shown(o.OrderNo) — @o.SupplierName</MudSelectItem>
-        }
-    </MudSelect>
+    @* พิมพ์ค้นเลขที่ใบสั่งซื้อหรือชื่อผู้ขายได้เลย (ส่วนที่ตรงเป็นสีแดง) หรือกดปุ่มท้ายช่องเพื่อดูทั้งหมด *@
+    <MudAutocomplete T="ReceivableOrder" Value="chosen" ValueChanged="ChooseAsync" @bind-Text="orderText" SearchFunc="SearchOrdersAsync" ToStringFunc="@(o => o is null ? "" : OrderLabel(o))"
+                     Label="เลือกเลขที่ใบสั่งซื้อที่ต้องการแก้ไข" Clearable="true" ResetValueOnEmptyText="true" OpenOnFocus="true" MaxItems="30" Style="max-width:30rem"
+                     AdornmentIcon="@PickDialogs.Icon" AdornmentAriaLabel="แสดงทั้งหมด" OnAdornmentClick="PickAllAsync">
+        <ItemTemplate Context="o"><HighlightText Text="@OrderLabel(o)" Term="@orderText" /></ItemTemplate>
+    </MudAutocomplete>
 </MudPaper>
 
 @foreach (var row in rows)
@@ -55,6 +56,31 @@
 @code {
     private IReadOnlyList<ReceivableOrder> orders = [];
     private int? orderId;
+    private ReceivableOrder? chosen;
+    private string? orderText;
+
+    private static string OrderLabel(ReceivableOrder o) => $"{PurchaseOrderNo.Shown(o.OrderNo)} — {o.SupplierName}";
+
+    /// <summary>Every word typed must be somewhere in "เลขที่ — ผู้ขาย" (any case); nothing typed shows the first 30.</summary>
+    private Task<IEnumerable<ReceivableOrder>> SearchOrdersAsync(string? text, CancellationToken _)
+    {
+        var words = (text ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return Task.FromResult(orders.Where(o => words.All(w => OrderLabel(o).Contains(w, StringComparison.OrdinalIgnoreCase))).Take(30));
+    }
+
+    private async Task ChooseAsync(ReceivableOrder? order)
+    {
+        chosen = order;
+        orderId = order?.OrderId;
+        await LoadAsync();
+    }
+
+    private async Task PickAllAsync()
+    {
+        if (await Picks.PurchaseOrderAsync(orders) is not { } order) return;
+        orderText = OrderLabel(order);
+        await ChooseAsync(order);
+    }
     private List<Row> rows = [];
     private bool busy;
 
