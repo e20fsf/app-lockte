@@ -34,19 +34,21 @@
         </MudItem>
     </MudGrid>
     <div class="history-chips">
-        @foreach (var (value, label) in Kinds)
-        {
-            <button type="button" class="@($"history-chip {(logins == value ? "on" : "")}")" aria-pressed="@(logins == value ? "true" : "false")"
-                    @onclick="() => { logins = value; return SearchAsync(); }">@label</button>
-        }
-        <button type="button" class="@($"history-chip {(withMigration ? "on" : "")}")" aria-pressed="@(withMigration ? "true" : "false")"
-                @onclick="() => { withMigration = !withMigration; return SearchAsync(); }">รวมรายการย้ายข้อมูล (migration)</button>
+        <div class="history-seg" role="group" aria-label="ประเภทรายการ">
+            @foreach (var (value, label) in Kinds)
+            {
+                <button type="button" class="@($"history-chip {(logins == value ? "on" : "")}")" aria-pressed="@(logins == value ? "true" : "false")"
+                        @onclick="() => { logins = value; return SearchAsync(); }">@label</button>
+            }
+        </div>
         <span class="history-gap"></span>
-        @foreach (var (days, label) in Periods)
-        {
-            <button type="button" class="@($"history-chip {(period == days ? "on" : "")}")" aria-pressed="@(period == days ? "true" : "false")"
-                    @onclick="() => SetPeriodAsync(days)">@label</button>
-        }
+        <div class="history-seg" role="group" aria-label="ช่วงเวลา">
+            @foreach (var (days, label) in Periods)
+            {
+                <button type="button" class="@($"history-chip {(period == days ? "on" : "")}")" aria-pressed="@(period == days ? "true" : "false")"
+                        @onclick="() => SetPeriodAsync(days)">@label</button>
+            }
+        </div>
     </div>
     @if (period is null)
     {
@@ -92,7 +94,7 @@
                 @if (item.Details.Count == 0)
                 {
                     <div class="history-line">
-                        <span class="history-time">@item.At.ToLocalTime().ToString("d/M/yyyy HH:mm:ss", ThaiCulture)</span>
+                        <span class="history-time">@item.At.ToLocalTime().ToString("HH:mm:ss", ThaiCulture)</span>
                         <span class="@($"history-tag {css}")">@label</span>
                         <span class="history-user" title="@item.UserName">@item.UserName</span>
                         <span class="history-name" title="@NameOf(item.UserName)">@NameOf(item.UserName)</span>
@@ -103,7 +105,7 @@
                 {
                     <details @key="item">
                         <summary class="history-line">
-                            <span class="history-time">@item.At.ToLocalTime().ToString("d/M/yyyy HH:mm:ss", ThaiCulture)</span>
+                            <span class="history-time">@item.At.ToLocalTime().ToString("HH:mm:ss", ThaiCulture)</span>
                             <span class="@($"history-tag {css}")">@label</span>
                             <span class="history-user" title="@item.UserName">@item.UserName</span>
                             <span class="history-name" title="@NameOf(item.UserName)">@NameOf(item.UserName)</span>
@@ -134,9 +136,6 @@
     private static readonly (int? Days, string Label)[] Periods = [(0, "วันนี้"), (7, "7 วัน"), (30, "30 วัน"), (null, "กำหนดเอง")];
 
     private bool? logins = false;
-
-    /// <summary>The rows a data migration wrote are left out unless asked for: they are tens of thousands at once and fill the 2,000 rows read, hiding the days before.</summary>
-    private bool withMigration;
     private int? period = 7;
     private DateTime? from = DateTime.Today.AddDays(-7);
     private DateTime? to = DateTime.Today;
@@ -190,7 +189,7 @@
             var filter = new HistoryFilter(
                 from is { } f ? DateOnly.FromDateTime(f) : null,
                 to is { } t ? DateOnly.FromDateTime(t) : null,
-                userName, table, rowKey, MaxRows, logins, ExcludeMigration: !withMigration && userName != HistoryService.MigrationUser);
+                userName, table, rowKey, MaxRows, logins, ExcludeMigration: true);
             var rows = await Services.RunAsync<HistoryService, IReadOnlyList<HistoryRow>>(h => h.SearchAsync(filter));
             if (mine != searchNo) return;
             var found = HistoryStory.Tell(rows);
