@@ -345,8 +345,8 @@ public static class PurchComparison
         {
             var waiting = g.FirstOrDefault(r => r.Waiting);
             var received = g.Where(r => !r.Waiting).OrderBy(r => r.ReceiveDate).ToList();
-            // as the migration: what was received (not failed) plus what is still waited for; with nothing waiting, what the first delivery found outstanding
-            var ordered = waiting is not null ? received.Where(r => !r.Failed).Sum(r => r.Received) + waiting.OrderedOrOutstanding : received[0].OrderedOrOutstanding;
+            // as the migration: what was received (not failed) plus what is still waited for; with nothing waiting, the most any delivery found outstanding
+            var ordered = waiting is not null ? received.Where(r => !r.Failed).Sum(r => r.Received) + waiting.OrderedOrOutstanding : received.Max(r => r.OrderedOrOutstanding);
             var head = waiting ?? received[0];
             return (Key: g.Key, Head: head, Net: PurchaseOrderMath.LineNet(head.UnitPrice, ordered));
         }).ToList();

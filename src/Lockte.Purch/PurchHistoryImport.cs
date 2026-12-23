@@ -8,7 +8,7 @@ public sealed record ImportedEvaluation(
     int SupplierId, DateOnly From, DateOnly To, int Quarter, int Passed, int Failed, int WithCertificate, int WithoutCertificate, int OnTime, int Late, int Point1, int Point2);
 
 /// <summary>A line of a request as the old rows say it. <see cref="Key"/> ties the order lines to it (the legacy has no ids).</summary>
-public sealed record ImportedRequestLine(string Key, int LineNo, int MaterialId, string MaterialName, string? Unit, decimal Quantity, decimal UnitPrice, decimal NetAmount);
+public sealed record ImportedRequestLine(string Key, int LineNo, int MaterialId, string MaterialName, string? Unit, decimal Quantity, decimal UnitPrice, decimal NetAmount, decimal Abandoned = 0);
 
 public sealed record ImportedRequest(
     string RequestNo, DateOnly RequestDate, int DepartmentId, DateOnly? DesiredDate, string? PurchasingLocation, string? Reason, string? Note, IReadOnlyList<ImportedRequestLine> Lines);
@@ -80,7 +80,7 @@ public sealed class PurchHistoryImport(PurchDbContext db)
             {
                 var line = new PurchaseRequestLine
                 {
-                    LineNo = l.LineNo, MaterialId = l.MaterialId, MaterialName = l.MaterialName, Unit = l.Unit, Quantity = l.Quantity, UnitPrice = l.UnitPrice, NetAmount = l.NetAmount,
+                    LineNo = l.LineNo, MaterialId = l.MaterialId, MaterialName = l.MaterialName, Unit = l.Unit, Quantity = l.Quantity, UnitPrice = l.UnitPrice, NetAmount = l.NetAmount, AbandonedQuantity = l.Abandoned,
                 };
                 request.Lines.Add(line);
                 lines[(r.RequestNo, l.Key)] = line;

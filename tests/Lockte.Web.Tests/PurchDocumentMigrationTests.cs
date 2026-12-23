@@ -64,6 +64,19 @@ public sealed class PurchDocumentMigrationTests(MigrationDbFixture db) : IDispos
         // H: the same ที่ of one order typed for the lines of two requests: two lines, each with its own request
         file.Row("PO_RECEI5", [.. Head("RH1" + tag, "PH" + tag, 1, s1, m1, 10, 10), ("RE_DATE", d.AddDays(6)), ("RE_QTY", 10.0), ("NET_AMT", 100.0)]);
         file.Row("PO_RECEI5", [.. Head("RH2" + tag, "PH" + tag, 1, s1, m2, 20, 20), ("RE_DATE", d.AddDays(7)), ("RE_QTY", 20.0), ("NET_AMT", 200.0)]);
+        // I: three deliveries, none waiting; each row keeps what was left at that delivery and the first by date is NOT the largest (as the legacy kept PO 690110: 28,000 before 60,000)
+        file.Row("PO_RECEI5", [.. Head("RI" + tag, "PI" + tag, 1, s1, m1, 100, 30), ("RE_DATE", d.AddDays(2)), ("RE_QTY", 30.0), ("NET_AMT", 300.0)]);
+        file.Row("PO_RECEI5", [.. Head("RI" + tag, "PI" + tag, 1, s1, m1, 100, 100), ("RE_DATE", d.AddDays(8)), ("RE_QTY", 70.0), ("NET_AMT", 700.0)]);
+        // PO_RECEI: request lines nobody has ordered — one more line of the request of I, and a request that has no order at all
+        (string, object?)[] Unordered(string pr, float suf, string material, double qty) =>
+            [("PR_NO", pr), ("PR_SUF", suf), ("PR_DATE", d), ("PR_QTY", qty), ("MTR_CODE", material), ("MTR_NAME", "ชื่อในใบขอ " + material), ("MTR_UNIT", "ชิ้น"), ("DELI_D", d.AddDays(10)),
+             ("EMP_ID", departmentName), ("PUR", "F"), ("U_PRICE", 10.0)];
+        file.Row("PO_RECEI", [.. Unordered("RI" + tag, 2f, m2, 25)]);
+        file.Row("PO_RECEI", [.. Unordered("RJ" + tag, 1f, m1, 40)]);
+        // K / L: asked for 100, ordered 40 and delivered. K is no longer in PO_RECEI (the legacy took it off: nothing more to order); L still is (the other 60 are still to order)
+        file.Row("PO_RECEI5", [.. Head("RK" + tag, "PK" + tag, 1, s1, m1, 100, 40), ("RE_DATE", d.AddDays(5)), ("RE_QTY", 40.0), ("NET_AMT", 400.0)]);
+        file.Row("PO_RECEI5", [.. Head("RL" + tag, "PL" + tag, 1, s1, m1, 100, 40), ("RE_DATE", d.AddDays(5)), ("RE_QTY", 40.0), ("NET_AMT", 400.0)]);
+        file.Row("PO_RECEI", [.. Unordered("RL" + tag, 1f, m1, 60)]);
         // exceptions: a leftover row, a material nobody has, a department nobody has
         file.Row("PO_RECEI5", ("PO_NO", "PX" + tag), ("PO_SUF", 1f));
         file.Row("PO_RECEI4", [.. Head("RE" + tag, "PE" + tag, 1, s1, "NOPE" + tag, 5, 5)]);
@@ -78,7 +91,7 @@ public sealed class PurchDocumentMigrationTests(MigrationDbFixture db) : IDispos
             var waiting = report.Tables.Single(t => t.LegacyTable == "PO_RECEI4");
             var history = report.Tables.Single(t => t.LegacyTable == "PO_RECEI5");
             Assert.Equal((6, 2, 4, 4), (waiting.SourceRows, waiting.Rejected, waiting.Loaded, waiting.InDatabase)); // A, C, D1, D2 are waiting lines; E and F cannot be loaded (B has no waiting row)
-            Assert.Equal((8, 1, 7, 7), (history.SourceRows, history.Rejected, history.Loaded, history.InDatabase));        // the leftover row is not loaded
+            Assert.Equal((12, 1, 11, 11), (history.SourceRows, history.Rejected, history.Loaded, history.InDatabase));        // the leftover row is not loaded
             Assert.True(report.Balanced, string.Join("; ", report.Tables.Where(t => !t.Balanced).Select(t => $"{t.LegacyTable} {t.SourceRows}/{t.Excluded}/{t.Rejected}/{t.Loaded}/{t.InDatabase}")
                 .Concat(report.MonthlyTotals.Where(m => !m.Balanced).Select(m => m.Measure))));
 
@@ -114,6 +127,21 @@ public sealed class PurchDocumentMigrationTests(MigrationDbFixture db) : IDispos
             Assert.Contains(report.Exceptions, e => e.Rule == "DQ-11" && e.Key == "PB" + tag);
             Assert.DoesNotContain(report.Exceptions, e => e.Problem.Contains("ผู้ขายเอกสาร"));
             Assert.Equal(supplier2, (await OrderAsync("PD" + tag + "-2")).SupplierId);
+
+            Assert.Equal(100m, (await OrderAsync("PI" + tag)).Lines.Single().Quantity); // the largest balance, not the first delivery's
+            var unordered = report.Tables.Single(t => t.LegacyTable == "PO_RECEI");
+            Assert.Equal((3, 0, 3), (unordered.SourceRows, unordered.Rejected, unordered.Loaded));
+            var requestI = (await AsAsync(s => s.Get<PurchaseRequestDirectory>().FindByNoAsync("RI" + tag)))!;
+            Assert.Equal([(1, 100m), (2, 25m)], requestI.Lines.OrderBy(l => l.LineNo).Select(l => (l.LineNo, l.Quantity)));
+            async Task<int> OutstandingOfAsync(string no)
+            {
+                var request = (await AsAsync(s => s.Get<PurchaseRequestDirectory>().FindByNoAsync(no)))!;
+                return (await AsAsync(s => s.Get<PurchaseOrderDirectory>().GetOutstandingLinesAsync(request.Id))).Count;
+            }
+            Assert.Equal(0, await OutstandingOfAsync("RK" + tag)); // taken off PO_RECEI by the legacy: the 60 beyond the order are not waited for
+            Assert.Equal(1, await OutstandingOfAsync("RL" + tag)); // still in PO_RECEI: still to order
+            var requestJ = (await AsAsync(s => s.Get<PurchaseRequestDirectory>().FindByNoAsync("RJ" + tag)))!;
+            Assert.Equal([(1, 40m)], requestJ.Lines.Select(l => (l.LineNo, l.Quantity)));
         }
         finally
         {

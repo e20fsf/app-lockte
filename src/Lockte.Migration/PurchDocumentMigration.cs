@@ -10,7 +10,8 @@ namespace Lockte.Migration;
 /// waiting for goods, PO_RECEI5 every delivery. They are taken apart into ใบขอซื้อ (head + lines), ใบสั่งซื้อ (head + lines) and การรับของ. Run after the master data (#217) on a database whose
 /// documents are empty; matched to the suppliers, the materials and the แผนก by code (a code that is not found goes to the DQ report, and the line with it, because a line cannot stand without
 /// them). The names the documents carry (DQ-04) are kept as they are. The ordered quantity of a line is what was received (not failed) plus what is still waiting; with nothing waiting it is the
-/// quantity the first delivery found outstanding, and a line that is no longer in PO_RECEI4 is not waited for any more (the legacy took it off ค้างรับ: received, or deleted — BR-033) even
+/// <b>largest</b> quantity any delivery found outstanding (each delivery row keeps what was left at that delivery, and the rows are not in the order of the dates: the first by date can be a
+/// later, smaller balance — 23/12/2569, 17 lines), and a line that is no longer in PO_RECEI4 is not waited for any more (the legacy took it off ค้างรับ: received, or deleted — BR-033) even
 /// when less came than was ordered. A line is the order number + ที่ **of a request line** (PR_NO + PR_SUF): the legacy let the same ที่ of one order be typed for lines of other requests, even of
 /// other แผนก, and each keeps its own (DQ-13: the new system makes its own ids). Loaded through <see cref="PurchHistoryImport"/>, outside the change history (#39).
 /// </summary>
@@ -112,7 +113,7 @@ public sealed class PurchDocumentMigration(AuditScope audit, PurchHistoryImport 
             var material = materialByCode[code!];
             var good = line.Receipts.Where(r => !IsFailed(r)).ToList();
             var waiting = (decimal)(line.Waiting?.Number("PO_QTY") ?? 0);
-            var ordered = line.Waiting is not null ? good.Sum(r => Qty(r, "RE_QTY")) + waiting : Qty(line.Receipts[0], "PO_QTY");
+            var ordered = line.Waiting is not null ? good.Sum(r => Qty(r, "RE_QTY")) + waiting : line.Receipts.Max(r => Qty(r, "PO_QTY"));
             var closed = line.Waiting is null && ordered - good.Sum(r => Qty(r, "RE_QTY")) > 0;
             var requested = new[] { line.Waiting }.Concat(line.Receipts).OfType<LegacyRow>().Select(r => r.Number("PR_QTY")).FirstOrDefault(q => q is > 0) is { } pr ? (decimal)pr : ordered;
             var price = Round4(head.Number("U_PRICE") ?? 0);
@@ -144,10 +145,45 @@ public sealed class PurchDocumentMigration(AuditScope audit, PurchHistoryImport 
             historyTally.Loaded += receipts.Count;
         }
 
+        // ---- the request lines nobody has ordered yet: PO_RECEI (RPT-03) holds them, and only them (a line partly ordered is already here through its order lines) ----
+        const string unorderedTable = "PO_RECEI";
+        var unorderedTally = new Tally();
+        var stillWanted = new HashSet<(string RequestNo, string Key)>(); // the lines PO_RECEI still has: the legacy still waits to order them (in full or the rest)
+        foreach (var (row, i) in legacy[unorderedTable].Select((r, i) => (r, i)))
+        {
+            var requestNo = row.Text("PR_NO");
+            var code = row.Text("MTR_CODE");
+            var key = requestNo ?? $"แถวที่ {i + 1}";
+            var problem = requestNo is null ? "ไม่มีเลขที่ใบขอซื้อ"
+                : code is null || !materialByCode.ContainsKey(code) ? $"รหัสวัตถุดิบ '{code}' ไม่อยู่ในทะเบียน"
+                : row.Date("PR_DATE") is null ? "ไม่มีวันที่ขอซื้อ"
+                : ResolveDepartment(departments, row.Text("EMP_ID")) is null ? $"ไม่พบแผนก '{row.Text("EMP_ID")}' ในทะเบียนแผนก"
+                : null;
+            if (problem is not null) { Reject(unorderedTally, unorderedTable, key, problem.Contains("แผนก") ? Department : Missing, problem); continue; }
+            var material = materialByCode[code!];
+            var requestKey = KeyText(Int(row, "PR_SUF"), code!);
+            unorderedTally.Loaded++;
+            stillWanted.Add((requestNo!, requestKey));
+            if (!requestsByNo.TryGetValue(requestNo!, out var unorderedRequest)) requestsByNo[requestNo!] = unorderedRequest = (row, []);
+            if (unorderedRequest.Lines.ContainsKey(requestKey)) continue; // partly ordered: its quantity comes from the order lines
+            unorderedRequest.Lines[requestKey] = new RequestLine(Int(row, "PR_SUF"), material, row.Text("MTR_NAME") ?? material.Name, row.Text("MTR_UNIT") ?? material.Unit,
+                Qty(row, "PR_QTY"), Round4(row.Number("U_PRICE") ?? (double)material.Cost));
+        }
+
+        // a request line with orders that PO_RECEI no longer has was taken off the list when it was ordered: what was asked for beyond what was ordered is not waited for (the legacy never ordered it)
+        var orderedOf = orderLines.GroupBy(o => (o.Built.RequestNo, o.Built.RequestKey)).ToDictionary(g => g.Key, g => g.Sum(o => o.Built.Quantity));
+        var abandonedLines = 0;
+        decimal AbandonedOf(string requestNo, RequestLine line)
+        {
+            if (stillWanted.Contains((requestNo, line.Key)) || !orderedOf.TryGetValue((requestNo, line.Key), out var ordered) || line.Quantity <= ordered) return 0;
+            abandonedLines++;
+            return line.Quantity - ordered;
+        }
+
         // ---- the documents ----
         var requests = requestsByNo.Select(r => new ImportedRequest(r.Key, DateOnly.FromDateTime(r.Value.Head.Date("PR_DATE") ?? r.Value.Head.Date("PO_DATE")!.Value),
             ResolveDepartment(departments, r.Value.Head.Text("EMP_ID"))!.Id, Date(r.Value.Head, "DELI_D"), r.Value.Head.Text("PUR"), r.Value.Head.Text("REMARK"), r.Value.Head.Text("MEM"),
-            r.Value.Lines.Values.OrderBy(l => l.LineNo).Select(l => new ImportedRequestLine(l.Key, l.LineNo, l.Material.Id, l.Name, l.Unit, l.Quantity, l.Price, (decimal)((double)l.Price * (double)l.Quantity))).ToList()))
+            r.Value.Lines.Values.OrderBy(l => l.LineNo).Select(l => new ImportedRequestLine(l.Key, l.LineNo, l.Material.Id, l.Name, l.Unit, l.Quantity, l.Price, (decimal)((double)l.Price * (double)l.Quantity), AbandonedOf(r.Key, l))).ToList()))
             .OrderBy(r => r.RequestNo, StringComparer.Ordinal).ToList();
 
         // an order number whose lines name more than one supplier or VAT is more than one order: the extra ones get a suffix and are told
@@ -181,6 +217,10 @@ public sealed class PurchDocumentMigration(AuditScope audit, PurchHistoryImport 
         var expectedReceived = orders.SelectMany(o => o.Lines).SelectMany(l => l.Receipts).ToList();
         waitingTally.Report(report, waitingTable, "purch.PurchaseOrderLines (ค้างรับ)", waitingRows.Count, 0, totals.OrderLines - lines.Count(l => l.Value.Waiting is null && !failedLines.Contains(l.Key)));
         historyTally.Report(report, historyTable, "purch.GoodsReceipts", historyRows.Count, 0, totals.Receipts);
+        unorderedTally.Report(report, unorderedTable, "purch.PurchaseRequestLines (ยังไม่สั่ง)", legacy[unorderedTable].Count, 0, unorderedTally.Loaded);
+        if (abandonedLines > 0) report.Notes.Add($"ใบขอซื้อ {abandonedLines} รายการสั่งไปบางส่วนและไม่อยู่ใน PO_RECEI แล้ว — ส่วนที่ขอเกินกว่าที่สั่งไม่ถือเป็นยอดค้างสั่ง (ตามที่ระบบเดิมเอาออกจากรายการค้าง)");
+        var expectedRequestLines = requests.Sum(r => r.Lines.Count);
+        report.MonthlyTotals.Add(new MonthlyTotal("เอกสาร", "ทั้งหมด", "จำนวนรายการใบขอซื้อ", expectedRequestLines, expectedRequestLines, totals.RequestLines));
         report.MonthlyTotals.Add(new MonthlyTotal("เอกสาร", "ทั้งหมด", "Σ จำนวนสั่ง", (double)orders.SelectMany(o => o.Lines).Sum(l => l.Quantity), (double)orders.SelectMany(o => o.Lines).Sum(l => l.Quantity), (double)totals.OrderedQuantity));
         report.MonthlyTotals.Add(new MonthlyTotal("เอกสาร", "ทั้งหมด", "Σ จำนวนรับ", (double)expectedReceived.Sum(g => g.Quantity), (double)expectedReceived.Sum(g => g.Quantity), (double)totals.ReceivedQuantity));
         report.MonthlyTotals.Add(new MonthlyTotal("เอกสาร", "ทั้งหมด", "Σ จำนวนเงินที่รับ", (double)expectedReceived.Sum(g => g.NetAmount), (double)expectedReceived.Sum(g => g.NetAmount), (double)totals.ReceivedAmount));
