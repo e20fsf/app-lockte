@@ -34,14 +34,14 @@ public static class EmployeeListTables
 
     public static SummaryTable Working(WorkingEmployeeList list)
         => new(WorkingEmployeesView.Title, null,
-            [new("ลำดับ", SummaryFormat.Integer), new("รหัส"), new("ชื่อ-นามสกุล"), new("แผนก"), new("ตำแหน่ง"), new("เกิด"), new("เริ่มทำงาน"), new("ประเภท"),
+            [new("ลำดับ", SummaryFormat.Integer), new("รหัส"), new("ชื่อ-นามสกุล"), new("เลขบัตรประชาชน"), new("แผนก"), new("ตำแหน่ง"), new("เกิด"), new("เริ่มทำงาน"), new("ประเภท"),
              new("อายุ", SummaryFormat.Integer), new("โรงพยาบาล")],
             list.Lines.Select((l, i) => new object?[]
             {
-                i + 1, l.Code, l.Name, l.DepartmentName, l.Position, Date(l.BirthDate), Date(l.StartDate),
+                i + 1, l.Code, l.Name, l.NationalId, l.DepartmentName, l.Position, Date(l.BirthDate), Date(l.StartDate),
                 l.EmployeeType?.ToString(System.Globalization.CultureInfo.InvariantCulture), Whole(l.Age), l.Hospital,
             }).ToList(),
-            [null, $"รวมทั้งหมด {list.Lines.Count} คน   ชาย {list.Male} คน   หญิง {list.Female} คน", null, null, null, null, null, null, Whole(list.AverageAge), null]);
+            [null, $"รวมทั้งหมด {list.Lines.Count} คน   ชาย {list.Male} คน   หญิง {list.Female} คน", null, null, null, null, null, null, null, Whole(list.AverageAge), null]);
 
     public static SummaryTable Register(IReadOnlyList<EmployeeRegisterLine> lines, string title)
         => new(title, null,

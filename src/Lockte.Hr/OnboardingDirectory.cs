@@ -80,13 +80,13 @@ public sealed class OnboardingDirectory(HrDbContext db, EmployeeDirectory employ
     public async Task<WorkingEmployeeList> GetWorkingEmployeesAsync()
     {
         var rows = await db.Employees.AsNoTracking().Where(e => e.ResignDate == null).OrderBy(e => e.Code)
-            .Select(e => new { e.Code, e.Name, e.DepartmentId, e.Position, e.BirthDate, e.StartDate, e.EmployeeType, e.Hospital, e.Sex })
+            .Select(e => new { e.Code, e.Name, e.DepartmentId, e.Position, e.BirthDate, e.StartDate, e.EmployeeType, e.Hospital, e.Sex, e.NationalId })
             .ToListAsync();
         var departments = (await org.GetDepartmentsAsync()).ToDictionary(d => d.Id, d => d.Name);
         var today = Today;
         var lines = rows.Select(e => new WorkingEmployeeLine(e.Code, e.Name, e.DepartmentId is { } d ? departments.GetValueOrDefault(d) : null,
             e.Position, e.BirthDate, e.StartDate, e.EmployeeType,
-            e.BirthDate is { } born ? (today.DayNumber - born.DayNumber) / 365.0 : null, e.Hospital)).ToList();
+            e.BirthDate is { } born ? (today.DayNumber - born.DayNumber) / 365.0 : null, e.Hospital, e.NationalId)).ToList();
         return new WorkingEmployeeList(lines, rows.Count(e => e.Sex == "M"), rows.Count(e => e.Sex == "F"));
     }
 

@@ -10,12 +10,12 @@ else
 {
     <table>
         <colgroup>
-            <col style="width:5%" /><col style="width:6%" /><col style="width:22%" /><col style="width:11%" /><col style="width:10%" />
-            <col style="width:10%" /><col style="width:10%" /><col style="width:6%" /><col style="width:5%" /><col style="width:15%" />
+            <col style="width:4%" /><col style="width:6%" /><col style="width:18%" /><col style="width:12%" /><col style="width:9%" /><col style="width:9%" />
+            <col style="width:8%" /><col style="width:8%" /><col style="width:5%" /><col style="width:4%" /><col style="width:17%" />
         </colgroup>
         <thead>
             <tr>
-                <th class="num">ลำดับ</th><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>แผนก</th><th>ตำแหน่ง</th><th>เกิด</th><th>เริ่มทำงาน</th>
+                <th class="num">ลำดับ</th><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>เลขบัตรประชาชน</th><th>แผนก</th><th>ตำแหน่ง</th><th>เกิด</th><th>เริ่มทำงาน</th>
                 <th>ประเภท</th><th class="num">อายุ</th><th>โรงพยาบาล</th>
             </tr>
         </thead>
@@ -27,6 +27,7 @@ else
                     <td class="num">@(i + 1)</td>
                     <td>@l.Code</td>
                     <td class="nw">@l.Name</td>
+                    <td class="nw">@l.NationalId</td>
                     <td>@l.DepartmentName</td>
                     <td class="nw">@l.Position</td>
                     <td class="nw">@(l.BirthDate is { } b ? ReportText.Date(b) : null)</td>
@@ -37,10 +38,10 @@ else
                 </tr>
             }
             <tr class="total">
-                <td colspan="8">รวมทั้งหมด @List.Lines.Count คน&emsp;ชาย @List.Male คน&emsp;หญิง @List.Female คน</td>
+                <td colspan="9">รวมทั้งหมด @List.Lines.Count คน&emsp;ชาย @List.Male คน&emsp;หญิง @List.Female คน</td>
                 <td colspan="2" class="num">อายุเฉลี่ย @(List.AverageAge is { } avg ? EmployeeListText.Whole(avg) : null)</td>
             </tr>
-            <tr><td colspan="10" class="end"></td></tr>
+            <tr><td colspan="11" class="end"></td></tr>
         </tbody>
     </table>
 }

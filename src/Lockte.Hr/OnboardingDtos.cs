@@ -104,9 +104,10 @@ public sealed record DepartmentRoster(string Title, IReadOnlyList<DepartmentRost
 
 /// <summary>A line of รายชื่อพนักงานทั้งหมด (RPT-21 report <c>EMPLO</c>, query <c>พิมพ์รายชื่อทั้งหมด</c>).</summary>
 /// <param name="Age">อายุ = (Now − BORN) / 365, unrounded (the report shows no decimals).</param>
+/// <param name="NationalId">เลขบัตรประชาชน (23/12/2569): printed for everyone who may print this list, not only those who may see pay.</param>
 public sealed record WorkingEmployeeLine(
     string Code, string Name, string? DepartmentName, string? Position, DateOnly? BirthDate, DateOnly? StartDate, int? EmployeeType,
-    double? Age, string? Hospital);
+    double? Age, string? Hospital, string? NationalId = null);
 
 /// <summary>รายชื่อพนักงานทั้งหมด: everyone still working by รหัส, with ชาย / หญิง and the average อายุ.</summary>
 public sealed record WorkingEmployeeList(IReadOnlyList<WorkingEmployeeLine> Lines, int Male, int Female)
