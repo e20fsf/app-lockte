@@ -58,7 +58,7 @@ else
         </MudTabPanel>
         <MudTabPanel Text="Backup" Icon="@Icons.Material.Filled.Backup">
             <MonitorBackups Backup="m.Backup" NextRun="BackupStatus.NextRun(ServerMonitor.Options.BackupAt, m.At)" Now="m.At"
-                            KeepDays="@keepDays" HistoryDays="@historyDays" />
+                            KeepDays="@keepDays" KeepWeeks="@keepWeeks" HistoryDays="@historyDays" />
         </MudTabPanel>
         <MudTabPanel Text="@Tx["แอป", "App"]" Icon="@Icons.Material.Filled.Apps">
             <MonitorApp Snapshot="m" Details="app" Error="@error" />
@@ -91,7 +91,7 @@ else
     private bool busy;
     private bool autoRefresh = true;
     private int activeTab;
-    private int keepDays, historyDays;
+    private int keepDays, keepWeeks, historyDays;
     private readonly CancellationTokenSource stop = new();
     private Task? loop;
 
@@ -108,7 +108,8 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        keepDays = Configuration.GetValue("Monitor:BackupKeepDays", 30);
+        keepDays = Configuration.GetValue("Monitor:BackupKeepDays", 7);
+        keepWeeks = Configuration.GetValue("Monitor:BackupKeepWeeks", 4);
         historyDays = Lockte.Web.Audit.HistoryRetention.Days(Configuration);
         await RefreshAsync();
         loop = RefreshLoopAsync();
