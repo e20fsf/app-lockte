@@ -22,6 +22,10 @@ else
                     <td class="num">@row.Orders</td>
                     <td class="num">@ReportText.Decimal2(row.Amount)</td>
                 </tr>
+                @if (row.OrderNos is { Count: > 0 } numbers)
+                {
+                    <tr><td></td><td colspan="4" style="font-size:90%">ORDER: @string.Join(", ", numbers)</td></tr>
+                }
             }
             <tr class="total">
                 <td></td><td></td><td><b>รวมทั้งหมด</b></td>
