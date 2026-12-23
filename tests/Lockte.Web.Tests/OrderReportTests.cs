@@ -227,7 +227,7 @@ public sealed class OrderReportTests(LocalDbFixture db)
 
         var all = await AsAsync(s => OrderReports.ReceiptSummaryAsync(s.Get<SalesOrderReportDirectory>(), s.Get<SalesTerritoryDirectory>(), October.AddDays(-2), October.AddDays(20)));
         Assert.All(all.Rows, r => Assert.Null(r.OrderList));
-        Assert.DoesNotContain("<td>" + No(f, 1) + "</td>", await HtmlAsync<ReceiptSummaryView>(all));
+        Assert.DoesNotContain(No(f, 1) + "</td>", await HtmlAsync<ReceiptSummaryView>(all));
 
         var one = await AsAsync(s => OrderReports.ReceiptSummaryAsync(s.Get<SalesOrderReportDirectory>(), s.Get<SalesTerritoryDirectory>(), October.AddDays(-2), October.AddDays(20),
             f.TerritoryCode, f.TerritoryCode, showOrders: true));
@@ -237,8 +237,9 @@ public sealed class OrderReportTests(LocalDbFixture db)
         Assert.Equal(row.Amount, row.OrderList!.Sum(o => o.Amount)); // the orders add up to the territory
         Assert.All(row.OrderList!, o => Assert.False(string.IsNullOrEmpty(o.CustomerCode)));
         var html = await HtmlAsync<ReceiptSummaryView>(one);
-        Assert.Contains("<td>" + No(f, 1) + "</td>", html);
-        Assert.Contains("<td>" + No(f, 2) + "</td>", html);
+        Assert.Contains(No(f, 1) + "</td>", html);
+        Assert.Contains(No(f, 2) + "</td>", html);
+        Assert.Contains("left:7mm", html); // the orders sit to the right of the territory line
         Assert.Contains("เลขที่ ORDER", html);
 
         var none = await AsAsync(s => OrderReports.ReceiptSummaryAsync(s.Get<SalesOrderReportDirectory>(), s.Get<SalesTerritoryDirectory>(), October.AddDays(-2), October.AddDays(20), "~", null));
