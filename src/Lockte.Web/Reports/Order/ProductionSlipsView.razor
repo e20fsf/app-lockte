@@ -14,28 +14,30 @@ else
         <div style="@(i < Report.Slips.Count - 1 ? "page-break-after:always" : null)">
             <table style="margin-bottom:2mm">
                 <tr>
-                    <td><b>แผนก@(department.Name)</b>@(slip.Machines.Length > 0 ? $"   เครื่อง {slip.Machines}" : "")</td>
+                    <td><b>แผนก@(department.Name)</b></td>
                     <td style="text-align:center">@(slip.Date is { } date ? ProductionSlipReports.DateText(date) : "")</td>
                     <td style="text-align:right"><b>เลขที่ @slip.ReportNo</b></td>
                 </tr>
             </table>
             <table class="grid">
                 <colgroup>
-                    <col style="width:4%" /><col style="width:4%" /><col style="width:3%" /><col style="width:10%" /><col style="width:10%" /><col style="width:7%" /><col style="width:19%" />
-                    <col style="width:4%" /><col style="width:7%" /><col style="width:6%" /><col style="width:7%" /><col style="width:7%" /><col style="width:8%" /><col style="width:4%" />
+                    <col style="width:5%" /><col style="width:4%" /><col style="width:4%" /><col style="width:3%" /><col style="width:9%" /><col style="width:9%" /><col style="width:7%" /><col style="width:17%" />
+                    <col style="width:4%" /><col style="width:7%" /><col style="width:6%" /><col style="width:7%" /><col style="width:7%" /><col style="width:7%" /><col style="width:4%" />
                 </colgroup>
                 <thead>
                     <tr>
-                        <th>กะ</th><th class="num">ชม.</th><th class="num">ที่</th><th>@department.MaterialLot1Label</th><th>@(department.MaterialLot2Label ?? "")</th><th>รหัส</th><th>ชื่อผลผลิต</th>
+                        <th>เครื่อง</th><th>กะ</th><th class="num">ชม.</th><th class="num">ที่</th><th>@department.MaterialLot1Label</th><th>@(department.MaterialLot2Label ?? "")</th><th>รหัส</th><th>ชื่อผลผลิต</th>
                         <th>หน่วย</th><th class="num">จำนวนดี</th><th class="num">จำนวนเสีย</th><th class="num">จำนวนทั้งหมด</th><th>รหัสพิมพ์</th><th>ล็อตการผลิต</th><th>พนักงาน</th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach (var machine in slip.ByMachine)
                     {
-                        @foreach (var line in machine)
+                        @for (var k = 0; k < machine.Count(); k++)
                         {
+                            var line = machine.ElementAt(k);
                             <tr>
+                                <td>@(k == 0 ? machine.Key : "")</td>
                                 <td>@line.Shift</td>
                                 <td class="num">@(line.Hours is { } hours ? hours.ToString("0.#") : "")</td>
                                 <td class="num">@line.LineNo</td>
@@ -52,19 +54,9 @@ else
                                 <td>@line.Employee</td>
                             </tr>
                         }
-                        var good = machine.Sum(l => l.Good);
-                        var bad = machine.Sum(l => l.Reject ?? 0);
-                        var all = machine.Sum(l => l.Total);
-                        <tr class="total">
-                            <td colspan="8"><b>รวม@(machine.Key is { } code ? " " + code : "")</b></td>
-                            <td class="num"><b>@OrderReports.Qty(good)</b></td>
-                            <td class="num"><b>@OrderReports.Qty(bad)</b></td>
-                            <td class="num"><b>@all.ToString("#,##0.0")</b></td>
-                            <td colspan="3"><b>เปอร์เซ็นต์เสีย @(all == 0 ? "-" : ReportText.Decimal2(Math.Round(bad * 100m / all, 2, MidpointRounding.AwayFromZero)))</b></td>
-                        </tr>
                     }
                     <tr class="total">
-                        <td colspan="8"><b>รวมทั้งหมด</b></td>
+                        <td colspan="9"><b>รวมทั้งหมด</b></td>
                         <td class="num"><b>@OrderReports.Qty(slip.Good)</b></td>
                         <td class="num"><b>@OrderReports.Qty(slip.Reject)</b></td>
                         <td class="num"><b>@slip.Total.ToString("#,##0.0")</b></td>
