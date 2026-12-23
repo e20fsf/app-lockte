@@ -61,7 +61,10 @@ public static class ProductionSlipReports
 
     /// <summary>"วันพฤหัสบดีที่ 15 ตุลาคม 2569": the day of the week, the day, the month and the year in พ.ศ.</summary>
     public static string DateText(DateOnly date)
-        => "วัน" + date.ToString("dddd", ThaiDate.Culture) + "ที่ " + date.ToString("d MMMM yyyy", ThaiDate.Culture);
+    {
+        var day = date.ToString("dddd", ThaiDate.Culture);
+        return (day.StartsWith("วัน", StringComparison.Ordinal) ? day : "วัน" + day) + "ที่ " + date.ToString("d MMMM yyyy", ThaiDate.Culture); // the Thai culture already names it "วันอังคาร"
+    }
 
     public static RouteGroupBuilder MapProductionSlipReports(this RouteGroupBuilder reports)
     {
