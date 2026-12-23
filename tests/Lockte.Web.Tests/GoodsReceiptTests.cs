@@ -314,6 +314,23 @@ public sealed class GoodsReceiptTests(LocalDbFixture db)
             (await AsAsync(s => s.Get<GoodsReceiptRegistry>().UpdateAsync(update with { RowVersion = edited.RowVersion, Quantity = 0m }))).Errors);
     }
 
+    [Fact] // the date wanted can be corrected with the receipt (หน้าแก้ไขและลบการรับวัตถุดิบ): the order line takes it, and null leaves it as it is
+    public async Task A_receipt_correction_can_change_the_date_wanted_of_the_order_line()
+    {
+        var order = await OrderAsync(100m, 10m, main: false);
+        await ReceiveAsync(new GoodsReceiptInput(order.OrderLineId, Oct2026, 40m));
+        var receipt = Assert.Single(await ReceiptsAsync(order.OrderLineId));
+        var wanted = Oct2026.AddDays(-10);
+
+        var update = await UpdateOf(receipt, order.SupplierId);
+        Assert.True((await AsAsync(s => s.Get<GoodsReceiptRegistry>().UpdateAsync(update with { DesiredDate = wanted }))).Succeeded);
+        var changed = Assert.Single(await ReceiptsAsync(order.OrderLineId));
+        Assert.Equal((wanted, false), (changed.DesiredDate, changed.OnTime)); // received after the new date wanted: late
+
+        Assert.True((await AsAsync(s => s.Get<GoodsReceiptRegistry>().UpdateAsync(update with { RowVersion = changed.RowVersion }))).Succeeded);
+        Assert.Equal(wanted, Assert.Single(await ReceiptsAsync(order.OrderLineId)).DesiredDate); // null = unchanged
+    }
+
     // ---------- #251: QA รับวัตถุดิบ (BR-035, AC-39) ----------
 
     [Fact]

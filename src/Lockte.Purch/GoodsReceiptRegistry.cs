@@ -102,7 +102,8 @@ public sealed record GoodsReceiptDto(
     string? Lot,
     bool? HasCertificate,
     string? QaNote,
-    byte[] RowVersion);
+    byte[] RowVersion,
+    DateOnly? DesiredDate = null);
 
 /// <summary>One delivery to record: <see cref="UnitPrice"/> null = the order's price, <see cref="SupplierId"/> null = the order's supplier.</summary>
 public sealed record GoodsReceiptInput(
@@ -133,7 +134,8 @@ public sealed record GoodsReceiptUpdate(
     string? MaterialName,
     string? Unit,
     bool Failed,
-    string? ReturnNote);
+    string? ReturnNote,
+    DateOnly? DesiredDate = null);
 
 /// <summary>
 /// ผลตรวจรับของ QA (SCR-13, BR-035): LOT, ผลการตรวจ (<see cref="Failed"/> = ไม่ผ่าน), ใบรับรอง, หมายเหตุ — and the name of the material and the supplier as the document shows
@@ -297,6 +299,8 @@ public sealed class GoodsReceiptRegistry(PurchDbContext db, StockLedger ledger, 
         receipt.Unit = Clean(input.Unit) ?? (materialChanged ? material.Unit : receipt.Unit);
         receipt.Failed = input.Failed;
         receipt.ReturnNote = Clean(input.ReturnNote);
+        // the date wanted belongs to the order line (as on the receive screen): a new date goes to the line, null leaves it as it is
+        if (input.DesiredDate is { } wanted && line.DesiredDate != wanted) line.DesiredDate = wanted;
         await db.SaveChangesAsync();
         await KeepClosedAsync(line, before);
         return ServiceResult.Ok(receipt.Id);
@@ -486,7 +490,7 @@ public sealed class GoodsReceiptDirectory(PurchDbContext db)
 
     private static GoodsReceiptDto ToDto(GoodsReceipt r, string orderNo, DateOnly? desired, decimal outstandingAfter) => new(
         r.Id, r.PurchaseOrderLineId, orderNo, r.MaterialId, r.Material!.Code, r.MaterialName, r.Unit, r.Failed, r.ReceiveDate, r.Quantity, r.InvoiceNo, r.InvoiceLineNo, r.UnitPrice, r.NetAmount,
-        r.SupplierId, r.ReturnNote, GoodsReceiptMath.OnTime(desired, r.ReceiveDate), outstandingAfter, r.Lot, r.HasCertificate, r.QaNote, r.RowVersion);
+        r.SupplierId, r.ReturnNote, GoodsReceiptMath.OnTime(desired, r.ReceiveDate), outstandingAfter, r.Lot, r.HasCertificate, r.QaNote, r.RowVersion, desired);
 
     private static bool IsOutstanding(PurchaseOrderLine line, Dictionary<int, decimal> received)
         => !line.ReceivingCancelled && line.Quantity - received.GetValueOrDefault(line.Id) > 0;
