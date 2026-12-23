@@ -387,12 +387,16 @@ public sealed class PurchaseOrderDirectory(PurchDbContext db)
     /// </summary>
     /// <summary>
     /// ช่องค้นเลขที่ใบสั่งซื้อ (แก้ไข 16/12/2569): as <see cref="SearchAsync"/> — those that start with the text first — with how many
-    /// there are; no text = every order, the newest number first.
+    /// there are; no text = every order, the newest number first. With <paramref name="outstandingOnly"/> only the orders that still have a line to receive (ยอดค้างรับ):
+    /// a line is done when it is received in full (failed deliveries do not count) or its receiving was cancelled; the page asks for it only when nothing is typed.
     /// </summary>
-    public async Task<PagedResult<PurchaseOrderSummary>> SearchPageAsync(string? text, int take)
+    public async Task<PagedResult<PurchaseOrderSummary>> SearchPageAsync(string? text, int take, bool outstandingOnly = false)
     {
         var term = text?.Trim();
         var query = db.PurchaseOrders.AsNoTracking().Where(o => string.IsNullOrEmpty(term) || o.OrderNo.Contains(term));
+        if (outstandingOnly)
+            query = query.Where(o => o.Lines.Any(l => !l.ReceivingCancelled
+                && l.Quantity - (db.GoodsReceipts.Where(r => r.PurchaseOrderLineId == l.Id && !r.Failed).Sum(r => (decimal?)r.Quantity) ?? 0) > 0));
         var total = await query.CountAsync();
         var ordered = string.IsNullOrEmpty(term)
             ? query.OrderByDescending(o => (o.OrderNo + "-").IndexOf("-")).ThenByDescending(o => o.OrderNo)

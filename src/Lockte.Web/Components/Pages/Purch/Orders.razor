@@ -15,8 +15,9 @@
 <h1 class="mb-4">แก้ไข ลบ และพิมพ์ซ้ำใบสั่งซื้อ</h1>
 
 <MudPaper Class="pa-4" Outlined="true">
-    @* ช่องค้นเลขที่ใบสั่งซื้อ: พิมพ์บางส่วน หรือแสดงทั้งหมด ทีละ 50 ใบ (แก้ไข 16/12/2569) *@
-    <DocumentSearch @ref="finder" TItem="PurchaseOrderSummary" Label="เลขที่ใบสั่งซื้อ (บางส่วนก็ได้)" ShowAllOnStart="true" Search="SearchPageAsync" Context="view">
+    @* ช่องค้นเลขที่ใบสั่งซื้อ: พิมพ์บางส่วน (ค้นทุกใบ รวมที่รับครบแล้ว เพื่อพิมพ์ซ้ำ) หรือกดแสดงทั้งหมด ทีละ 50 ใบ; ไม่พิมพ์ = เฉพาะใบที่ยังค้างรับ (23/12/2569) *@
+    <DocumentSearch @ref="finder" TItem="PurchaseOrderSummary" Label="เลขที่ใบสั่งซื้อ (บางส่วนก็ได้)" ShowAllOnStart="true" Search="SearchPageAsync"
+                    BrowseCaption="@(allOrders ? null : "ค้างรับ")" ShowAllClicked="@(() => allOrders = true)" Context="view">
         <Actions><MudButton Href="purch/orders/new" StartIcon="@Icons.Material.Filled.Add">ออกใบสั่งซื้อใหม่</MudButton></Actions>
         <ChildContent>
     <MudTable Items="view.Items" Dense="true" Hover="true" T="PurchaseOrderSummary" Breakpoint="Breakpoint.None" Class="mt-2" Style="max-height:22rem;overflow:auto"
@@ -147,8 +148,11 @@
 
     private DocumentSearch<PurchaseOrderSummary>? finder;
 
+    /// <summary>The list opens on the orders still to receive; แสดงทั้งหมด widens it to every order. Typing a number always looks at every order.</summary>
+    private bool allOrders;
+
     private Task<PagedResult<PurchaseOrderSummary>> SearchPageAsync(string? text, bool all, int take)
-        => Services.RunAsync<PurchaseOrderDirectory, PagedResult<PurchaseOrderSummary>>(d => d.SearchPageAsync(text, take));
+        => Services.RunAsync<PurchaseOrderDirectory, PagedResult<PurchaseOrderSummary>>(d => d.SearchPageAsync(text, take, outstandingOnly: text is null && !allOrders));
 
     private Task SearchAsync() => finder?.RefreshAsync() ?? Task.CompletedTask;
 
