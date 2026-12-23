@@ -37,7 +37,8 @@ services:
       Monitor__HostOs: ${LOCKTE_HOST_OS:-}
       Monitor__BackupsPath: /backups
       Monitor__BackupAt: ${BACKUP_AT:-02:00}
-      Monitor__BackupKeepDays: ${BACKUP_KEEP_DAYS:-30}
+      Monitor__BackupKeepDays: ${BACKUP_KEEP_DAYS:-7}
+      Monitor__BackupKeepWeeks: ${BACKUP_KEEP_WEEKS:-4}
       Monitor__AccessLogPath: /caddy-logs/access.log
       Monitor__TlsEndpoint: ${LOCKTE_TLS_CHECK:-}   # proxy:443 once HTTPS is on (README)
       Monitor__UpdateNotifierPath: /host/update-notifier
@@ -90,7 +91,8 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD}
       TZ: Asia/Bangkok
       BACKUP_AT: ${BACKUP_AT:-02:00}
-      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-7}
+      BACKUP_KEEP_WEEKS: ${BACKUP_KEEP_WEEKS:-4}
       RESTORE_TEST_DAY: ${RESTORE_TEST_DAY:-7}   # 1 = Monday … 7 = Sunday: restore the newest dump into a scratch database and compare
     volumes:
       - ./backup.sh:/backup.sh:ro
