@@ -24,7 +24,18 @@ else
                 </tr>
                 @if (row.OrderNos is { Count: > 0 } numbers)
                 {
-                    <tr><td></td><td colspan="4" style="font-size:90%">ORDER: @string.Join(", ", numbers)</td></tr>
+                    @* the numbers 5 to a line, in equal cells under the territory name, so they line up from line to line *@
+                    <tr>
+                        <td colspan="2"></td>
+                        <td colspan="3" style="padding-bottom:3pt">
+                            <div style="display:grid;grid-template-columns:repeat(5,max-content);column-gap:14pt;row-gap:1pt;font-size:90%">
+                                @foreach (var number in numbers)
+                                {
+                                    <span>@number</span>
+                                }
+                            </div>
+                        </td>
+                    </tr>
                 }
             }
             <tr class="total">
