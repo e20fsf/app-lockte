@@ -41,6 +41,24 @@
                 }
             </MudSelect>
         }
+        @if (Info.TerritoryRange)
+        {
+            <MudStack Row="true" Spacing="2">
+                <MudSelect T="int?" @bind-Value="territoryId" @bind-Value:after="RememberAsync" Clearable="true" Style="max-width:16rem" Label="เขตการขาย ตั้งแต่ (ว่าง = ทุกเขต)">
+                    @foreach (var t in territories)
+                    {
+                        <MudSelectItem T="int?" Value="@((int?)t.Id)">@t.Code  @t.Name</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudSelect T="int?" @bind-Value="territoryToId" @bind-Value:after="RememberAsync" Clearable="true" Style="max-width:16rem" Label="ถึงเขตการขาย">
+                    @foreach (var t in territories)
+                    {
+                        <MudSelectItem T="int?" Value="@((int?)t.Id)">@t.Code  @t.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudStack>
+            <MudCheckBox T="bool" @bind-Value="showOrders" @bind-Value:after="RememberAsync" Label="แสดงเลขที่ ORDER ใต้แต่ละเขต" Dense="true" />
+        }
         @if (Info.Product)
         {
             <MudAutocomplete T="ProductListItem" @bind-Value="product" @bind-Value:after="RememberAsync" SearchFunc="SearchProductAsync" AdornmentIcon="@PickDialogs.Icon" AdornmentAriaLabel="เปิดหน้าต่างเลือกสินค้า" OnAdornmentClick="@(async () => { if (await Picks.ProductAsync() is { } p) { product = p; await RememberAsync(); } })"
@@ -68,7 +86,7 @@
     private enum Choice { None, Optional, Required }
 
     /// <summary>One report form: its title, the PDF path, the fields it asks and its menu.</summary>
-    private sealed record Form(string Title, string Path, int Menu, Choice Dates = Choice.None, Choice Customer = Choice.None, Choice Territory = Choice.None, bool Product = false);
+    private sealed record Form(string Title, string Path, int Menu, Choice Dates = Choice.None, Choice Customer = Choice.None, Choice Territory = Choice.None, bool Product = false, bool TerritoryRange = false);
 
     private static readonly Dictionary<string, Form> Forms = new()
     {
@@ -79,7 +97,7 @@
         ["backorder-territory"] = new("ยอดค้างส่งของเขตการขาย", "reports/order/backorder/territory", 13, Choice.Optional, Choice.Optional, Choice.Required),
         ["backorder-product-customers"] = new("ยอดค้างส่งของลูกค้า (แยกตามสินค้า)", "reports/order/backorder/product-customers", 13, Choice.Optional, Choice.Optional, Choice.Optional, Product: true),
         ["ordered-products"] = new("สินค้าที่ลูกค้าสั่งซื้อ", "reports/order/ordered-products", 13, Customer: Choice.Optional, Product: true),
-        ["receipts-summary"] = new("พิมพ์สรุปการรับ ORDER", "reports/order/receipts/summary", 17, Choice.Required),
+        ["receipts-summary"] = new("พิมพ์สรุปการรับ ORDER", "reports/order/receipts/summary", 17, Choice.Required, TerritoryRange: true),
         ["receipts-territory"] = new("รายงานการรับ ORDER ของแต่ละเขตการขาย", "reports/order/receipts/orders", 17, Choice.Required, Territory: Choice.Required),
         ["receipts-customer"] = new("รายงานการรับ ORDER ตามชื่อลูกค้า", "reports/order/receipts/orders", 17, Choice.Required, Customer: Choice.Required),
     };
@@ -92,6 +110,8 @@
     private DateTime? to;
     private CustomerDto? customer;
     private int? territoryId;
+    private int? territoryToId;
+    private bool showOrders;
     private ProductListItem? product;
     private IReadOnlyList<SalesTerritoryDto> territories = [];
     private bool loadedMemory;
@@ -104,6 +124,7 @@
             if (from is { } f && to is { } t && f > t) return "ตั้งแต่วันที่ต้องไม่หลังถึงวันที่";
             if (Info.Customer == Choice.Required && customer is null) return "กรุณาเลือกลูกค้า";
             if (Info.Territory == Choice.Required && territoryId is null) return "กรุณาเลือกเขตการขาย";
+            if (Info.TerritoryRange && CodeOf(territoryId) is { } a && CodeOf(territoryToId) is { } b && string.CompareOrdinal(a, b) > 0) return "เขตการขายตั้งแต่ต้องไม่อยู่หลังถึงเขตการขาย";
             return null;
         }
     }
@@ -122,6 +143,8 @@
         }
         customer = null;
         territoryId = null;
+        territoryToId = null;
+        showOrders = false;
         product = null;
         loadedMemory = false;
     }
@@ -137,6 +160,8 @@
                 from = saved.From?.ToDateTime(TimeOnly.MinValue) ?? from;
                 to = saved.To?.ToDateTime(TimeOnly.MinValue) ?? to;
                 territoryId = saved.TerritoryId;
+                territoryToId = saved.TerritoryToId;
+                showOrders = saved.ShowOrders;
                 if (saved.CustomerId is { } customerId) customer = await Services.RunAsync<CustomerDirectory, CustomerDto?>(d => d.GetAsync(customerId));
                 if (saved.ProductId is { } productId && await Services.RunAsync<ProductDirectory, ProductDto?>(d => d.GetAsync(productId)) is { } p)
                     product = new ProductListItem(p.Id, p.Code, p.Name, p.Unit);
@@ -156,7 +181,7 @@
         try
         {
             await Storage.SetAsync(Key, new Remembered(from is { } f ? DateOnly.FromDateTime(f) : null, to is { } t ? DateOnly.FromDateTime(t) : null,
-                customer?.Id, territoryId, product?.Id));
+                customer?.Id, territoryId, product?.Id, territoryToId, showOrders));
         }
         catch (Exception)
         {
@@ -173,10 +198,18 @@
         if (from is { } f) query.Add("from=" + f.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
         if (to is { } t) query.Add("to=" + t.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
         if (customer is not null) query.Add("customer=" + customer.Id);
-        if (territoryId is { } territory) query.Add("territory=" + territory);
+        if (Info.TerritoryRange)
+        {
+            if (CodeOf(territoryId) is { } codeFrom) query.Add("territoryFrom=" + Uri.EscapeDataString(codeFrom));
+            if (CodeOf(territoryToId) is { } codeTo) query.Add("territoryTo=" + Uri.EscapeDataString(codeTo));
+            if (showOrders) query.Add("orders=true");
+        }
+        else if (territoryId is { } territory) query.Add("territory=" + territory);
         if (product is not null) query.Add("product=" + product.Id);
         return "/" + path + (query.Count == 0 ? "" : "?" + string.Join("&", query));
     }
 
-    private sealed record Remembered(DateOnly? From, DateOnly? To, int? CustomerId, int? TerritoryId, int? ProductId);
+    private string? CodeOf(int? id) => id is { } v ? territories.FirstOrDefault(t => t.Id == v)?.Code : null;
+
+    private sealed record Remembered(DateOnly? From, DateOnly? To, int? CustomerId, int? TerritoryId, int? ProductId, int? TerritoryToId = null, bool ShowOrders = false);
 }

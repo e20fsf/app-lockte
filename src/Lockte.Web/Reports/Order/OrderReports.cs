@@ -36,7 +36,7 @@ public sealed record ProductCustomersGroup(string? ProductCode, string ProductNa
 /// </summary>
 public sealed record ProductCustomersReport(string Heading, string? Filter, bool ShowQuantity, IReadOnlyList<ProductCustomersGroup> Groups);
 
-public sealed record ReceiptSummaryRow(string Code, string Name, int Orders, decimal Amount);
+public sealed record ReceiptSummaryRow(string Code, string Name, int Orders, decimal Amount, IReadOnlyList<string>? OrderNos = null);
 
 /// <summary>RPT-06 สรุปการรับ ORDER: every territory, even with no order in the range.</summary>
 public sealed record ReceiptSummaryReport(DateOnly? From, DateOnly? To, IReadOnlyList<ReceiptSummaryRow> Rows)
@@ -186,14 +186,18 @@ public static class OrderReports
     /// Every territory in the register with its orders (<b>distinct</b> numbers) and Σ มูลค่า of every line, from the orders in the
     /// history in the range. A territory with none is listed with 0; lines of an order with no territory are not in any row.
     /// </summary>
-    public static async Task<ReceiptSummaryReport> ReceiptSummaryAsync(SalesOrderReportDirectory reports, SalesTerritoryDirectory territories, DateOnly? from, DateOnly? to)
+    public static async Task<ReceiptSummaryReport> ReceiptSummaryAsync(SalesOrderReportDirectory reports, SalesTerritoryDirectory territories, DateOnly? from, DateOnly? to,
+        string? territoryFrom = null, string? territoryTo = null, bool showOrders = false)
     {
         var lines = await reports.GetReceivedAsync(new OrderReportFilter(from, to));
         var byTerritory = lines.Where(l => l.SalesTerritoryId is not null).GroupBy(l => l.SalesTerritoryId!.Value).ToDictionary(g => g.Key);
         var rows = (await territories.GetAllAsync()).OrderBy(t => t.Code, StringComparer.Ordinal)
+            .Where(t => (string.IsNullOrWhiteSpace(territoryFrom) || string.CompareOrdinal(t.Code, territoryFrom.Trim()) >= 0)
+                     && (string.IsNullOrWhiteSpace(territoryTo) || string.CompareOrdinal(t.Code, territoryTo.Trim()) <= 0))
             .Select(t => byTerritory.TryGetValue(t.Id, out var g)
-                ? new ReceiptSummaryRow(t.Code, t.Name, g.Select(l => (l.OrderNo, l.CustomerId)).Distinct().Count(), g.Sum(l => l.Amount ?? 0))
-                : new ReceiptSummaryRow(t.Code, t.Name, 0, 0)).ToList();
+                ? new ReceiptSummaryRow(t.Code, t.Name, g.Select(l => (l.OrderNo, l.CustomerId)).Distinct().Count(), g.Sum(l => l.Amount ?? 0),
+                    showOrders ? g.Select(l => l.OrderNo).Distinct().OrderBy(n => n, StringComparer.Ordinal).ToList() : null)
+                : new ReceiptSummaryRow(t.Code, t.Name, 0, 0, showOrders ? [] : null)).ToList();
         return new(from, to, rows);
     }
 
@@ -269,10 +273,10 @@ public static class OrderReports
                 await OrderedProductsAsync(reports, customers, product, customer), OrderedProductsTitle, ct));
 
         // เมนู 17 รับ ORDER
-        group.MapGet("/receipts/summary", async (DateOnly? from, DateOnly? to, HttpContext http, SalesOrderReportDirectory reports, SalesTerritoryDirectory territories,
+        group.MapGet("/receipts/summary", async (DateOnly? from, DateOnly? to, string? territoryFrom, string? territoryTo, bool? orders, HttpContext http, SalesOrderReportDirectory reports, SalesTerritoryDirectory territories,
             ReportPrinter printer, CancellationToken ct)
             => HrAttendanceReports.Range(from, to) ?? await HrAttendanceReports.PrintAsync<ReceiptSummaryView>(http, printer, ReceiptSummaryTitle, Paper.A4Portrait,
-                await ReceiptSummaryAsync(reports, territories, from, to), ReceiptSummaryTitle, ct));
+                await ReceiptSummaryAsync(reports, territories, from, to, territoryFrom, territoryTo, orders == true), ReceiptSummaryTitle, ct));
 
         group.MapGet("/receipts/over-3000", async (DateOnly? from, DateOnly? to, HttpContext http, SalesOrderReportDirectory reports, ReportPrinter printer, CancellationToken ct)
             => HrAttendanceReports.Range(from, to) ?? await HrAttendanceReports.PrintAsync<ReceiptOver3000View>(http, printer, ReceiptOver3000Title, Paper.A4Portrait,

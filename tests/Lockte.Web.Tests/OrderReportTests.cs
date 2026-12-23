@@ -218,6 +218,29 @@ public sealed class OrderReportTests(LocalDbFixture db)
         Assert.Equal(report.Rows.Sum(r => r.Orders), report.TotalOrders);
     }
 
+    [Fact] // เขตการขาย ตั้งแต่ … ถึง …: only the territories in the code range; the order numbers only when asked, distinct and in order
+    public async Task The_receipt_summary_can_be_limited_to_a_range_of_territories_and_list_the_order_numbers()
+    {
+        var f = await NewSetupAsync();
+        await OrderAsync(f, No(f, 1), f.CustomerA, October, OrderEntryMode.Print, L(f.Pair, 100, 10m), L(f.Box, 20, 5m));
+        await OrderAsync(f, No(f, 2), f.CustomerB, October.AddDays(1), OrderEntryMode.Print, L(f.Pair, 50, 10m));
+
+        var all = await AsAsync(s => OrderReports.ReceiptSummaryAsync(s.Get<SalesOrderReportDirectory>(), s.Get<SalesTerritoryDirectory>(), October.AddDays(-2), October.AddDays(20)));
+        Assert.All(all.Rows, r => Assert.Null(r.OrderNos));
+        Assert.DoesNotContain(">ORDER: ", await HtmlAsync<ReceiptSummaryView>(all));
+
+        var one = await AsAsync(s => OrderReports.ReceiptSummaryAsync(s.Get<SalesOrderReportDirectory>(), s.Get<SalesTerritoryDirectory>(), October.AddDays(-2), October.AddDays(20),
+            f.TerritoryCode, f.TerritoryCode, showOrders: true));
+        var row = Assert.Single(one.Rows);
+        Assert.Equal(f.TerritoryCode, row.Code);
+        Assert.Equal([No(f, 1), No(f, 2)], row.OrderNos);
+        var html = await HtmlAsync<ReceiptSummaryView>(one);
+        Assert.Contains(">ORDER: " + No(f, 1) + ", " + No(f, 2), html);
+
+        var none = await AsAsync(s => OrderReports.ReceiptSummaryAsync(s.Get<SalesOrderReportDirectory>(), s.Get<SalesTerritoryDirectory>(), October.AddDays(-2), October.AddDays(20), "~", null));
+        Assert.Empty(none.Rows);
+    }
+
     [Fact] // "มากกว่า 3000": the limit is on the quantity, not on the money
     public async Task The_over_3000_summary_counts_the_quantity_not_the_money()
     {
