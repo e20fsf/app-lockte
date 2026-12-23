@@ -32,12 +32,12 @@ public sealed class EmployeeListTableTests
         });
         var working = await ReportBody.RenderAsync<WorkingEmployeesView>(new()
         {
-            [nameof(WorkingEmployeesView.List)] = new WorkingEmployeeList([new("T214", LongName, "ตกแต่ง", "หัวหน้า", new(1979, 1, 2), new(2002, 12, 10), 1, 47.5, "รพ.")], 0, 1),
+            [nameof(WorkingEmployeesView.List)] = new WorkingEmployeeList([new("T214", LongName, "ตกแต่ง", "หัวหน้า", new(1979, 1, 2), new(2002, 12, 10), 1, 47.5, "รพ.", "3100100123456")], 0, 1),
         });
 
         Assert.Equal(4, System.Text.RegularExpressions.Regex.Matches(probation, "<td class=\"nw\">").Count); // ชื่อ, ตำแหน่ง, เริ่ม, ถึงกำหนด
         Assert.Equal(3, System.Text.RegularExpressions.Regex.Matches(roster, "<td class=\"nw\">").Count); // ชื่อ, เริ่มทำงาน, ตำแหน่ง
-        Assert.Equal(4, System.Text.RegularExpressions.Regex.Matches(working, "<td class=\"nw\">").Count); // ชื่อ, เกิด, เริ่มทำงาน, ตำแหน่ง
+        Assert.Equal(5, System.Text.RegularExpressions.Regex.Matches(working, "<td class=\"nw\">").Count); // ชื่อ, เลขบัตร, เกิด, เริ่มทำงาน, ตำแหน่ง
     }
 
     [Fact] // the heading is printed once: the page header; no second copy of the title above the table
@@ -86,13 +86,15 @@ public sealed class EmployeeListTableTests
     [Fact]
     public void The_working_excel_lists_every_line_with_its_footer()
     {
-        var table = EmployeeListTables.Working(new WorkingEmployeeList([new("T214", "นางสองหนึ่ง", "ตกแต่ง", "หัวหน้า", new(1979, 1, 2), new(2002, 12, 10), 1, 47.5, "รพ.")], 1, 0));
+        var table = EmployeeListTables.Working(new WorkingEmployeeList([new("T214", "นางสองหนึ่ง", "ตกแต่ง", "หัวหน้า", new(1979, 1, 2), new(2002, 12, 10), 1, 47.5, "รพ.", "3100100123456")], 1, 0));
         var sheet = Sheet(table);
 
         Assert.Equal(1, table.Rows.Count);
         Assert.Contains("<t xml:space=\"preserve\">2/1/2522</t>", sheet);
         Assert.Contains("ชาย 1 คน", sheet);
         Assert.Contains("<v>48</v>", sheet); // อายุ 47.5 → 48
+        Assert.Contains("เลขบัตรประชาชน", sheet);
+        Assert.Contains("3100100123456", sheet);
     }
 }
 
