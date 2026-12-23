@@ -117,6 +117,7 @@ public sealed class ProductionSlipTests(LocalDbFixture db)
         Assert.Equal(2, onlyT.Slips.Count);
         Assert.Single(byNumber.Slips);
         Assert.Matches("^วัน.+ที่ \\d+ .+ \\d{4}$", ProductionSlipReports.DateText(month));
+        Assert.DoesNotContain("วันวัน", ProductionSlipReports.DateText(month)); // "วัน" once, not "วันวันอังคาร"
         var empty = await BuildAsync(month.AddYears(-80), month.AddYears(-80).AddDays(2));
         Assert.Contains("ไม่มีข้อมูล", System.Net.WebUtility.HtmlDecode(await ReportBody.RenderAsync<ProductionSlipsView>(new() { ["Report"] = empty })));
     }

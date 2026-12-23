@@ -26,7 +26,7 @@ else
                 {
                     @* the orders of the territory one to a line: ที่, เลขที่ ORDER, รหัสลูกค้า, ชื่อลูกค้า, จำนวนเงินรวม *@
                     <tr class="sub-head">
-                        <td></td><td style="@Indent"><b>เลขที่ ORDER</b></td><td style="@Indent"><b>รหัสลูกค้า</b></td><td style="@Indent"><b>ชื่อลูกค้า</b></td><td></td><td class="num"><b>จำนวนเงินรวม</b></td>
+                        <td></td><td style="@Indent"><b>เลขที่ ORDER</b></td><td style="@Indent"><b>รหัสลูกค้า</b></td><td style="@Indent"><b>ชื่อลูกค้า</b></td><td></td><td class="num" style="@AmountIn"><b>จำนวนเงินรวม</b></td>
                     </tr>
                     @for (var n = 0; n < orders.Count; n++)
                     {
@@ -36,7 +36,7 @@ else
                             <td style="@Indent">@orders[n].CustomerCode</td>
                             <td style="@Indent">@orders[n].CustomerName</td>
                             <td></td>
-                            <td class="num">@ReportText.Decimal2(orders[n].Amount)</td>
+                            <td class="num" style="@AmountIn">@ReportText.Decimal2(orders[n].Amount)</td>
                         </tr>
                     }
                     <tr><td colspan="6" style="padding:0;height:4pt"></td></tr>
@@ -54,7 +54,8 @@ else
 
 @code {
     /// <summary>The orders of a territory sit a little to the right of its own line (23/12/2569); the amount stays under the amounts.</summary>
-    private const string Indent = "position:relative;left:7mm";
+    private const string Indent = "position:relative;left:12mm";
+    private const string AmountIn = "position:relative;left:-6mm";
 
     [Parameter, EditorRequired] public ReceiptSummaryReport Report { get; set; } = null!;
 }
