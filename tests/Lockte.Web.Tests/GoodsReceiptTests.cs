@@ -384,6 +384,22 @@ public sealed class GoodsReceiptTests(LocalDbFixture db)
         Assert.Contains("ไม่พบผู้ขายที่เลือก", (await AsAsync(s => s.Get<GoodsReceiptRegistry>().SaveQaAsync(new GoodsReceiptQaUpdate(edited.Id, edited.RowVersion, null, false, null, null, SupplierId: int.MaxValue)))).Errors);
     }
 
+    [Fact] // 23/12/2569: the list of orders opens on those still to receive; one received in full is out of it, but typing its number (or แสดงทั้งหมด) still finds it
+    public async Task The_order_list_hides_what_is_received_in_full_until_it_is_searched_for()
+    {
+        var full = await OrderAsync(10, 2m, main: true);
+        var half = await OrderAsync(10, 2m, main: true);
+        Assert.True((await ReceiveAsync(new GoodsReceiptInput(full.OrderLineId, Oct2026, 10m), new GoodsReceiptInput(half.OrderLineId, Oct2026, 4m))).Succeeded);
+
+        var open = await AsAsync(s => s.Get<PurchaseOrderDirectory>().SearchPageAsync(null, 5000, outstandingOnly: true));
+        Assert.DoesNotContain(open.Items, o => o.OrderNo == full.OrderNo); // received in full: not on the list
+        Assert.Contains(open.Items, o => o.OrderNo == half.OrderNo);       // 4 of 10: still waits
+        var typed = await AsAsync(s => s.Get<PurchaseOrderDirectory>().SearchPageAsync(full.OrderNo, 50));
+        Assert.Equal(full.OrderNo, typed.Items.Single().OrderNo);          // searched by number: found, to reprint
+        var all = await AsAsync(s => s.Get<PurchaseOrderDirectory>().SearchPageAsync(null, 5000));
+        Assert.Contains(all.Items, o => o.OrderNo == full.OrderNo);        // แสดงทั้งหมด
+    }
+
     [Fact] // แก้ไข 16/12/2569: ช่องค้นเลขที่ใบสั่งซื้อ/ใบขอซื้อ — บางส่วนก็ได้ หรือแสดงทั้งหมด พร้อมจำนวนทั้งหมด
     public async Task The_purchase_finders_list_part_matches_or_everything_with_the_total()
     {
