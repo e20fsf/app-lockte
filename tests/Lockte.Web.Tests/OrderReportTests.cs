@@ -227,7 +227,7 @@ public sealed class OrderReportTests(LocalDbFixture db)
 
         var all = await AsAsync(s => OrderReports.ReceiptSummaryAsync(s.Get<SalesOrderReportDirectory>(), s.Get<SalesTerritoryDirectory>(), October.AddDays(-2), October.AddDays(20)));
         Assert.All(all.Rows, r => Assert.Null(r.OrderNos));
-        Assert.DoesNotContain(">ORDER: ", await HtmlAsync<ReceiptSummaryView>(all));
+        Assert.DoesNotContain("<span>" + No(f, 1) + "</span>", await HtmlAsync<ReceiptSummaryView>(all));
 
         var one = await AsAsync(s => OrderReports.ReceiptSummaryAsync(s.Get<SalesOrderReportDirectory>(), s.Get<SalesTerritoryDirectory>(), October.AddDays(-2), October.AddDays(20),
             f.TerritoryCode, f.TerritoryCode, showOrders: true));
@@ -235,7 +235,9 @@ public sealed class OrderReportTests(LocalDbFixture db)
         Assert.Equal(f.TerritoryCode, row.Code);
         Assert.Equal([No(f, 1), No(f, 2)], row.OrderNos);
         var html = await HtmlAsync<ReceiptSummaryView>(one);
-        Assert.Contains(">ORDER: " + No(f, 1) + ", " + No(f, 2), html);
+        Assert.Contains("<span>" + No(f, 1) + "</span>", html);
+        Assert.Contains("<span>" + No(f, 2) + "</span>", html);
+        Assert.Contains("repeat(5,max-content)", html);
 
         var none = await AsAsync(s => OrderReports.ReceiptSummaryAsync(s.Get<SalesOrderReportDirectory>(), s.Get<SalesTerritoryDirectory>(), October.AddDays(-2), October.AddDays(20), "~", null));
         Assert.Empty(none.Rows);
