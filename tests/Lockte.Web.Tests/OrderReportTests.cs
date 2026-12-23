@@ -226,18 +226,20 @@ public sealed class OrderReportTests(LocalDbFixture db)
         await OrderAsync(f, No(f, 2), f.CustomerB, October.AddDays(1), OrderEntryMode.Print, L(f.Pair, 50, 10m));
 
         var all = await AsAsync(s => OrderReports.ReceiptSummaryAsync(s.Get<SalesOrderReportDirectory>(), s.Get<SalesTerritoryDirectory>(), October.AddDays(-2), October.AddDays(20)));
-        Assert.All(all.Rows, r => Assert.Null(r.OrderNos));
-        Assert.DoesNotContain("<span>" + No(f, 1) + "</span>", await HtmlAsync<ReceiptSummaryView>(all));
+        Assert.All(all.Rows, r => Assert.Null(r.OrderList));
+        Assert.DoesNotContain("<td>" + No(f, 1) + "</td>", await HtmlAsync<ReceiptSummaryView>(all));
 
         var one = await AsAsync(s => OrderReports.ReceiptSummaryAsync(s.Get<SalesOrderReportDirectory>(), s.Get<SalesTerritoryDirectory>(), October.AddDays(-2), October.AddDays(20),
             f.TerritoryCode, f.TerritoryCode, showOrders: true));
         var row = Assert.Single(one.Rows);
         Assert.Equal(f.TerritoryCode, row.Code);
-        Assert.Equal([No(f, 1), No(f, 2)], row.OrderNos);
+        Assert.Equal([No(f, 1), No(f, 2)], row.OrderList!.Select(o => o.OrderNo));
+        Assert.Equal(row.Amount, row.OrderList!.Sum(o => o.Amount)); // the orders add up to the territory
+        Assert.All(row.OrderList!, o => Assert.False(string.IsNullOrEmpty(o.CustomerCode)));
         var html = await HtmlAsync<ReceiptSummaryView>(one);
-        Assert.Contains("<span>" + No(f, 1) + "</span>", html);
-        Assert.Contains("<span>" + No(f, 2) + "</span>", html);
-        Assert.Contains("repeat(5,max-content)", html);
+        Assert.Contains("<td>" + No(f, 1) + "</td>", html);
+        Assert.Contains("<td>" + No(f, 2) + "</td>", html);
+        Assert.Contains("เลขที่ ORDER", html);
 
         var none = await AsAsync(s => OrderReports.ReceiptSummaryAsync(s.Get<SalesOrderReportDirectory>(), s.Get<SalesTerritoryDirectory>(), October.AddDays(-2), October.AddDays(20), "~", null));
         Assert.Empty(none.Rows);
