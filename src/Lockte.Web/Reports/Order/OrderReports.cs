@@ -36,7 +36,10 @@ public sealed record ProductCustomersGroup(string? ProductCode, string ProductNa
 /// </summary>
 public sealed record ProductCustomersReport(string Heading, string? Filter, bool ShowQuantity, IReadOnlyList<ProductCustomersGroup> Groups);
 
-public sealed record ReceiptSummaryRow(string Code, string Name, int Orders, decimal Amount, IReadOnlyList<string>? OrderNos = null);
+/// <summary>One order of a territory in the summary: its number, the customer and the Σ มูลค่า of its lines.</summary>
+public sealed record ReceiptSummaryOrder(string OrderNo, string CustomerCode, string CustomerName, decimal Amount);
+
+public sealed record ReceiptSummaryRow(string Code, string Name, int Orders, decimal Amount, IReadOnlyList<ReceiptSummaryOrder>? OrderList = null);
 
 /// <summary>RPT-06 สรุปการรับ ORDER: every territory, even with no order in the range.</summary>
 public sealed record ReceiptSummaryReport(DateOnly? From, DateOnly? To, IReadOnlyList<ReceiptSummaryRow> Rows)
@@ -196,7 +199,8 @@ public static class OrderReports
                      && (string.IsNullOrWhiteSpace(territoryTo) || string.CompareOrdinal(t.Code, territoryTo.Trim()) <= 0))
             .Select(t => byTerritory.TryGetValue(t.Id, out var g)
                 ? new ReceiptSummaryRow(t.Code, t.Name, g.Select(l => (l.OrderNo, l.CustomerId)).Distinct().Count(), g.Sum(l => l.Amount ?? 0),
-                    showOrders ? g.Select(l => l.OrderNo).Distinct().OrderBy(n => n, StringComparer.Ordinal).ToList() : null)
+                    showOrders ? g.GroupBy(l => (l.OrderNo, l.CustomerId)).Select(o => new ReceiptSummaryOrder(o.Key.OrderNo, o.First().CustomerCode, o.First().CustomerName, o.Sum(l => l.Amount ?? 0)))
+                        .OrderBy(o => o.OrderNo, StringComparer.Ordinal).ThenBy(o => o.CustomerCode, StringComparer.Ordinal).ToList() : null)
                 : new ReceiptSummaryRow(t.Code, t.Name, 0, 0, showOrders ? [] : null)).ToList();
         return new(from, to, rows);
     }

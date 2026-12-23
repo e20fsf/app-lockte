@@ -9,8 +9,8 @@
 else
 {
     <table style="width:90%;margin:0 auto">
-        <colgroup><col style="width:8%" /><col style="width:12%" /><col style="width:40%" /><col style="width:15%" /><col style="width:25%" /></colgroup>
-        <thead><tr><th class="num">ที่</th><th>รหัส</th><th>ชื่อเขตการขาย</th><th class="num">จำนวนใบ ORDER</th><th class="num">จำนวนเงิน</th></tr></thead>
+        <colgroup><col style="width:7%" /><col style="width:14%" /><col style="width:13%" /><col style="width:31%" /><col style="width:13%" /><col style="width:22%" /></colgroup>
+        <thead><tr><th class="num">ที่</th><th>รหัส</th><th colspan="2">ชื่อเขตการขาย</th><th class="num">จำนวนใบ ORDER</th><th class="num">จำนวนเงิน</th></tr></thead>
         <tbody>
             @for (var i = 0; i < Report.Rows.Count; i++)
             {
@@ -18,32 +18,36 @@ else
                 <tr>
                     <td class="num">@(i + 1)</td>
                     <td>@row.Code</td>
-                    <td>@row.Name</td>
+                    <td colspan="2">@row.Name</td>
                     <td class="num">@row.Orders</td>
                     <td class="num">@ReportText.Decimal2(row.Amount)</td>
                 </tr>
-                @if (row.OrderNos is { Count: > 0 } numbers)
+                @if (row.OrderList is { Count: > 0 } orders)
                 {
-                    @* the numbers 5 to a line, in equal cells under the territory name, so they line up from line to line *@
-                    <tr>
-                        <td colspan="2"></td>
-                        <td colspan="3" style="padding-bottom:3pt">
-                            <div style="display:grid;grid-template-columns:repeat(5,max-content);column-gap:14pt;row-gap:1pt;font-size:90%">
-                                @foreach (var number in numbers)
-                                {
-                                    <span>@number</span>
-                                }
-                            </div>
-                        </td>
+                    @* the orders of the territory one to a line: ที่, เลขที่ ORDER, รหัสลูกค้า, ชื่อลูกค้า, จำนวนเงินรวม *@
+                    <tr class="sub-head">
+                        <td></td><td><b>เลขที่ ORDER</b></td><td><b>รหัสลูกค้า</b></td><td><b>ชื่อลูกค้า</b></td><td></td><td class="num"><b>จำนวนเงินรวม</b></td>
                     </tr>
+                    @for (var n = 0; n < orders.Count; n++)
+                    {
+                        <tr class="sub-row">
+                            <td class="num">@(n + 1).</td>
+                            <td>@orders[n].OrderNo</td>
+                            <td>@orders[n].CustomerCode</td>
+                            <td>@orders[n].CustomerName</td>
+                            <td></td>
+                            <td class="num">@ReportText.Decimal2(orders[n].Amount)</td>
+                        </tr>
+                    }
+                    <tr><td colspan="6" style="padding:0;height:4pt"></td></tr>
                 }
             }
             <tr class="total">
-                <td></td><td></td><td><b>รวมทั้งหมด</b></td>
+                <td></td><td></td><td colspan="2"><b>รวมทั้งหมด</b></td>
                 <td class="num"><b>@Report.TotalOrders</b></td>
                 <td class="num"><b>@ReportText.Decimal2(Report.TotalAmount)</b></td>
             </tr>
-            <tr><td colspan="5" class="end"></td></tr>
+            <tr><td colspan="6" class="end"></td></tr>
         </tbody>
     </table>
 }
