@@ -20,6 +20,7 @@ public static class FakePurchHistoryFile
             ("RE_DATE", "DATETIME"), ("INVOICE_NO", "TEXT(255)"), ("INV_SUF", "TEXT(255)"), ("MTR_CODE", "TEXT(255)"), ("RE_QTY", "DOUBLE"), ("EMP_ID", "TEXT(255)"),
             ("MARK", "TEXT(255)"), ("U_PRICE", "DOUBLE"),
         ],
+        ["PO_RECEI"] = DocumentColumns,
         ["PO_RECEI4"] = DocumentColumns,
         ["PO_RECEI5"] = DocumentColumns,
         ["ต้นงวดP_ST"] =
