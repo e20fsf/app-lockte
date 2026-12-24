@@ -11,6 +11,7 @@
 @* แก้ไข ลบ และพิมพ์ซ้ำใบสั่งซื้อ (SCR-07, SCR-09, BR-024, BR-025): search by number (the highest first; there is no number register to maintain by hand), edit the
    supplier, price, quantity, VAT and purchasing location — the totals are recomputed on every save —, delete an item with a confirmation (the number stays in use
    until the last item is removed, AC-35; the request is not handed back to be ordered again) and tick the items to print again (AC-36). The form itself (RPT-02) is #224. *@
+<LeaveGuard Dirty="@(() => Changes.Dirty)" />
 <PageTitle>แก้ไขใบสั่งซื้อ — LOCKTE</PageTitle>
 <h1 class="mb-4">แก้ไข ลบ และพิมพ์ซ้ำใบสั่งซื้อ</h1>
 
@@ -22,7 +23,7 @@
         <ChildContent>
     <MudTable Items="view.Items" Dense="true" Hover="true" T="PurchaseOrderSummary" Breakpoint="Breakpoint.None" Class="mt-2" Style="max-height:22rem;overflow:auto"
               RowClassFunc="@((o, _) => o.Id == form?.Id ? "mud-selected-item" : "")"
-              OnRowClick="@((TableRowClickEventArgs<PurchaseOrderSummary> e) => OpenAsync(e.Item!.Id))">
+              OnRowClick="@((TableRowClickEventArgs<PurchaseOrderSummary> e) => PickAsync(e.Item!.Id))">
         <HeaderContent><MudTh>เลขที่</MudTh><MudTh>วันที่สั่งซื้อ</MudTh><MudTh>ผู้ขาย</MudTh><MudTh>รายการ</MudTh><MudTh>รวมทั้งสิ้น</MudTh></HeaderContent>
         <RowTemplate>
             <MudTd><HighlightText Text="@PurchaseOrderNo.Shown(context.OrderNo)" Term="@view.Term" /></MudTd>
@@ -156,8 +157,19 @@
 
     private Task SearchAsync() => finder?.RefreshAsync() ?? Task.CompletedTask;
 
+    private Unsaved? changes;
+    private Unsaved Changes => changes ??= new(() => form is null ? null : new { form.No, form.Date, Supplier = form.Supplier?.Id, form.SupplierName, form.Address1, form.Address2, form.Tel, form.Fax, form.Credit, form.Vat, form.Location, form.Reason, form.Note,
+        Lines = form.Lines.Select(l => new { l.Id, l.LineNo, l.Name, l.Quantity, l.Unit, l.Price }) });
+
+    private async Task PickAsync(int id)
+    {
+        if (!await Dialogs.DiscardAsync(Changes.Dirty)) return;
+        await OpenAsync(id);
+    }
+
     private async Task OpenAsync(int id)
     {
+        Changes.Clear();
         var order = await Services.RunAsync<PurchaseOrderDirectory, PurchaseOrderDto?>(d => d.GetAsync(id));
         if (order is null) { form = null; Snackbar.Add("ไม่พบใบสั่งซื้อนี้ (อาจถูกลบไปแล้ว)", Severity.Warning); await SearchAsync(); return; }
         var supplier = await Services.RunAsync<SupplierDirectory, SupplierDto?>(d => d.GetAsync(order.SupplierId));
@@ -171,6 +183,7 @@
                 Source = l, Id = l.Id, LineNo = l.LineNo, Name = l.MaterialName, Quantity = l.Quantity, Unit = l.Unit, Price = l.UnitPrice, RowVersion = l.RowVersion,
             }).ToList(),
         };
+        Changes.Mark();
     }
 
     private void PickSupplier(SupplierDto? picked)
@@ -224,6 +237,7 @@
             $"ลบรายการ {line.Name} ออกจากใบสั่งซื้อ {form.OriginalNo}? รายการขอซื้อจะไม่ถูกคืนไปรอออกใบสั่งซื้อ" + (last ? " (เป็นรายการสุดท้าย ใบนี้จะถูกลบและเลขที่ว่างให้ใช้ใหม่)" : ""),
             yesText: "ลบ", cancelText: "ยกเลิก");
         if (confirmed != true) return;
+        if (!await Dialogs.DiscardAsync(Changes.Dirty)) return; // the order is read again after this
         var orderId = form.Id;
         try
         {
@@ -259,6 +273,7 @@
         var parameters = new DialogParameters<CancelOutstandingDialog> { { d => d.Line, line.Source }, { d => d.OrderNo, form.OriginalNo } };
         var dialog = await Dialogs.ShowAsync<CancelOutstandingDialog>("ยกเลิกยอดค้างรับ", parameters, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
         if (await dialog.Result is not { Canceled: false, Data: string reason }) return;
+        if (!await Dialogs.DiscardAsync(Changes.Dirty)) return;
         await RunLineAsync(r => r.CancelOutstandingAsync(line.Id, line.RowVersion, reason), $"ยกเลิกยอดค้างรับ {line.Source.MaterialCode} แล้ว");
     }
 
@@ -268,6 +283,7 @@
         var confirmed = await Dialogs.ShowMessageBoxAsync("เปิดรับค้างอีกครั้ง",
             $"เปิดรับ {line.Source.MaterialCode} {line.Name} อีกครั้ง? ยอดที่ยังไม่ได้รับ {line.Source.CancelledQuantity:#,0.####} {line.Source.Unit} จะกลับไปรอรับ", yesText: "เปิดรับ", cancelText: "ไม่ทำ");
         if (confirmed != true) return;
+        if (!await Dialogs.DiscardAsync(Changes.Dirty)) return;
         await RunLineAsync(r => r.ReopenOutstandingAsync(line.Id, line.RowVersion), $"เปิดรับ {line.Source.MaterialCode} อีกครั้งแล้ว");
     }
 

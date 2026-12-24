@@ -11,12 +11,13 @@
 @* แก้ไขหรือเพิ่ม STOCK วัตถุดิบ (SCR-16, BR-041, BR-043): pick a material to see its open rows with their sum — the balance —, edit or delete a row, or add one (kind ปรับ,
    the sign as typed: −20 lowers the balance by 20 and stays −20). A new row must be of a material in the register. Nothing checks that the balance is enough. A row
    closed by ตัดสต็อก is no longer here. *@
+<LeaveGuard Dirty="@(() => Changes.Dirty)" />
 <PageTitle>แก้ไขหรือเพิ่มสต็อกวัตถุดิบ — LOCKTE</PageTitle>
 <h1 class="mb-4">แก้ไขหรือเพิ่มสต็อกวัตถุดิบ</h1>
 
 <MudPaper Class="pa-4" Outlined="true">
     <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-        <div style="width:30rem"><MaterialPicker Value="material" ValueChanged="PickAsync" Label="เลือกรหัสที่ต้องการแก้ไข (รหัสหรือชื่อ)" /></div>
+        <div style="width:30rem"><MaterialPicker @key="@($"pick0-{redraw}")" Value="material" ValueChanged="PickMaterialAsync" Label="เลือกรหัสที่ต้องการแก้ไข (รหัสหรือชื่อ)" /></div>
         @if (material is not null)
         {
             <MudText Typo="Typo.h6" Color="@(balance < 0 ? Color.Error : Color.Default)">ยอดคงเหลือ @balance.ToString("#,0.####") @material.Unit</MudText>
@@ -42,7 +43,7 @@
         </MudGrid>
         <MudStack Row="true" Spacing="2" Class="mt-3">
             <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="busy">บันทึก</MudButton>
-            <MudButton OnClick="NewRow" StartIcon="@Icons.Material.Filled.Add">เพิ่มรายการใหม่</MudButton>
+            <MudButton OnClick="NewClickedAsync" StartIcon="@Icons.Material.Filled.Add">เพิ่มรายการใหม่</MudButton>
             @if (form.Id is not null)
             {
                 <MudSpacer />
@@ -52,7 +53,7 @@
     </MudPaper>
 
     <MudPaper Class="pa-4 mt-4" Outlined="true">
-        <MudTable Items="entries" Dense="true" Hover="true" T="StockEntryDto" Breakpoint="Breakpoint.None" OnRowClick="@((TableRowClickEventArgs<StockEntryDto> e) => Edit(e.Item!))">
+        <MudTable Items="entries" Dense="true" Hover="true" T="StockEntryDto" Breakpoint="Breakpoint.None" OnRowClick="@((TableRowClickEventArgs<StockEntryDto> e) => PickEntryAsync(e.Item!))">
             <HeaderContent><MudTh>วันที่</MudTh><MudTh>เลขที่</MudTh><MudTh>ลำดับ</MudTh><MudTh>ชนิด</MudTh><MudTh Style="text-align:right">จำนวน</MudTh><MudTh>พนักงาน</MudTh><MudTh>หมายเหตุ</MudTh></HeaderContent>
             <RowTemplate>
                 <MudTd>@ThaiDate.Format(context.EntryDate)</MudTd>
@@ -76,6 +77,7 @@
 <MudButton Href="@PurchMenu.HrefOf(11)" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mt-4">กลับเมนูเดิม</MudButton>
 
 @code {
+    private int redraw; // a picker is drawn again when its change is turned down, so it shows what the form holds
     private MaterialDto? material;
     private IReadOnlyList<StockEntryDto> entries = [];
     private IReadOnlyList<StockBalanceDto> inStock = [];
@@ -92,10 +94,31 @@
         StockEntryKind.Receipt => "รับ", StockEntryKind.Issue => "เบิก", StockEntryKind.Adjustment => "ปรับ", _ => "ยกมา",
     };
 
+    private Unsaved? changes;
+    private Unsaved Changes => changes ??= new(() => material is null ? null : form);
+
+    private async Task PickMaterialAsync(MaterialDto? picked)
+    {
+        if (!await Dialogs.DiscardAsync(Changes.Dirty)) { redraw++; return; }
+        await PickAsync(picked);
+    }
+
+    private async Task PickEntryAsync(StockEntryDto entry)
+    {
+        if (!await Dialogs.DiscardAsync(Changes.Dirty)) return;
+        Edit(entry);
+    }
+
+    private async Task NewClickedAsync()
+    {
+        if (!await Dialogs.DiscardAsync(Changes.Dirty)) return;
+        NewRow();
+    }
+
     private async Task PickAsync(MaterialDto? picked)
     {
         material = picked;
-        form = new RowForm();
+        NewRow();
         await ReloadAsync();
     }
 
@@ -109,13 +132,21 @@
             if (await Services.RunAsync<EmployeeDirectory, EmployeeDto?>(d => d.GetAsync(id)) is { } e) employeeCodes[id] = e.Code;
     }
 
-    private void NewRow() => form = new RowForm();
-
-    private void Edit(StockEntryDto e) => form = new RowForm
+    private void NewRow()
     {
+        form = new RowForm();
+        Changes.Mark();
+    }
+
+    private void Edit(StockEntryDto e)
+    {
+        form = new RowForm
+        {
         Id = e.Id, Date = e.EntryDate.ToDateTime(TimeOnly.MinValue), DocumentNo = e.DocumentNo, LineNo = e.DocumentLineNo, Quantity = e.Quantity,
         EmployeeCode = e.EmployeeId is { } id ? employeeCodes.GetValueOrDefault(id) : null, Note = e.Note, RowVersion = e.RowVersion,
-    };
+        };
+        Changes.Mark();
+    }
 
     private async Task SaveAsync()
     {

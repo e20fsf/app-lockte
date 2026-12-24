@@ -18,6 +18,7 @@
    The same หน้ารายคน has the การลา tab (SCR-30, #41): เมนู 4 "บันทึกและแก้ไขการลางาน" (/hr/leave) opens it there and goes back
    to เมนู 4. "ลบข้อมูลการลางาน" (SCR-31) has its own page since UAT 10 (LeaveDelete).
    แก้ครั้งที่ 16: เข้า / ออก offer 06:00–17:00 every hour besides the กะ times (any time can still be typed). *@
+<LeaveGuard Dirty="@(() => Changes.Dirty || leaveTab?.Dirty == true)" />
 <PageTitle>@Title — LOCKTE</PageTitle>
 <h1 class="mb-4">@Title</h1>
 
@@ -28,7 +29,7 @@
                           Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Class="mb-2" />
             <MudSwitch T="bool" @bind-Value="showResigned" Label="รวมคนที่ลาออก" Color="Color.Primary" />
             <div style="max-height:60vh;overflow-y:auto">
-                <MudList T="int" Dense="true" SelectedValue="employee?.Id ?? 0" SelectedValueChanged="SelectAsync">
+                <MudList T="int" Dense="true" SelectedValue="employee?.Id ?? 0" @key="@($"pick0-{redraw}")" SelectedValueChanged="SelectAsync">
                     @foreach (var e in ShownEmployees)
                     {
                         <MudListItem T="int" Value="e.Id">
@@ -62,7 +63,7 @@
                     }
                 </MudStack>
 
-                <MudTabs @bind-ActivePanelIndex="tab" Elevation="0" Class="mt-4" TabPanelsClass="pt-4">
+                <MudTabs @bind-ActivePanelIndex="tab" Elevation="0" Class="mt-4" TabPanelsClass="pt-4" KeepPanelsAlive="true">
                     <MudTabPanel Text="เวลาทำงาน">
                         <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
                             <MudText Typo="Typo.h6">เวลาทำงาน</MudText>
@@ -85,7 +86,7 @@
                                     }
                                     else
                                     {
-                                        <tr @key="row.Id" style="cursor:pointer" @onclick="() => Edit(row)">
+                                        <tr @key="row.Id" style="cursor:pointer" @onclick="() => PickRowAsync(row)">
                                             <td>@row.Date.ToString("ddd", ThaiDate.Culture) @ThaiDate.Format(row.Date)</td>
                                             <td>@row.Type</td>
                                             <td>@TimeText.Format(row.WorkIn)</td>
@@ -110,7 +111,7 @@
                             </tbody>
                         </MudSimpleTable>
                         <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mt-2">
-                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="AddRow"
+                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="NewRowAsync"
                                        Disabled="busy || editing is not null">เพิ่มแถว</MudButton>
                             <MudText Typo="Typo.caption">คลิกแถวเพื่อแก้ · WORK_T: ประเภท W นับเป็นวัน (ตั้งแต่ 7.75 ชม. = 1 วัน) ประเภทอื่นนับเป็นชั่วโมง (BR-001)</MudText>
                         </MudStack>
@@ -128,7 +129,7 @@
                         </MudPaper>
                     </MudTabPanel>
                     <MudTabPanel Text="การลา">
-                        <LeaveTab Employee="employee" />
+                        <LeaveTab @ref="leaveTab" Employee="employee" />
                     </MudTabPanel>
                 </MudTabs>
             </MudPaper>
@@ -154,6 +155,7 @@
 <MudButton Href="@EmployeeMenu.HrefOf(OpenedForLeave ? 4 : 3)" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mt-4">กลับเมนูเดิม</MudButton>
 
 @code {
+    private int redraw; // a picker is drawn again when its change is turned down, so it shows what the form holds
     /// <summary>The period shown until pay periods exist: about one งวดค่าแรง (ครึ่งเดือน) each side of today.</summary>
     private const int PeriodDays = 16;
     private const int TimeTab = 0;
@@ -211,6 +213,7 @@
     private async Task SelectAsync(int id)
     {
         if (id == 0 || id == employee?.Id) return;
+        if (!await Dialogs.DiscardAsync(Changes.Dirty || leaveTab?.Dirty == true)) { redraw++; return; }
         employee = await Services.RunAsync<EmployeeDirectory, EmployeeDto?>(d => d.GetAsync(id));
         editing = null;
         await ReloadAsync();
@@ -223,6 +226,24 @@
         rows = await Services.RunAsync<WorkTimeDirectory, IReadOnlyList<WorkTimeDto>>(d => d.ListOfEmployeeAsync(id, start, end));
     }
 
+    private Unsaved? changes;
+    private Unsaved Changes => changes ??= new(() => editing);
+
+    private LeaveTab? leaveTab;
+
+    private async Task PickRowAsync(WorkTimeDto row)
+    {
+        if (busy || editing?.Id == row.Id) return;
+        if (!await Dialogs.DiscardAsync(Changes.Dirty)) return;
+        Edit(row);
+    }
+
+    private async Task NewRowAsync()
+    {
+        if (!await Dialogs.DiscardAsync(Changes.Dirty)) return;
+        AddRow();
+    }
+
     private void Edit(WorkTimeDto row)
     {
         if (busy) return;
@@ -232,6 +253,7 @@
             WorkOut = TimeText.Format(row.WorkOut), RestMinutes = row.RestMinutes, Late = TimeText.Format(row.Late), Mark = row.Mark,
             RowVersion = row.RowVersion,
         };
+        Changes.Mark();
     }
 
     /// <summary>A new row on the last day shown, as เวลาปกติ of the person's shift.</summary>
@@ -243,6 +265,7 @@
             Date = to ?? DateTime.Today, Type = WorkTypes.Normal, WorkIn = TimeText.Format(shift?.WorkIn),
             WorkOut = TimeText.Format(shift?.WorkOut), RestMinutes = shift?.RestMinutes ?? 0,
         };
+        Changes.Mark();
     }
 
     private static RenderFragment Info(string label, string? value) => @<div>

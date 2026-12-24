@@ -10,6 +10,7 @@
 
 @* สเปคตรวจรายรุ่น (#128): per model the values the inspection sheet carried in its report labels — the models it serves, the measure points (number, the text of the required value and its
    limits, as printed), the defects, the picture of the piece and the model's own sequence number of the document. The QA edits them; every change is in the history. *@
+<LeaveGuard Dirty="@(() => Changes.Dirty)" />
 <PageTitle>สเปคตรวจรายรุ่น QA — LOCKTE</PageTitle>
 <h1 class="mb-4">สเปคตรวจรายรุ่น QA</h1>
 
@@ -63,7 +64,7 @@
 
     <MudStack Row="true" Spacing="2" Class="mt-4" Wrap="Wrap.Wrap">
         <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="busy">บันทึก</MudButton>
-        <MudButton OnClick="New" StartIcon="@Icons.Material.Filled.Add">รายการใหม่</MudButton>
+        <MudButton OnClick="NewClickedAsync" StartIcon="@Icons.Material.Filled.Add">รายการใหม่</MudButton>
         @if (form.Id is not null)
         {
             <MudSpacer />
@@ -78,7 +79,7 @@
         <MudTextField @bind-Value="search" Immediate="true" Label="ค้นหา (ชื่อสเปคหรือรุ่น)" Clearable="true" Margin="Margin.Dense" Style="max-width:18rem" />
     </MudStack>
     <MudTable Items="Shown" Dense="true" Hover="true" Loading="specs is null" T="QaSpecSummary" Breakpoint="Breakpoint.None"
-              OnRowClick="@((TableRowClickEventArgs<QaSpecSummary> e) => EditAsync(e.Item!))">
+              OnRowClick="@((TableRowClickEventArgs<QaSpecSummary> e) => PickAsync(e.Item!))">
         <HeaderContent><MudTh>เอกสาร</MudTh><MudTh>ชื่อสเปค</MudTh><MudTh>รุ่นที่ใช้ร่วม</MudTh><MudTh Style="text-align:right">จุดวัด</MudTh><MudTh Style="text-align:right">ตำหนิ</MudTh></HeaderContent>
         <RowTemplate>
             <MudTd>@context.DocumentTypeCode</MudTd>
@@ -133,7 +134,26 @@
 
     private async Task ReloadAsync() => specs = await Services.RunAsync<QaSpecDirectory, IReadOnlyList<QaSpecSummary>>(d => d.GetSpecsAsync());
 
-    private void New() => form = new SpecForm { Points = [new PointForm()] };
+    private Unsaved? changes;
+    private Unsaved Changes => changes ??= new(() => form);
+
+    private void New()
+    {
+        form = new SpecForm { Points = [new PointForm()] };
+        Changes.Mark();
+    }
+
+    private async Task NewClickedAsync()
+    {
+        if (!await Dialogs.DiscardAsync(Changes.Dirty)) return;
+        New();
+    }
+
+    private async Task PickAsync(QaSpecSummary summary)
+    {
+        if (!await Dialogs.DiscardAsync(Changes.Dirty)) return;
+        await EditAsync(summary);
+    }
 
     private async Task EditAsync(QaSpecSummary summary)
     {
@@ -146,6 +166,7 @@
             Points = spec.Points.Select(p => new PointForm { PointNo = p.PointNo, Description = p.Description, Standard = p.Standard }).ToList(),
             DefectsText = string.Join("\n", spec.Defects), ImageData = image?.Data, ImageContentType = image?.ContentType,
         };
+        Changes.Mark();
     }
 
     private async Task PickImageAsync(InputFileChangeEventArgs e)

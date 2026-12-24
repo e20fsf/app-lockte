@@ -5,6 +5,7 @@
 @using Lockte.SharedKernel
 @inject ScopedServices Services
 @inject ISnackbar Snackbar
+@inject IDialogService Dialogs
 @inject NavigationManager Navigation
 @inject TimeProvider Clock
 @inject IJSRuntime Js
@@ -12,12 +13,13 @@
 @* ออกใบสั่งซื้อ (SCR-05, BR-020…BR-023): pick a purchase request, tick the items to order, give the quantity and price, and choose the supplier — one order is one
    supplier, VAT at the head. The items left unordered stay as the request's ยอดค้างสั่ง; a request line can be ordered again, from another supplier too.
    The number is proposed (the highest of the year + 1) and can be changed; one that is taken is refused. The order prints from here (บันทึกและพิมพ์, RPT-02) or later from SCR-07. *@
+<LeaveGuard Dirty="@(() => Changes.Dirty)" />
 <PageTitle>ออกใบสั่งซื้อ — LOCKTE</PageTitle>
 <h1 class="mb-4">ออกใบสั่งซื้อ</h1>
 
 <MudPaper Class="pa-4" Outlined="true">
     <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-        <MudSelect T="int?" @bind-Value="requestId" @bind-Value:after="LoadLinesAsync" Label="เลือกเลขที่ใบขอซื้อที่ต้องการ" Style="max-width:24rem">
+        <MudSelect T="int?" @key="@($"pick0-{redraw}")" Value="requestId" ValueChanged="PickRequestAsync" Label="เลือกเลขที่ใบขอซื้อที่ต้องการ" Style="max-width:24rem">
             @foreach (var r in requests)
             {
                 <MudSelectItem T="int?" Value="@((int?)r.Id)">@r.RequestNo (ค้างสั่ง @r.LineCount รายการ)</MudSelectItem>
@@ -90,6 +92,7 @@ else if (requestId is not null)
 <MudButton Href="@PurchMenu.HrefOf(3)" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mt-4">กลับเมนูเดิม</MudButton>
 
 @code {
+    private int redraw; // a picker is drawn again when its change is turned down, so it shows what the form holds
     private IReadOnlyList<PurchaseRequestSummary> requests = [];
     private IReadOnlyList<PurchasingLocationDto> locations = [];
     private PurchSettingsDto settings = new(PurchSettingsDefaults.VatRate, 0, null, [], 0, 0, 0, [], null);
@@ -112,8 +115,19 @@ else if (requestId is not null)
         head = new Head { Date = today.ToDateTime(TimeOnly.MinValue), No = await Services.RunAsync<PurchaseOrderDirectory, string>(d => d.SuggestNumberAsync(today)) };
     }
 
+    private Unsaved? changes;
+    private Unsaved Changes => changes ??= new(() => requestId is null ? null : new { head, Supplier = supplier?.Id, Lines = lines.Select(l => new { l.Selected, l.Quantity, l.Price }) });
+
+    private async Task PickRequestAsync(int? id)
+    {
+        if (!await Dialogs.DiscardAsync(Changes.Dirty)) { redraw++; return; }
+        requestId = id;
+        await LoadLinesAsync();
+    }
+
     private async Task LoadLinesAsync()
     {
+        Changes.Clear();
         supplier = null;
         lines = [];
         if (requestId is not { } id) return;
@@ -128,6 +142,7 @@ else if (requestId is not null)
             if (outstanding.Select(o => o.LatestSupplierId).FirstOrDefault(s => s is not null) is { } supplierId)
                 PickSupplier(await Services.RunAsync<SupplierDirectory, SupplierDto?>(d => d.GetAsync(supplierId)));
         }
+        Changes.Mark();
     }
 
     private void PickSupplier(SupplierDto? picked)
@@ -156,6 +171,7 @@ else if (requestId is not null)
             foreach (var e in result.Errors) Snackbar.Add(e, Severity.Error);
             if (!result.Succeeded) return;
             Snackbar.Add($"ออกใบสั่งซื้อ {head.No} แล้ว", Severity.Success);
+            Changes.Clear();
             // the printed order (RPT-02) opens in a new tab as Access opened its preview; this page starts again for the next one
             if (print && result.Id is { } orderId) await Js.InvokeVoidAsync("open", $"reports/purch/order/{orderId}", "_blank");
             Navigation.NavigateTo("purch/orders/new", forceLoad: true);

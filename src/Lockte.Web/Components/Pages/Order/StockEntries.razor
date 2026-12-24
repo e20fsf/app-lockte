@@ -12,12 +12,13 @@
 @* SCR-14 เพิ่มและแก้ไขสต็อก (ฟอร์ม แก้ไขSTOCK + เพิ่มSTOCK, BR-006): choose a product that has stock → every entry of it with the balance (Σ จำนวน), every field can be
    changed; "เพิ่มSTOCK" adds an entry — วันที่, เลขที่, ลำดับ, สินค้า, จำนวน (the user types the sign), พนักงาน, หมายเหตุ. The kind of an entry is a field of its own
    (a remark "pd" is only a remark). Nothing stops a balance below 0 and nothing warns (⚠ BR-006 kept). *@
+<LeaveGuard Dirty="@(() => Changes.Dirty)" />
 <PageTitle>เพิ่มและแก้ไขสต็อกสินค้า — LOCKTE</PageTitle>
 <h1 class="mb-4">เพิ่มและแก้ไขสต็อกสินค้า</h1>
 
 <MudPaper Class="pa-4" Outlined="true">
     <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-        <MudSelect T="int?" Value="productId" ValueChanged="ChooseAsync" Label="เลือกสินค้า" Style="min-width:28rem" Clearable="true">
+        <MudSelect T="int?" @key="@($"pick0-{redraw}")" Value="productId" ValueChanged="PickProductAsync" Label="เลือกสินค้า" Style="min-width:28rem" Clearable="true">
             @foreach (var b in balances)
             {
                 <MudSelectItem T="int?" Value="@((int?)b.ProductId)">@b.ProductCode  @b.ProductName</MudSelectItem>
@@ -28,14 +29,14 @@
             <MudText Typo="Typo.h6">ยอดคงเหลือ @OrderBalance</MudText>
         }
         <MudSpacer />
-        <MudButton Variant="Variant.Outlined" OnClick="StartAdd" StartIcon="@Icons.Material.Filled.Add">เพิ่มสต็อก</MudButton>
+        <MudButton Variant="Variant.Outlined" OnClick="AddClickedAsync" StartIcon="@Icons.Material.Filled.Add">เพิ่มสต็อก</MudButton>
     </MudStack>
 </MudPaper>
 
 @if (productId is not null)
 {
     <MudPaper Class="pa-4 mt-4" Outlined="true">
-        <MudTable Items="entries" Dense="true" Hover="true" T="StockEntryDto" Breakpoint="Breakpoint.None" OnRowClick="@((TableRowClickEventArgs<StockEntryDto> e) => StartEdit(e.Item!))">
+        <MudTable Items="entries" Dense="true" Hover="true" T="StockEntryDto" Breakpoint="Breakpoint.None" OnRowClick="@((TableRowClickEventArgs<StockEntryDto> e) => PickEntryAsync(e.Item!))">
             <HeaderContent>
                 <MudTh>วันที่</MudTh><MudTh>เลขที่</MudTh><MudTh>ลำดับ</MudTh><MudTh Style="text-align:right">จำนวน</MudTh><MudTh>พนักงาน</MudTh><MudTh>ชนิด</MudTh><MudTh>หมายเหตุ</MudTh>
             </HeaderContent>
@@ -87,6 +88,7 @@
 <MudButton Href="@OrderMenu.HrefOf(3)" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mt-4">กลับเมนูเดิม</MudButton>
 
 @code {
+    private int redraw; // a picker is drawn again when its change is turned down, so it shows what the form holds
     private IReadOnlyList<StockBalance> balances = [];
     private IReadOnlyList<StockEntryDto> entries = [];
     private readonly Dictionary<int, string> employeeNames = [];
@@ -100,6 +102,27 @@
 
     private async Task ReloadBalancesAsync()
         => balances = await Services.RunAsync<StockDirectory, IReadOnlyList<StockBalance>>(d => d.GetBalancesAsync());
+
+    private Unsaved? changes;
+    private Unsaved Changes => changes ??= new(() => form);
+
+    private async Task PickProductAsync(int? id)
+    {
+        if (!await Dialogs.DiscardAsync(Changes.Dirty)) { redraw++; return; }
+        await ChooseAsync(id);
+    }
+
+    private async Task PickEntryAsync(StockEntryDto entry)
+    {
+        if (!await Dialogs.DiscardAsync(Changes.Dirty)) return;
+        await StartEdit(entry);
+    }
+
+    private async Task AddClickedAsync()
+    {
+        if (!await Dialogs.DiscardAsync(Changes.Dirty)) return;
+        await StartAdd();
+    }
 
     private async Task ChooseAsync(int? id)
     {
@@ -134,6 +157,7 @@
         ProductListItem? product = null;
         if (productId is { } id && await Services.RunAsync<ProductDirectory, ProductDto?>(d => d.GetAsync(id)) is { } p) product = new ProductListItem(p.Id, p.Code, p.Name, p.Unit);
         form = new Form { Date = DateTime.Today, Product = product };
+        Changes.Mark();
     }
 
     private async Task StartEdit(StockEntryDto entry)
@@ -145,6 +169,7 @@
             Id = entry.Id, RowVersion = entry.RowVersion, Date = entry.Date?.ToDateTime(TimeOnly.MinValue), DocumentNo = entry.DocumentNo, LineNo = entry.LineNo,
             Product = product is null ? null : new ProductListItem(product.Id, product.Code, product.Name, product.Unit), Quantity = entry.Quantity, Employee = employee, Remark = entry.Remark,
         };
+        Changes.Mark();
     }
 
     private void Cancel() => form = null;

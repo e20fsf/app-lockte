@@ -46,7 +46,7 @@
 
     <MudTabPanel Text="แก้ไขใบเบิก" OnClick="LoadDocumentsAsync">
         <MudPaper Class="pa-4" Outlined="true">
-            <MudSelect T="string" @bind-Value="selectedDocument" @bind-Value:after="OpenDocumentAsync" Label="เลือกเลขที่เอกสาร" Style="max-width:24rem">
+            <MudSelect T="string" @key="@($"pick0-{redraw}")" Value="selectedDocument" ValueChanged="PickDocumentAsync" Label="เลือกเลขที่เอกสาร" Style="max-width:24rem">
                 @foreach (var d in documents)
                 {
                     <MudSelectItem T="string" Value="d">@d</MudSelectItem>
@@ -74,6 +74,7 @@
 <MudButton Href="@PurchMenu.HrefOf(11)" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mt-4">กลับเมนูเดิม</MudButton>
 
 @code {
+    private int redraw; // a picker is drawn again when its change is turned down, so it shows what the form holds
     private bool Dirty => !string.IsNullOrWhiteSpace(head.DocumentNo) || !string.IsNullOrWhiteSpace(head.EmployeeCode)
         || lines.Any(l => l.Material is not null || l.Quantity is not null) || rows.Any(r => r.Loaded != r.Snapshot());
 
@@ -122,8 +123,20 @@
 
     private async Task LoadDocumentsAsync() => documents = await Services.RunAsync<StockIssueDirectory, IReadOnlyList<string>>(d => d.GetDocumentsAsync());
 
-    private async Task OpenDocumentAsync()
+    private bool RowsDirty => rows.Any(r => r.Loaded != r.Snapshot());
+
+    private async Task PickDocumentAsync(string? no)
     {
+        if (!await Dialogs.DiscardAsync(RowsDirty)) { redraw++; return; }
+        selectedDocument = no;
+        rows = [];
+        await OpenDocumentAsync();
+    }
+
+    /// <summary>Reads the chosen document. A line still being edited stays as typed, unless it is one of <paramref name="done"/>.</summary>
+    private async Task OpenDocumentAsync(params int[] done)
+    {
+        var typed = rows.Where(r => r.Loaded != r.Snapshot() && !done.Contains(r.Source.Id)).ToDictionary(r => r.Source.Id);
         rows = [];
         if (selectedDocument is not { } no) return;
         var found = await Services.RunAsync<StockIssueDirectory, IReadOnlyList<StockEntryDto>>(d => d.GetDocumentAsync(no));
@@ -132,28 +145,31 @@
             var employee = e.EmployeeId is { } id ? await Services.RunAsync<EmployeeDirectory, EmployeeDto?>(d => d.GetAsync(id)) : null;
             var row = new Row { Source = e, Date = e.EntryDate.ToDateTime(TimeOnly.MinValue), LineNo = e.DocumentLineNo, Quantity = Math.Abs(e.Quantity), EmployeeCode = employee?.Code, Note = e.Note };
             row.Loaded = row.Snapshot();
-            rows.Add(row);
+            rows.Add(typed.GetValueOrDefault(e.Id) ?? row);
         }
     }
 
     private async Task UpdateAsync(Row row)
     {
         busy = true;
+        var reread = false;
         try
         {
             var input = new StockIssueLineUpdate(row.Source.Id, row.Source.RowVersion, DateOnly.FromDateTime(row.Date ?? DateTime.Today), row.LineNo, row.Quantity, row.EmployeeCode, row.Note);
             var result = await Services.RunAsync<StockIssueRegistry, ServiceResult>(r => r.UpdateLineAsync(input));
             foreach (var e in result.Errors) Snackbar.Add(e, Severity.Error);
+            reread = result.Succeeded;
             if (result.Succeeded) Snackbar.Add("บันทึกแล้ว", Severity.Success);
         }
         catch (ConcurrencyConflictException ex)
         {
+            reread = true;
             Snackbar.Add(ex.Message, Severity.Warning);
         }
         finally
         {
             busy = false;
-            await OpenDocumentAsync();
+            await OpenDocumentAsync(reread ? [row.Source.Id] : []);
         }
     }
 
@@ -179,7 +195,7 @@
         finally
         {
             busy = false;
-            await OpenDocumentAsync();
+            await OpenDocumentAsync(moved.Source.Id, other.Source.Id);
         }
     }
 
@@ -202,7 +218,7 @@
         finally
         {
             busy = false;
-            await OpenDocumentAsync();
+            await OpenDocumentAsync(row.Source.Id);
             await LoadDocumentsAsync();
         }
     }

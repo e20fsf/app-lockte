@@ -14,6 +14,7 @@
    follows the quantity and price. A delivery is deleted with its button (with a confirmation) instead of clearing a field (BR-021).
    Neither changing nor deleting gives the backorder back to the order (⚠ Q-57 kept): a delivery keyed wrongly and deleted does
    not bring a line that was sent in full back — the order has to be keyed again. *@
+<LeaveGuard Dirty="@(() => Changes.Dirty)" />
 <PageTitle>@Title — LOCKTE</PageTitle>
 <h1 class="mb-4">@Title</h1>
 
@@ -22,12 +23,12 @@
     {
         case "order":
             @* เลือกใบ ORDER: พิมพ์บางส่วน หรือแสดงทั้งหมด แล้วกดแถว (แก้ไข 16/12/2569) *@
-            <OrderNumberFinder Label="เลขที่ใบ ORDER (บางส่วนก็ได้)" SelectedId="pickedOrderId" Picked="@(o => { pickedOrderId = o.Id; searchOrder = o.OrderNo; return FindAsync(); })" />
+            <OrderNumberFinder Label="เลขที่ใบ ORDER (บางส่วนก็ได้)" SelectedId="pickedOrderId" Picked="@(o => SearchClickedAsync(() => { pickedOrderId = o.Id; searchOrder = o.OrderNo; }))" />
             break;
         case "date":
             <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
                 <MudDatePicker Editable="true" @bind-Date="searchDate" Label="วันที่ส่ง" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:14rem" />
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="FindAsync" StartIcon="@Icons.Material.Filled.Search">ค้นหา</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => SearchClickedAsync())" StartIcon="@Icons.Material.Filled.Search">ค้นหา</MudButton>
             </MudStack>
             break;
         default:
@@ -35,7 +36,7 @@
             <DocumentSearch TItem="InvoiceSuggestion" Label="เลขที่บิล (บางส่วนก็ได้)" MaxLength="SalesDeliveryRegistry.InvoiceNoLength" Search="SearchInvoicesAsync" Searched="@(_ => { found = null; editing = null; })" Context="bills">
                 <MudTable Items="bills.Items" Dense="true" Hover="true" Class="mt-2" T="InvoiceSuggestion" Breakpoint="Breakpoint.None" Style="max-height:18rem;overflow:auto"
                           RowClassFunc="@((b, _) => b.InvoiceNo == searchInvoice ? "mud-selected-item" : "")"
-                          OnRowClick="@((TableRowClickEventArgs<InvoiceSuggestion> e) => { searchInvoice = e.Item!.InvoiceNo; return FindAsync(); })">
+                          OnRowClick="@((TableRowClickEventArgs<InvoiceSuggestion> e) => SearchClickedAsync(() => searchInvoice = e.Item!.InvoiceNo))">
                     <HeaderContent><MudTh>เลขที่บิล</MudTh><MudTh>วันที่ส่ง</MudTh><MudTh>ลูกค้า</MudTh><MudTh Style="text-align:right">รายการ</MudTh><MudTh Style="text-align:right">มูลค่า</MudTh></HeaderContent>
                     <RowTemplate>
                         <MudTd><HighlightText Text="@context.InvoiceNo" Term="@bills.Term" /></MudTd>
@@ -54,14 +55,14 @@
         @* เพิ่มรายการส่ง (แก้ไข 21/12/2569): key a new delivery of this bill here instead of going to บันทึกการส่งของ *@
         <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mt-3">
             <MudText Typo="Typo.body2">@(found.Count == 0 ? "ยังไม่มีรายการส่ง" : $"พบ {found.Count:N0} รายการส่ง")</MudText>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="StartAddAsync" Disabled="adding">เพิ่มรายการส่ง</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="AddClickedAsync" Disabled="adding">เพิ่มรายการส่ง</MudButton>
         </MudStack>
     }
     @if (found is not null)
     {
         <MudTable Items="found" Dense="true" Hover="true" Class="mt-3 delivery-rows" T="DeliveryDto" Breakpoint="Breakpoint.None"
                   RowClassFunc="@((d, _) => editing?.Id == d.Id ? "delivery-row-open" : "")"
-                  OnRowClick="@((TableRowClickEventArgs<DeliveryDto> e) => Edit(e.Item!))">
+                  OnRowClick="@((TableRowClickEventArgs<DeliveryDto> e) => PickAsync(e.Item!))">
             <HeaderContent>
                 <MudTh>วันที่ส่ง</MudTh><MudTh>เลขที่บิล</MudTh><MudTh>เลขที่ ORDER</MudTh><MudTh>ลำดับ</MudTh><MudTh>ลูกค้า</MudTh><MudTh>สินค้า</MudTh>
                 <MudTh Style="text-align:right">จำนวนส่ง</MudTh><MudTh Style="text-align:right">มูลค่า</MudTh><MudTh>สถานะ</MudTh>
@@ -231,6 +232,30 @@
     private IReadOnlyList<DeliveryLineDto> addLines = [];
     private DeliveryLineDto? addLine;
 
+    private Unsaved? changes;
+    private Unsaved Changes => changes ??= new(() => editing is not null ? form : adding ? (object)addForm : null);
+
+    private async Task SearchClickedAsync(Action? choose = null)
+    {
+        var dirty = Changes.Dirty;
+        if (!await Dialogs.DiscardAsync(dirty)) return;
+        if (dirty) adding = false;
+        choose?.Invoke();
+        await FindAsync();
+    }
+
+    private async Task PickAsync(DeliveryDto d)
+    {
+        if (!await Dialogs.DiscardAsync(Changes.Dirty)) return;
+        await Edit(d);
+    }
+
+    private async Task AddClickedAsync()
+    {
+        if (!await Dialogs.DiscardAsync(Changes.Dirty)) return;
+        await StartAddAsync();
+    }
+
     private async Task StartAddAsync()
     {
         editing = null;
@@ -247,6 +272,7 @@
         addLines = [];
         addLine = null;
         if (Mode == "order" && !string.IsNullOrWhiteSpace(searchOrder)) await LoadAddLinesAsync(searchOrder);
+        Changes.Mark();
     }
 
     private async Task LoadAddLinesAsync(string orderNo)
@@ -282,6 +308,7 @@
                 addForm.InvoiceLine = (addForm.InvoiceLine ?? 0) + 1;
                 addForm.Lot = null;
                 addForm.Boxes = null;
+                Changes.Mark();
                 if (sameOrder is not null) await LoadAddLinesAsync(sameOrder); // the next line of the same ORDER, or pick another
                 if (addFinder is not null) await addFinder.RefreshAsync();
             }
@@ -327,6 +354,7 @@
 
     private async Task Edit(DeliveryDto d)
     {
+        Changes.Clear();
         adding = false;
         editing = d;
         showForm = true;
@@ -340,6 +368,7 @@
             DeliveryDate = d.DeliveryDate?.ToDateTime(TimeOnly.MinValue), InvoiceNo = d.InvoiceNo, InvoiceLine = d.InvoiceLine, Lot = d.Lot,
             Quantity = d.Quantity / 1.0000000000000000000000000000m, Boxes = d.Boxes / 1.0000000000000000000000000000m,
         };
+        Changes.Mark();
     }
 
     private async Task SaveAsync()

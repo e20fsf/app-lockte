@@ -33,13 +33,13 @@
         <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
             @if (Mode == "date")
             {
-                <MudDatePicker Editable="true" Date="searchDate" DateChanged="@(async d => { searchDate = d; await FindAsync(); })" Label="วันที่ ORDER" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:14rem" />
+                <MudDatePicker Editable="true" Date="searchDate" DateChanged="@(d => SearchClickedAsync(() => searchDate = d))" Label="วันที่ ORDER" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:14rem" />
             }
             else
             {
-                <CustomerPicker Value="searchCustomer" ValueChanged="@(async (CustomerDto? c) => { searchCustomer = c; await FindAsync(); })" Clearable="true" Style="min-width:22rem" />
+                <CustomerPicker Value="searchCustomer" ValueChanged="@((CustomerDto? c) => SearchClickedAsync(() => searchCustomer = c))" Clearable="true" Style="min-width:22rem" />
             }
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="FindAsync" StartIcon="@Icons.Material.Filled.Search">ค้นหา</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => SearchClickedAsync())" StartIcon="@Icons.Material.Filled.Search">ค้นหา</MudButton>
         </MudStack>
         @if (found is not null)
         {
@@ -205,7 +205,7 @@
     {
         <MudTable Items="view.Items" Dense="true" Hover="true" Class="mt-2" T="SalesOrderListItem" Breakpoint="Breakpoint.None"
                   RowClassFunc="@((SalesOrderListItem item, int _) => item.IsDeleted ? "order-row-deleted" : "")"
-                  OnRowClick="@((TableRowClickEventArgs<SalesOrderListItem> e) => e.Item!.IsDeleted ? Task.CompletedTask : OpenAsync(e.Item!.Id))">
+                  OnRowClick="@((TableRowClickEventArgs<SalesOrderListItem> e) => e.Item!.IsDeleted ? Task.CompletedTask : PickAsync(e.Item!.Id))">
             <HeaderContent><MudTh>@SortHead("เลขที่", OrderListSort.OrderNo)</MudTh><MudTh>@SortHead("วันที่", OrderListSort.OrderDate)</MudTh><MudTh>@SortHead("ลูกค้า", OrderListSort.Customer)</MudTh><MudTh Style="text-align:right">บรรทัด</MudTh><MudTh Style="text-align:right">มูลค่า</MudTh>@if (view.Items.Any(i => i.IsDeleted)) { <MudTh>สถานะ</MudTh> }</HeaderContent>
             <RowTemplate>
                 @* the text searched is bold red where it was found in the เลขที่ (แก้ไข 12/12/2569) *@
@@ -268,6 +268,7 @@
 
     private async Task ScopeChosenAsync(OrderListScope scope)
     {
+        if (!await Dialogs.DiscardAsync(Dirty)) return;
         listScope = scope;
         order = null;
         if (finder is not null) await finder.RefreshAsync();
@@ -281,6 +282,7 @@
 
     private async Task NumberSearchedAsync(DocumentSearchView<SalesOrderListItem> view)
     {
+        if (!await Dialogs.DiscardAsync(Dirty)) return;
         order = null;
         if (openNumber is { } wanted)
         {
@@ -294,6 +296,19 @@
 
     private async Task<IEnumerable<ProductListItem>> SearchProductAsync(string? text, CancellationToken _)
         => await Services.RunAsync<ProductDirectory, IReadOnlyList<ProductListItem>>(d => d.SearchAsync(text, null, 30));
+
+    private async Task SearchClickedAsync(Action? choose = null)
+    {
+        if (!await Dialogs.DiscardAsync(Dirty)) return;
+        choose?.Invoke();
+        await FindAsync();
+    }
+
+    private async Task PickAsync(int id)
+    {
+        if (!await Dialogs.DiscardAsync(Dirty)) return;
+        await OpenAsync(id);
+    }
 
     private async Task FindAsync()
     {
