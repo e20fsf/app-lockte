@@ -70,12 +70,10 @@
             <RowTemplate>
                 <MudTd>@context.LineNo</MudTd>
                 <MudTd Style="min-width:12rem">
-                    <MudSelect T="int?" @bind-Value="context.MachineId" Margin="Margin.Dense" Clearable="true">
-                        @foreach (var m in machines)
-                        {
-                            <MudSelectItem T="int?" Value="@((int?)m.Id)">@m.Code @m.Name</MudSelectItem>
-                        }
-                    </MudSelect>
+                    <MudAutocomplete T="MachineDto" Value="@MachineOf(context.MachineId)" ValueChanged="@((MachineDto? m) => context.MachineId = m?.Id)" SearchFunc="SearchMachineAsync"
+                                     ToStringFunc="@(m => m is null ? "" : m.Code)" ResetValueOnEmptyText="true" OpenOnFocus="true" Clearable="true" MaxItems="60" Margin="Margin.Dense">
+                        <ItemTemplate Context="m"><span>@m.Code @m.Name</span></ItemTemplate>
+                    </MudAutocomplete>
                 </MudTd>
                 <MudTd Style="min-width:12rem">
                     <MudAutocomplete T="ProductListItem" Value="context.Product" ValueChanged="p => ChooseProductAsync(context, p)" SearchFunc="SearchProductAsync" AdornmentIcon="@PickDialogs.Icon" AdornmentAriaLabel="เปิดหน้าต่างเลือกสินค้า" OnAdornmentClick="@(async () => { if (await Picks.ProductAsync() is { } p) await ChooseProductAsync(context, p); })"
@@ -84,12 +82,8 @@
                 <MudTd Style="min-width:12rem"><MudTextField @bind-Value="context.ProductName" Margin="Margin.Dense" /></MudTd>
                 <MudTd Style="min-width:5rem"><MudTextField @bind-Value="context.Unit" Margin="Margin.Dense" /></MudTd>
                 <MudTd Style="min-width:6rem">
-                    <MudSelect T="int?" @bind-Value="context.ShiftId" Margin="Margin.Dense" Clearable="true">
-                        @foreach (var s in shifts)
-                        {
-                            <MudSelectItem T="int?" Value="@((int?)s.Id)">@s.Code</MudSelectItem>
-                        }
-                    </MudSelect>
+                    <MudAutocomplete T="ShiftDto" Value="@ShiftOf(context.ShiftId)" ValueChanged="@((ShiftDto? s) => context.ShiftId = s?.Id)" SearchFunc="SearchShiftAsync"
+                                     ToStringFunc="@(s => s is null ? "" : s.Code)" ResetValueOnEmptyText="true" OpenOnFocus="true" Clearable="true" MaxItems="30" Margin="Margin.Dense" />
                 </MudTd>
                 <MudTd Style="min-width:5rem"><MudNumericField T="decimal?" @bind-Value="context.Hours" HideSpinButtons="true" Margin="Margin.Dense" Min="0m" /></MudTd>
                 <MudTd Style="min-width:9rem"><MudTextField @bind-Value="context.MaterialLot1" Margin="Margin.Dense" /></MudTd>
@@ -224,6 +218,29 @@
                 MaterialLot1 = l.MaterialLot1, MaterialLot2 = l.MaterialLot2, Good = l.GoodQuantity, Reject = l.RejectQuantity, Employee = employee, MoldId = l.MoldId, Lot = l.Lot,
             });
         }
+    }
+
+    private ShiftDto? ShiftOf(int? id) => id is null ? null : shifts.FirstOrDefault(s => s.Id == id);
+
+    /// <summary>กะ: พิมพ์บางส่วนของรหัสเพื่อค้น (23/12/2569); ไม่พิมพ์ = ทุกกะ.</summary>
+    private Task<IEnumerable<ShiftDto>> SearchShiftAsync(string? text, CancellationToken _)
+    {
+        var typed = text?.Trim();
+        IEnumerable<ShiftDto> found = string.IsNullOrEmpty(typed) ? shifts : shifts.Where(s => s.Code.Contains(typed, StringComparison.OrdinalIgnoreCase));
+        return Task.FromResult(found);
+    }
+
+    private MachineDto? MachineOf(int? id) => id is null ? null : machines.FirstOrDefault(m => m.Id == id);
+
+    /// <summary>เครื่อง: พิมพ์รหัสหรือชื่อบางส่วนเพื่อค้น (23/12/2569); ไม่พิมพ์ = ทุกเครื่อง.</summary>
+    private Task<IEnumerable<MachineDto>> SearchMachineAsync(string? text, CancellationToken _)
+    {
+        var typed = text?.Trim();
+        IEnumerable<MachineDto> found = string.IsNullOrEmpty(typed)
+            ? machines
+            : machines.Where(m => m.Code.Contains(typed, StringComparison.OrdinalIgnoreCase) || m.Name.Contains(typed, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(m => m.Code.StartsWith(typed, StringComparison.OrdinalIgnoreCase) ? 0 : 1).ThenBy(m => m.Code);
+        return Task.FromResult(found);
     }
 
     private async Task<IEnumerable<ProductListItem>> SearchProductAsync(string? text, CancellationToken _)

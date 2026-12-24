@@ -40,7 +40,16 @@
     else
     {
         @* ช่องค้นเลขที่ ORDER: พิมพ์บางส่วนแล้วขึ้นทันที + ปุ่มแสดงทั้งหมด ทีละ 50 ใบ (แก้ไข 16/12/2569) *@
-        <DocumentSearch @ref="finder" TItem="SalesOrderListItem" Label="เลขที่ ORDER (บางส่วนก็ได้)" InitialText="@Number" Search="SearchNumberAsync" Searched="NumberSearchedAsync">
+        @* ORDER ที่ลบแล้ว (23/12/2569): อ่านจากประวัติการแก้ไข แสดงสีเทาขีดฆ่า เปิดแก้ไขไม่ได้; ค่าเริ่มต้นเป็นเฉพาะที่ยังอยู่ กด "แสดงทั้งหมด" รวมที่ลบแล้วด้วย *@
+        <div class="order-scope" role="group" aria-label="แสดง ORDER">
+            @foreach (var (value, label) in Scopes)
+            {
+                <button type="button" class="@($"order-scope-chip {(listScope == value ? "on" : "")}")" aria-pressed="@(listScope == value ? "true" : "false")"
+                        @onclick="() => ScopeChosenAsync(value)">@label</button>
+            }
+        </div>
+        <DocumentSearch @ref="finder" TItem="SalesOrderListItem" Label="เลขที่ ORDER (บางส่วนก็ได้)" InitialText="@Number" Search="SearchNumberAsync" Searched="NumberSearchedAsync"
+                        ShowAllClicked="@(() => listScope = OrderListScope.WithDeleted)">
             @OrderTable(context)
         </DocumentSearch>
     }
@@ -170,22 +179,80 @@
     private RenderFragment OrderTable(DocumentSearchView<SalesOrderListItem> view) => __builder =>
     {
         <MudTable Items="view.Items" Dense="true" Hover="true" Class="mt-2" T="SalesOrderListItem" Breakpoint="Breakpoint.None"
-                  OnRowClick="@((TableRowClickEventArgs<SalesOrderListItem> e) => OpenAsync(e.Item!.Id))">
-            <HeaderContent><MudTh>เลขที่</MudTh><MudTh>วันที่</MudTh><MudTh>ลูกค้า</MudTh><MudTh Style="text-align:right">บรรทัด</MudTh><MudTh Style="text-align:right">มูลค่า</MudTh></HeaderContent>
+                  RowClassFunc="@((SalesOrderListItem item, int _) => item.IsDeleted ? "order-row-deleted" : "")"
+                  OnRowClick="@((TableRowClickEventArgs<SalesOrderListItem> e) => e.Item!.IsDeleted ? Task.CompletedTask : OpenAsync(e.Item!.Id))">
+            <HeaderContent><MudTh>@SortHead("เลขที่", OrderListSort.OrderNo)</MudTh><MudTh>@SortHead("วันที่", OrderListSort.OrderDate)</MudTh><MudTh>@SortHead("ลูกค้า", OrderListSort.Customer)</MudTh><MudTh Style="text-align:right">บรรทัด</MudTh><MudTh Style="text-align:right">มูลค่า</MudTh>@if (view.Items.Any(i => i.IsDeleted)) { <MudTh>สถานะ</MudTh> }</HeaderContent>
             <RowTemplate>
                 @* the text searched is bold red where it was found in the เลขที่ (แก้ไข 12/12/2569) *@
-                <MudTd><HighlightText Text="@context.OrderNo" Term="@view.Term" /></MudTd>
+                <MudTd><span class="@(context.IsDeleted ? "order-deleted-strike" : "")"><HighlightText Text="@context.OrderNo" Term="@view.Term" /></span></MudTd>
                 <MudTd>@ThaiDate.Format(context.OrderDate)</MudTd>
-                <MudTd>@context.CustomerCode @context.CustomerName</MudTd>
+                <MudTd><span class="@(context.IsDeleted ? "order-deleted-strike" : "")">@context.CustomerCode @context.CustomerName</span></MudTd>
                 <MudTd Style="text-align:right">@context.Lines</MudTd>
                 <MudTd Style="text-align:right">@context.Amount.ToString("N2")</MudTd>
+                @if (view.Items.Any(i => i.IsDeleted))
+                {
+                    <MudTd>
+                        @if (context.IsDeleted)
+                        {
+                            <span class="order-deleted-tag">ลบแล้ว</span>
+                            <div class="order-deleted-who">@context.DeletedBy · @ThaiDate.Format(DateOnly.FromDateTime(context.DeletedAt!.Value.ToLocalTime().DateTime)) @context.DeletedAt!.Value.ToLocalTime().ToString("HH:mm", ThaiDate.Culture)</div>
+                        }
+                    </MudTd>
+                }
             </RowTemplate>
             <NoRecordsContent><MudText>ไม่พบ ORDER</MudText></NoRecordsContent>
         </MudTable>
     };
 
+    private OrderListScope listScope = OrderListScope.Live;
+    private OrderListSort listSort = OrderListSort.Default;
+    private bool sortDescending;
+
+    /// <summary>A heading that sorts the list on the server (all the orders, not only the 50 shown); a second click reverses it, a third returns to the default order. ▲ ascending, ▼ descending.</summary>
+    private RenderFragment SortHead(string label, OrderListSort column) => __builder =>
+    {
+        var on = listSort == column;
+        <button type="button" class="@($"order-sort {(on ? "on" : "")}")" @onclick="() => SortChosenAsync(column)" aria-label="@($"เรียงตาม{label}")">
+            @label<span class="order-sort-arrow" aria-hidden="true">@(on ? (sortDescending ? "▼" : "▲") : "↕")</span>
+        </button>
+    };
+
+    private async Task SortChosenAsync(OrderListSort column)
+    {
+        if (listSort != column) { listSort = column; sortDescending = false; }
+        else if (!sortDescending) sortDescending = true;
+        else { listSort = OrderListSort.Default; sortDescending = false; }
+        if (Mode is "date" or "customer") found = SortedFound(found); // those lists hold at most 200 orders: sorted here
+        else if (finder is not null) await finder.RefreshAsync();
+    }
+
+    private IReadOnlyList<SalesOrderListItem>? SortedFound(IReadOnlyList<SalesOrderListItem>? items)
+    {
+        if (items is null) return null;
+        IEnumerable<SalesOrderListItem> ordered = listSort switch
+        {
+            OrderListSort.OrderDate => sortDescending ? items.OrderByDescending(o => o.OrderDate).ThenByDescending(o => o.OrderNo) : items.OrderBy(o => o.OrderDate).ThenBy(o => o.OrderNo),
+            OrderListSort.Customer => sortDescending ? items.OrderByDescending(o => o.CustomerCode).ThenByDescending(o => o.OrderNo) : items.OrderBy(o => o.CustomerCode).ThenBy(o => o.OrderNo),
+            OrderListSort.OrderNo => sortDescending ? items.OrderByDescending(o => o.OrderNo) : items.OrderBy(o => o.OrderNo),
+            _ => items.OrderBy(o => o.OrderNo),
+        };
+        return ordered.ToList();
+    }
+    private static readonly (OrderListScope Value, string Label)[] Scopes =
+        [(OrderListScope.WithDeleted, "รวมที่ลบแล้ว"), (OrderListScope.Live, "เฉพาะที่ยังอยู่"), (OrderListScope.DeletedOnly, "เฉพาะที่ลบแล้ว")];
+
+    private async Task ScopeChosenAsync(OrderListScope scope)
+    {
+        listScope = scope;
+        order = null;
+        if (finder is not null) await finder.RefreshAsync();
+    }
+
     private Task<PagedResult<SalesOrderListItem>> SearchNumberAsync(string? text, bool all, int take)
-        => Services.RunAsync<SalesOrderDirectory, PagedResult<SalesOrderListItem>>(d => d.SearchPageAsync(side, text, take));
+    {
+        var (scope, sort, descending) = (listScope, listSort, sortDescending);
+        return Services.RunAsync<SalesOrderDirectory, PagedResult<SalesOrderListItem>>(d => d.SearchPageAsync(side, text, take, scope, sort, descending));
+    }
 
     private async Task NumberSearchedAsync(DocumentSearchView<SalesOrderListItem> view)
     {
@@ -215,6 +282,7 @@
             ? new SalesOrderSearch(side, Date: searchDate is { } d ? DateOnly.FromDateTime(d) : null)
             : new SalesOrderSearch(side, CustomerId: searchCustomer?.Id);
         found = await Services.RunAsync<SalesOrderDirectory, IReadOnlyList<SalesOrderListItem>>(d => d.SearchAsync(search));
+        found = SortedFound(found);
     }
 
     private async Task OpenAsync(int id)
@@ -322,10 +390,17 @@
     private async Task DeleteLineAsync(LineForm line)
     {
         if (order is null || line.Id is not { } lineId) return;
-        var confirmed = await Dialogs.ShowMessageBoxAsync("ลบบรรทัด", $"ลบบรรทัด {line.LineNo} {line.Name} ออกจาก{(side == OrderSide.History ? "ประวัติการรับ ORDER" : "ยอดค้างส่ง")}?",
-            yesText: "ลบ", cancelText: "ยกเลิก");
-        if (confirmed != true) return;
         var (id, rowVersion, orderSide) = (order.Id, line.RowVersion!, side);
+        // the last line of an order takes the whole order with it: say so, and name the button for what it does (23/12/2569)
+        var removesOrder = await Services.RunAsync<SalesOrderEditor, bool>(r => r.LineDeleteRemovesOrderAsync(id, lineId, orderSide));
+        var from = side == OrderSide.History ? "ประวัติการรับ ORDER" : "ยอดค้างส่ง";
+        var question = $"ลบบรรทัด {line.LineNo} {System.Net.WebUtility.HtmlEncode(line.Name)} ออกจาก{from}?";
+        var confirmed = removesOrder
+            ? await Dialogs.ShowMessageBoxAsync("ลบบรรทัดสุดท้าย",
+                (MarkupString)$"{question}<div class=\"order-last-line-warning\">นี่คือบรรทัดสุดท้ายของ ORDER เลขที่ {System.Net.WebUtility.HtmlEncode(order.OrderNo)} — ถ้าลบ ORDER ทั้งใบจะถูกลบไปด้วย</div>",
+                yesText: "ลบทั้งใบ", cancelText: "ยกเลิก")
+            : await Dialogs.ShowMessageBoxAsync("ลบบรรทัด", question, yesText: "ลบ", cancelText: "ยกเลิก");
+        if (confirmed != true) return;
         await RunAsync(r => r.DeleteLineAsync(id, lineId, orderSide, rowVersion), "ลบบรรทัดแล้ว");
     }
 
@@ -333,7 +408,7 @@
     {
         if (order is null) return;
         var what = side == OrderSide.History ? "ลบ ORDER ออกจากประวัติการรับ ORDER" : "ปิดยอดค้างส่งของ ORDER (ใบยังอยู่ในประวัติการรับ ORDER และเลขที่ยังถูกใช้อยู่)";
-        var confirmed = await Dialogs.ShowMessageBoxAsync("ลบ ORDER ทั้งใบ", $"{what} เลขที่ {order.OrderNo}?", yesText: "ลบ", cancelText: "ยกเลิก");
+        var confirmed = await Dialogs.ShowMessageBoxAsync("ลบ ORDER ทั้งใบ", $"{what} เลขที่ {order.OrderNo} ({lines.Count} บรรทัด รวม {total:N2} บาท)?", yesText: "ลบทั้งใบ", cancelText: "ยกเลิก");
         if (confirmed != true) return;
         var (id, rowVersion, orderSide) = (order.Id, order.RowVersion, side);
         await RunAsync(r => r.DeleteOrderAsync(id, orderSide, rowVersion), "ลบแล้ว");

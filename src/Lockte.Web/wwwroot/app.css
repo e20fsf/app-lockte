@@ -46,6 +46,20 @@ h1:focus { outline: none; }
 .account-page .app-version { position: absolute; left: 0; right: 0; bottom: .75rem; margin: 0; text-align: center; font-size: .75rem; color: var(--lk-muted); }
 .app-bar .mud-button-root { color: var(--lk-bar-text); }
 .app-bar .mud-button-root:hover { background: var(--lk-bar-hover); color: var(--lk-bar-hover-text); }
+/* ORDER ที่ลบแล้วในรายการแก้ไข ORDER (23/12/2569) */
+.order-scope { display: inline-flex; border: 1px solid var(--lk-line); border-radius: 999px; overflow: hidden; margin-bottom: .6rem; }
+.order-scope-chip { font: inherit; font-size: .82rem; padding: .3rem .95rem; cursor: pointer; background: transparent; color: var(--mud-palette-text-secondary); border: 0; }
+.order-scope-chip + .order-scope-chip { border-left: 1px solid var(--lk-line); }
+.order-scope-chip.on { background: color-mix(in srgb, var(--mud-palette-info) 14%, transparent); color: var(--mud-palette-info-darken); font-weight: 600; }
+.order-sort { font: inherit; font-weight: 600; color: inherit; background: transparent; border: 0; padding: 0; cursor: pointer; display: inline-flex; align-items: center; gap: .3rem; }
+.order-sort-arrow { font-size: .7rem; color: var(--mud-palette-text-disabled); }
+.order-sort.on .order-sort-arrow { color: var(--mud-palette-info-darken); }
+.order-sort:hover .order-sort-arrow { color: var(--mud-palette-info-darken); }
+.order-row-deleted td { color: var(--mud-palette-text-disabled); background: color-mix(in srgb, var(--mud-palette-error) 6%, transparent); cursor: default; }
+.order-deleted-strike { text-decoration: line-through; }
+.order-deleted-tag { display: inline-block; font-size: .72rem; padding: .05rem .55rem; border-radius: 999px; color: var(--mud-palette-error-darken); background: color-mix(in srgb, var(--mud-palette-error) 12%, transparent); }
+.order-deleted-who { font-size: .72rem; color: var(--mud-palette-text-secondary); }
+.order-last-line-warning { margin-top: .6rem; padding: .5rem .7rem; border-radius: 8px; background: color-mix(in srgb, var(--mud-palette-warning) 18%, transparent); color: var(--mud-palette-warning-darken); }
 /* ปุ่มหน้าของแอดมินบนแถบ: ปุ่มของหน้าที่เปิดอยู่ติดสี; จอแคบเหลือแต่ไอคอน */
 .app-bar .admin-nav { display: inline-flex; align-items: center; gap: .15rem; }
 .app-bar .admin-nav-button { text-transform: none; font-weight: 500; border-radius: 8px; }

@@ -251,6 +251,63 @@ public sealed class SalesOrderEditTests(LocalDbFixture db)
         Assert.True((await AsAsync(s => s.Get<SalesOrderEditor>().DeleteLineAsync(order.Id, order.Lines[1].Id, OrderSide.Outstanding, order.Lines[1].RowVersion))).Succeeded); // already gone
     }
 
+    [Fact] // 24/12/2569: deleting the last line took the whole order with it without saying so
+    public async Task The_screen_can_ask_whether_deleting_a_line_takes_the_whole_order()
+    {
+        var f = await NewFixtureAsync();
+        var order = await NewOrderAsync(f); // three lines, each with a ค้างส่ง and a รับ value
+        Task<bool> Removes(int line, OrderSide side) => AsAsync(s => s.Get<SalesOrderEditor>().LineDeleteRemovesOrderAsync(order.Id, order.Lines[line].Id, side));
+
+        Assert.False(await Removes(0, OrderSide.Outstanding)); // the other lines and the other side still hold values
+        // empty the history side of every line: only the backorder is left, and its last line is the order
+        foreach (var line in order.Lines)
+        {
+            var current = await ReloadAsync(order.Id);
+            Assert.True((await AsAsync(s => s.Get<SalesOrderEditor>().DeleteLineAsync(order.Id, line.Id, OrderSide.History, current.Lines.Single(l => l.Id == line.Id).RowVersion))).Succeeded);
+        }
+        Assert.False(await Removes(0, OrderSide.Outstanding)); // two backorder lines remain besides it
+        foreach (var line in order.Lines.Take(2))
+        {
+            var current = await ReloadAsync(order.Id);
+            Assert.True((await AsAsync(s => s.Get<SalesOrderEditor>().DeleteLineAsync(order.Id, line.Id, OrderSide.Outstanding, current.Lines.Single(l => l.Id == line.Id).RowVersion))).Succeeded);
+        }
+        Assert.True(await Removes(2, OrderSide.Outstanding)); // the last line of the last side: the order goes with it
+    }
+
+    [Fact] // 24/12/2569: the list shows the orders that were deleted, read from the history
+    public async Task A_deleted_order_is_listed_with_who_deleted_it_when_the_list_asks_for_them()
+    {
+        var f = await NewFixtureAsync();
+        var order = await NewOrderAsync(f);
+        Assert.True((await AsAsync(s => s.Get<SalesOrderEditor>().DeleteOrderAsync(order.Id, OrderSide.History, order.RowVersion), "deleter1")).Succeeded);
+        var current = await ReloadAsync(order.Id);
+        Assert.True((await AsAsync(s => s.Get<SalesOrderEditor>().DeleteOrderAsync(order.Id, OrderSide.Outstanding, current.RowVersion), "deleter1")).Succeeded);
+        Assert.Null(await AsAsync(s => s.Get<SalesOrderDirectory>().GetByNumberAsync(f.Number)));
+
+        Task<PagedResult<SalesOrderListItem>> List(OrderListScope scope) => AsAsync(s => s.Get<SalesOrderDirectory>().SearchPageAsync(null, f.Number, 50, scope));
+        Assert.Empty((await List(OrderListScope.Live)).Items);
+        var only = (await List(OrderListScope.DeletedOnly)).Items.Single();
+        Assert.Equal((f.Number, new DateOnly(2026, 10, 26), "ร้านแก้ไข ORDER", 3, "deleter1"), (only.OrderNo, only.OrderDate, only.CustomerName, only.Lines, only.DeletedBy));
+        Assert.True(only.IsDeleted);
+        Assert.Equal(50 * 10m + 100 * 10m + 30 * 2m, only.Amount);
+        Assert.Contains((await List(OrderListScope.WithDeleted)).Items, o => o.OrderNo == f.Number && o.IsDeleted);
+    }
+
+    [Fact] // 24/12/2569: the headings of the list sort on the server, over every order, not only the ones shown
+    public async Task The_list_sorts_by_the_heading_clicked_in_either_direction()
+    {
+        var f = await NewFixtureAsync();
+        var first = await NewOrderAsync(f, number: f.Number);
+        var second = await NewOrderAsync(f, number: f.Number[..^4] + "0190");
+        Task<List<string>> Listed(OrderListSort sort, bool descending) => AsAsync(async s =>
+            (await s.Get<SalesOrderDirectory>().SearchPageAsync(null, f.Number[..^4], 50, OrderListScope.Live, sort, descending)).Items.Select(o => o.OrderNo).ToList());
+
+        Assert.Equal([first.OrderNo, second.OrderNo], await Listed(OrderListSort.OrderNo, false));
+        Assert.Equal([second.OrderNo, first.OrderNo], await Listed(OrderListSort.OrderNo, true));
+        Assert.Equal([second.OrderNo, first.OrderNo], await Listed(OrderListSort.OrderDate, true)); // same date: then the number
+        Assert.Equal([first.OrderNo, second.OrderNo], await Listed(OrderListSort.Customer, false)); // same customer: then the number
+    }
+
     // ---------- ลบทั้งใบ (BR-012 #3, AC-06 as #28/#29 changed it) ----------
 
     [Fact]
