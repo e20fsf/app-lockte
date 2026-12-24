@@ -1,4 +1,5 @@
 using Lockte.SharedKernel;
+using Lockte.SharedKernel.Persistence;
 using Lockte.Sales.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -128,7 +129,75 @@ public sealed class SalesOrderDirectory(SalesDbContext db, IProductLookup? produ
     /// contains <paramref name="number"/> — the ones that start with it first, then the newest number — or, with no number, every
     /// one, newest first (วันที่ ORDER, then เลขที่); the first <paramref name="take"/> and how many there are.
     /// </summary>
-    public async Task<PagedResult<SalesOrderListItem>> SearchPageAsync(OrderSide? side, string? number, int take)
+    public async Task<PagedResult<SalesOrderListItem>> SearchPageAsync(OrderSide? side, string? number, int take, OrderListScope scope,
+        OrderListSort sort = OrderListSort.Default, bool descending = false)
+    {
+        if (scope == OrderListScope.Live) return await LivePageAsync(side, number, take, sort, descending);
+        var typed = number?.Trim();
+        var deleted = await DeletedAsync(string.IsNullOrEmpty(typed) ? null : typed);
+        if (scope == OrderListScope.DeletedOnly)
+            return new PagedResult<SalesOrderListItem>(Sorted(deleted, typed, sort, descending).Take(take).ToList(), deleted.Count);
+        var live = await LivePageAsync(side, number, take, sort, descending);
+        // both lists are in the page's order: the first `take` of the two together
+        return new PagedResult<SalesOrderListItem>(Sorted(live.Items.Concat(deleted), typed, sort, descending).Take(take).ToList(), live.Total + deleted.Count);
+    }
+
+    /// <summary>
+    /// The orders that were deleted (23/12/2569), from the history of the ORDER table: the head it had, and the lines that went
+    /// with it in the same save (their count and value). Newest date first. Not the ones the data migration removed.
+    /// </summary>
+    private async Task<List<SalesOrderListItem>> DeletedAsync(string? typed)
+    {
+        var orders = db.Set<HistoryRecord>().AsNoTracking()
+            .Where(h => h.Table == "ORDER" && h.Action == HistoryActions.Deleted && h.UserName != "migration" && h.ChangeSet != null);
+        if (typed is not null) orders = orders.Where(h => h.RowKey!.Contains(typed));
+        var rows = await orders.ToListAsync();
+        if (rows.Count == 0) return [];
+        var sets = rows.Select(r => r.ChangeSet!.Value).Distinct().ToList();
+        var lineRows = await db.Set<HistoryRecord>().AsNoTracking()
+            .Where(h => h.Table == "บรรทัด ORDER" && h.Action == HistoryActions.Deleted && h.ChangeSet != null && sets.Contains(h.ChangeSet.Value)).ToListAsync();
+        var customerIds = rows.Where(r => r.Column == "ลูกค้า" && int.TryParse(r.OldValue, out _)).Select(r => int.Parse(r.OldValue!)).Distinct().ToList();
+        var codes = await db.Customers.AsNoTracking().Where(c => customerIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Code);
+        var result = new List<SalesOrderListItem>();
+        foreach (var set in rows.GroupBy(r => r.ChangeSet!.Value))
+        {
+            string? Old(string column) => set.FirstOrDefault(r => r.Column == column)?.OldValue;
+            var no = set.First().RowKey ?? Old("เลขที่ ORDER") ?? "";
+            var date = DateOnly.TryParse(Old("วันที่"), System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : DateOnly.MinValue;
+            var code = int.TryParse(Old("ลูกค้า"), out var customerId) && codes.TryGetValue(customerId, out var c) ? c : "";
+            var mine = lineRows.Where(l => l.ChangeSet == set.Key).ToList();
+            var count = mine.Select(l => l.RowKey).Distinct().Count();
+            var amount = mine.GroupBy(l => l.RowKey).Sum(g => Money(g.FirstOrDefault(l => l.Column == "มูลค่าที่รับ")?.OldValue)
+                ?? Money(g.FirstOrDefault(l => l.Column == "มูลค่าค้างส่ง")?.OldValue) ?? 0);
+            var first = set.First();
+            result.Add(new SalesOrderListItem(0, no, date, code, Old("ชื่อลูกค้า") ?? "", count, amount, first.UserName, first.At));
+        }
+        return result;
+    }
+
+    /// <summary>The page's order for items held in memory: the heading clicked, else newest date first (or, with a number typed, the ones that start with it first).</summary>
+    private static IEnumerable<SalesOrderListItem> Sorted(IEnumerable<SalesOrderListItem> items, string? typed, OrderListSort sort, bool descending)
+    {
+        if (sort == OrderListSort.Default)
+            return string.IsNullOrEmpty(typed)
+                ? items.OrderByDescending(o => o.OrderDate).ThenByDescending(o => o.OrderNo)
+                : items.OrderBy(o => o.OrderNo.StartsWith(typed) ? 0 : 1).ThenByDescending(o => o.OrderNo);
+        var ordered = sort switch
+        {
+            OrderListSort.OrderNo => descending ? items.OrderByDescending(o => o.OrderNo) : items.OrderBy(o => o.OrderNo),
+            OrderListSort.OrderDate => descending ? items.OrderByDescending(o => o.OrderDate).ThenByDescending(o => o.OrderNo) : items.OrderBy(o => o.OrderDate).ThenBy(o => o.OrderNo),
+            _ => descending ? items.OrderByDescending(o => o.CustomerCode).ThenByDescending(o => o.CustomerName).ThenByDescending(o => o.OrderNo)
+                : items.OrderBy(o => o.CustomerCode).ThenBy(o => o.CustomerName).ThenBy(o => o.OrderNo),
+        };
+        return ordered;
+    }
+
+    private static decimal? Money(string? text)
+        => decimal.TryParse(text, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var value) ? value : null;
+
+    public Task<PagedResult<SalesOrderListItem>> SearchPageAsync(OrderSide? side, string? number, int take) => LivePageAsync(side, number, take, OrderListSort.Default, false);
+
+    private async Task<PagedResult<SalesOrderListItem>> LivePageAsync(OrderSide? side, string? number, int take, OrderListSort sort, bool descending)
     {
         var typed = number?.Trim();
         var query = db.SalesOrders.AsNoTracking().AsQueryable();
@@ -136,9 +205,16 @@ public sealed class SalesOrderDirectory(SalesDbContext db, IProductLookup? produ
         else if (side == OrderSide.History) query = query.Where(o => o.Lines.Any(l => l.ReceivedQuantity != null));
         if (!string.IsNullOrEmpty(typed)) query = query.Where(o => o.OrderNo.Contains(typed));
         var total = await query.CountAsync();
-        var ordered = string.IsNullOrEmpty(typed)
-            ? query.OrderByDescending(o => o.OrderDate).ThenByDescending(o => o.OrderNo)
-            : query.OrderBy(o => o.OrderNo.StartsWith(typed) ? 0 : 1).ThenByDescending(o => o.OrderNo);
+        var ordered = sort switch
+        {
+            OrderListSort.OrderNo => descending ? query.OrderByDescending(o => o.OrderNo) : query.OrderBy(o => o.OrderNo),
+            OrderListSort.OrderDate => descending ? query.OrderByDescending(o => o.OrderDate).ThenByDescending(o => o.OrderNo) : query.OrderBy(o => o.OrderDate).ThenBy(o => o.OrderNo),
+            OrderListSort.Customer => descending ? query.OrderByDescending(o => o.Customer.Code).ThenByDescending(o => o.CustomerName).ThenByDescending(o => o.OrderNo)
+                : query.OrderBy(o => o.Customer.Code).ThenBy(o => o.CustomerName).ThenBy(o => o.OrderNo),
+            _ => string.IsNullOrEmpty(typed)
+                ? query.OrderByDescending(o => o.OrderDate).ThenByDescending(o => o.OrderNo)
+                : query.OrderBy(o => o.OrderNo.StartsWith(typed) ? 0 : 1).ThenByDescending(o => o.OrderNo),
+        };
         var items = await ordered.Take(take).Select(o => new SalesOrderListItem(o.Id, o.OrderNo, o.OrderDate, o.Customer.Code, o.CustomerName,
             side == OrderSide.Outstanding ? o.Lines.Count(l => l.OutstandingQuantity != 0) : side == OrderSide.History ? o.Lines.Count(l => l.ReceivedQuantity != null) : o.Lines.Count,
             side == OrderSide.Outstanding ? o.Lines.Sum(l => l.OutstandingAmount ?? 0) : side == OrderSide.History ? o.Lines.Sum(l => l.ReceivedAmount ?? 0)

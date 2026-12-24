@@ -33,7 +33,29 @@ public sealed record SalesOrderHeadEdit(
 public sealed record SalesOrderLineEdit(int? Id, int ProductId, decimal? Quantity, decimal? UnitPrice, string? ProductName = null, string? Unit = null, byte[]? RowVersion = null);
 
 /// <summary>One order of a search (SCR-06 "เลือกตาม…") with what the side being edited holds.</summary>
-public sealed record SalesOrderListItem(int Id, string OrderNo, DateOnly OrderDate, string CustomerCode, string CustomerName, int Lines, decimal Amount);
+public sealed record SalesOrderListItem(int Id, string OrderNo, DateOnly OrderDate, string CustomerCode, string CustomerName, int Lines, decimal Amount,
+    string? DeletedBy = null, DateTimeOffset? DeletedAt = null)
+{
+    /// <summary>An order that was deleted: read from the history, so it has no <see cref="Id"/> and cannot be opened.</summary>
+    public bool IsDeleted => DeletedAt is not null;
+}
+
+/// <summary>The column the list of SCR-06 is sorted by when the user clicks a heading (24/12/2569); <see cref="Default"/> = newest first / best match first.</summary>
+public enum OrderListSort
+{
+    Default,
+    OrderNo,
+    OrderDate,
+    Customer,
+}
+
+/// <summary>Which orders the list of SCR-06 shows (23/12/2569): the ones there are, those with the deleted ones, or only the deleted.</summary>
+public enum OrderListScope
+{
+    Live,
+    WithDeleted,
+    DeletedOnly,
+}
 
 /// <summary>How an order is found: by number, by date or by customer, among the orders of one side (BR-012).</summary>
 public sealed record SalesOrderSearch(OrderSide Side, string? OrderNo = null, DateOnly? Date = null, int? CustomerId = null);
@@ -147,6 +169,19 @@ public sealed class SalesOrderEditor(SalesDbContext db, TimeProvider clock, IPro
         var moves = inPageOrder.Select((line, i) => (line, no: numbers[i])).Where(m => m.line.LineNo != m.no).ToList();
         if (moves.Count == 0) return;
         await LineNumbers.SetAsync<SalesOrderLine>(db, nameof(SalesOrderLine.LineNo), moves.ToDictionary(m => m.line.Id, m => m.no));
+    }
+
+    /// <summary>
+    /// Whether deleting this line from this side takes the whole order with it: the line is empty on the other side too and no
+    /// other line has any value — the screen says so before it asks (23/12/2569).
+    /// </summary>
+    public async Task<bool> LineDeleteRemovesOrderAsync(int orderId, int lineId, OrderSide side)
+    {
+        var order = await LoadAsync(orderId);
+        if (order is null || order.Lines.All(l => l.Id != lineId)) return false;
+        return order.Lines.All(l => l.Id == lineId
+            ? (side == OrderSide.Outstanding ? l.ReceivedQuantity is null : l.OutstandingQuantity == 0)
+            : l.ReceivedQuantity is null && l.OutstandingQuantity == 0);
     }
 
     /// <summary>
