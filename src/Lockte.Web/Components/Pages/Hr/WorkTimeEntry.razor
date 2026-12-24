@@ -6,6 +6,7 @@
 @using Lockte.SharedKernel.Persistence
 @inject ScopedServices Services
 @inject ISnackbar Snackbar
+@inject IDialogService Dialogs
 
 @* SCR-12 บันทึกเวลาทำงาน, OT, วันอาทิตย์และวันหยุด (ฟอร์ม E_WORK + E_WORK subform1): วันที่ on top, a row to key
    (รหัส เวลาเริ่ม เวลาเลิก เวลาพัก ประเภท), and the day's rows below — click one to edit or delete it. Rows go straight
@@ -28,18 +29,18 @@
 
     <MudText Typo="Typo.h6" Class="mt-4 mb-2">@(form.Id is null ? "เพิ่มรายการ" : "แก้รายการที่เลือก")</MudText>
     <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-        <MudAutocomplete T="EmployeeListItem" @bind-Value="form.Employee" Label="รหัส (รหัส หรือ ชื่อ)"
+        <MudAutocomplete T="EmployeeListItem" @ref="employeeBox" @bind-Value="form.Employee" Error="@(tried && form.Employee is null)" ErrorText="เลือกพนักงาน" Label="รหัส (รหัส หรือ ชื่อ)"
                          SearchFunc="SearchAsync" ToStringFunc="@(e => e is null ? "" : $"{e.Code}  {e.Name}")"
                          Clearable="true" ResetValueOnEmptyText="true" MaxItems="50" Style="min-width:20rem" />
-        <TimeBox @bind-Text="form.WorkIn" Label="เวลาเริ่ม" Choices="startChoices" Style="max-width:8rem" />
-        <TimeBox @bind-Text="form.WorkOut" Label="เวลาเลิก" Choices="endChoices" Style="max-width:8rem" />
+        <TimeBox @bind-Text="form.WorkIn" Label="เวลาเริ่ม" Error="@(tried && !IsTime(form.WorkIn))" Choices="startChoices" Style="max-width:8rem" />
+        <TimeBox @bind-Text="form.WorkOut" Label="เวลาเลิก" Error="@(tried && !IsTime(form.WorkOut))" Choices="endChoices" Style="max-width:8rem" />
         <MudSelect T="int" @bind-Value="form.RestMinutes" Label="เวลาพัก (นาที)" Style="max-width:8rem">
             @foreach (var m in ShiftDto.RestMinuteChoices)
             {
                 <MudSelectItem T="int" Value="m">@m</MudSelectItem>
             }
         </MudSelect>
-        <MudSelect T="string" @bind-Value="form.Type" Label="ประเภท" Style="max-width:7rem">
+        <MudSelect T="string" @bind-Value="form.Type" Error="@(tried && form.Type is null)" ErrorText="เลือกประเภท" Label="ประเภท" Style="max-width:7rem">
             @foreach (var t in WorkTypes.Codes)
             {
                 <MudSelectItem T="string" Value="t">@t</MudSelectItem>
@@ -54,10 +55,11 @@
     </MudStack>
 
     <MudTable Items="rows" Dense="true" Hover="true" Class="mt-4" T="WorkTimeDto" Height="28rem" FixedHeader="true"
-              OnRowClick="@((TableRowClickEventArgs<WorkTimeDto> e) => Edit(e.Item!))">
+              OnRowClick="@((TableRowClickEventArgs<WorkTimeDto> e) => Edit(e.Item!))"
+              RowClassFunc="@((w, _) => w.Id == form.Id ? "mud-selected-item" : "")">
         <HeaderContent>
             <MudTh>รหัส</MudTh><MudTh>ชื่อ-นามสกุล</MudTh><MudTh>เวลาเริ่ม</MudTh><MudTh>เวลาเลิก</MudTh>
-            <MudTh>เวลาพัก</MudTh><MudTh>ประเภท</MudTh><MudTh Style="text-align:right">WORK_T</MudTh>
+            <MudTh>เวลาพัก</MudTh><MudTh>ประเภท</MudTh><MudTh Style="text-align:right">วัน/ชม.</MudTh>
         </HeaderContent>
         <RowTemplate>
             <MudTd>@context.EmployeeCode</MudTd>
@@ -70,7 +72,7 @@
         </RowTemplate>
         <NoRecordsContent><MudText>ยังไม่มีเวลาทำงานในวันนี้</MudText></NoRecordsContent>
     </MudTable>
-    <MudText Typo="Typo.caption">WORK_T: ประเภท W นับเป็นวัน (ตั้งแต่ 7.75 ชม. = 1 วัน) ประเภทอื่นนับเป็นชั่วโมง (BR-001)</MudText>
+    <MudText Typo="Typo.caption">วัน/ชม.: ประเภท W นับเป็นวัน (ตั้งแต่ 7.75 ชม. = 1 วัน) ประเภทอื่นนับเป็นชั่วโมง (BR-001)</MudText>
 </MudPaper>
 
 <MudButton Href="@EmployeeMenu.HrefOf(3)" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mt-4">กลับเมนูเดิม</MudButton>
@@ -84,6 +86,8 @@
     private RowForm form = new();
     private string? dayOff;
     private bool busy;
+    private bool tried;
+    private MudAutocomplete<EmployeeListItem> employeeBox = default!;
 
     private DateOnly Day => DateOnly.FromDateTime(day ?? DateTime.Today);
 
@@ -123,44 +127,68 @@
     }
 
     /// <summary>รายการต่อไป: a new row that keeps the times, rest and type just keyed (the next person usually has the same).</summary>
-    private void New() => form = new RowForm { WorkIn = form.WorkIn, WorkOut = form.WorkOut, RestMinutes = form.RestMinutes, Type = form.Type };
+    private void New()
+    {
+        tried = false;
+        form = new RowForm { WorkIn = form.WorkIn, WorkOut = form.WorkOut, RestMinutes = form.RestMinutes, Type = form.Type };
+    }
 
-    private void Edit(WorkTimeDto row) => form = new RowForm
+    private void Edit(WorkTimeDto row)
+    {
+        tried = false;
+        form = new RowForm
     {
         Id = row.Id, WorkIn = TimeText.Format(row.WorkIn), WorkOut = TimeText.Format(row.WorkOut), RestMinutes = row.RestMinutes,
         Type = row.Type, Late = row.Late, Mark = row.Mark, RowVersion = row.RowVersion,
         Employee = employees.FirstOrDefault(e => e.Id == row.EmployeeId) ?? new EmployeeListItem(row.EmployeeId, row.EmployeeCode, row.EmployeeName, null, false),
-    };
+        };
+    }
 
-    private Task SaveAsync()
+    private static bool IsTime(string? text) => TimeText.TryParse(text, out var time) && time is not null;
+
+    private async Task SaveAsync()
     {
+        tried = true;
         if (!TimeText.TryParse(form.WorkIn, out var workIn) || !TimeText.TryParse(form.WorkOut, out var workOut))
         {
             Snackbar.Add("เวลาต้องเป็น ชั่วโมง:นาที เช่น 17:20", Severity.Error);
-            return Task.CompletedTask;
+            return;
         }
         // LATE and MARK are not on this form: an edited row keeps them.
         var input = new WorkTimeInput(form.Id, Day, form.Employee?.Id, form.Type, workIn, workOut, form.RestMinutes, form.Late, form.Mark, form.RowVersion);
-        return RunAsync(r => r.SaveAsync(input), "บันทึกแล้ว");
+        // back to รหัส for the next person
+        if (await RunAsync(r => r.SaveAsync(input), "บันทึกแล้ว")) await employeeBox.FocusAsync();
     }
 
-    private Task DeleteAsync() => RunAsync(r => r.DeleteAsync(form.Id!.Value, form.RowVersion!), "ลบแล้ว");
+    private async Task DeleteAsync()
+    {
+        var id = form.Id!.Value;
+        var version = form.RowVersion!;
+        // name the row as saved, not as the boxes may now show it
+        var row = rows.FirstOrDefault(w => w.Id == id);
+        var what = row is null ? "รายการนี้"
+            : $"{row.EmployeeCode} {row.EmployeeName} {TimeText.Format(row.WorkIn)}–{TimeText.Format(row.WorkOut)} ประเภท {row.Type}";
+        if (await Dialogs.ShowMessageBoxAsync("ลบเวลาทำงาน", $"ลบเวลาทำงานของ {what}?", yesText: "ลบ", cancelText: "ยกเลิก") != true) return;
+        await RunAsync(r => r.DeleteAsync(id, version), "ลบแล้ว");
+    }
 
-    private async Task RunAsync(Func<WorkTimeRegistry, Task<ServiceResult>> action, string done)
+    private async Task<bool> RunAsync(Func<WorkTimeRegistry, Task<ServiceResult>> action, string done)
     {
         busy = true;
         try
         {
             var result = await Services.RunAsync(action);
             foreach (var e in result.Errors) Snackbar.Add(e, Severity.Error);
-            if (!result.Succeeded) return;
+            if (!result.Succeeded) return false;
             Snackbar.Add(done, Severity.Success);
             New();
+            return true;
         }
         catch (ConcurrencyConflictException ex)
         {
             Snackbar.Add(ex.Message, Severity.Warning);
             New();
+            return false;
         }
         finally
         {

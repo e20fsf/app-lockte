@@ -21,6 +21,9 @@
 <PageTitle>@Title — LOCKTE</PageTitle>
 <h1 class="mb-4">@Title</h1>
 
+@* Internal navigation only: a browser-level "leave page?" would also block the idle log-out (js/idle.js). *@
+<NavigationLock OnBeforeInternalNavigation="ConfirmLeaveAsync" />
+
 @* แก้ไข 12/12/2569: laid out like the legacy รับORDERลูกค้า — labels on the left; วันที่ / รหัสลูกค้า / กำหนดวันที่ส่ง / เงื่อนไข down the
    left, เลขที่ beside the date and ชื่อลูกค้า beside the code; เขตการขาย and หมายเหตุ (not on the legacy form) at the right and the bottom. *@
 <MudPaper Class="pa-4" Outlined="true">
@@ -36,7 +39,7 @@
                 {
                     @* ระหว่างพิมพ์ขึ้นเลขที่ที่ตรง/ใกล้เคียงให้เลือก; เลขที่ที่มีอยู่แล้วแสดงข้อมูลใบนั้นทั้งหมด; เลขใหม่พิมพ์ต่อได้ตามปกติ (แก้ไข 12/12/2569) *@
                     <MudAutocomplete T="string" Value="orderNo" ValueChanged="NumberChangedAsync" SearchFunc="SuggestNumbersAsync" CoerceValue="true" CoerceText="false"
-                                     MaxLength="SalesOrderRegistry.OrderNoLength" Required="true" HelperText="พิมพ์เอง เช่น 01-69-0155"
+                                     MaxLength="SalesOrderRegistry.OrderNoLength" Required="true" RequiredError="กรุณากรอกเลขที่ ORDER" Error="@(tried && string.IsNullOrWhiteSpace(orderNo))" ErrorText="กรุณากรอกเลขที่ ORDER" HelperText="พิมพ์เอง เช่น 01-69-0155"
                                      DebounceInterval="300" MaxItems="20" PopoverClass="order-no-popover">
                         <ItemTemplate Context="no">
                             @if (suggested.TryGetValue(no, out var s))
@@ -68,7 +71,7 @@
         </MudItem>
         <MudItem xs="12" sm="6">
             <SideField Label="รหัสลูกค้า" Required="true">
-                <CustomerPicker @ref="customerPicker" Value="customer" ValueChanged="CustomerChangedAsync" Clearable="true" Label="" />
+                <CustomerPicker @ref="customerPicker" Value="customer" ValueChanged="CustomerChangedAsync" Clearable="true" Label="" Error="@(tried && customer is null)" ErrorText="กรุณาเลือกลูกค้า" />
             </SideField>
         </MudItem>
         <MudItem xs="12" sm="6">
@@ -76,7 +79,7 @@
         </MudItem>
         <MudItem xs="12" sm="6">
             <SideField Label="กำหนดวันที่ส่ง">
-                <MudDatePicker Editable="true" @bind-Date="deliveryDate" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Clearable="true" />
+                <MudDatePicker Editable="true" Date="deliveryDate" DateChanged="DeliveryDateChanged" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Clearable="true" />
             </SideField>
         </MudItem>
         <MudItem xs="12" sm="6">
@@ -154,7 +157,7 @@
         <RowTemplate>
             <MudTd>@(lines.IndexOf(context) + 1)</MudTd>
             <MudTd Style="min-width:14rem">
-                <MudAutocomplete T="ProductListItem" Value="context.Product" ValueChanged="@(p => ProductChanged(context, p))" SearchFunc="SearchProductAsync" AdornmentIcon="@PickDialogs.Icon" AdornmentAriaLabel="เปิดหน้าต่างเลือกสินค้า" OnAdornmentClick="@(async () => { if (await Picks.ProductAsync() is { } p) ProductChanged(context, p); })"
+                <MudAutocomplete T="ProductListItem" Value="context.Product" ValueChanged="@(p => ProductChanged(context, p))" Error="@(tried && context.Product is null && context.Quantity is not null)" ErrorText="เลือกรหัสสินค้า" SearchFunc="SearchProductAsync" AdornmentIcon="@PickDialogs.Icon" AdornmentAriaLabel="เปิดหน้าต่างเลือกสินค้า" OnAdornmentClick="@(async () => { if (await Picks.ProductAsync() is { } p) ProductChanged(context, p); })"
                                  ToStringFunc="@(p => p is null ? "" : p.Code)" Clearable="true" ResetValueOnEmptyText="true" MaxItems="30" Margin="Margin.Dense" />
             </MudTd>
             <MudTd Style="min-width:16rem"><MudTextField @bind-Value="context.Name" Margin="Margin.Dense" /></MudTd>
@@ -164,7 +167,7 @@
             <MudTd Style="text-align:right">@(SalesOrderRules.Amount(context.Quantity, context.Price)?.ToString("N2"))</MudTd>
             <MudTd Style="white-space:nowrap">
                 <LineMoveButtons TLine="LineForm" Lines="lines" Line="context" Moved="@(() => { })" />
-                <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="@(() => lines.Remove(context))" aria-label="ลบบรรทัด" />
+                <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="@(() => RemoveLineAsync(context))" aria-label="ลบบรรทัด" />
             </MudTd>
         </RowTemplate>
     </MudTable>
@@ -184,7 +187,7 @@
     {
         @* ORDER เก่า มีปุ่มพิมพ์ด้วย (แก้ไข 12/12/2569): บันทึกเข้าประวัติแบบกลับเมนูเดิม แล้วไปหน้าพิมพ์ *@
         <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => SaveAsync(own ? OrderEntryMode.SaveToHistory : OrderEntryMode.Print, print: true))" Disabled="busy" StartIcon="@Icons.Material.Filled.Print">พิมพ์</MudButton>
-        <MudButton Variant="Variant.Outlined" OnClick="@(() => SaveAsync(own ? OrderEntryMode.SaveToHistory : OrderEntryMode.Save, print: false))" Disabled="busy"
+        <MudButton Variant="Variant.Outlined" OnClick="BackAsync" Disabled="busy"
                    StartIcon="@Icons.Material.Filled.ArrowBack">กลับเมนูเดิม</MudButton>
         <BlankSaleOrderLink />
     }
@@ -208,6 +211,11 @@
     private string remark = "";
     private int? territoryId;
     private bool busy;
+    private bool tried;
+    private bool saved;
+    private bool orderDateEdited;
+    private bool deliveryDateEdited;
+    private int? openedTerritoryId;
     private IReadOnlyList<CustomerOrderHistoryLine> history = [];
     private HashSet<CustomerOrderHistoryLine> picked = [];
 
@@ -223,6 +231,7 @@
         for (var i = 0; i < 5; i++) AddLine();
         // ODD1's Load: SALE_ID from SCR-04 (the user may change it). The number is taken on save, by the เขต of SCR-04.
         if (TerritoryCode is { } code) territoryId = territories.FirstOrDefault(t => t.Code == code)?.Id;
+        openedTerritoryId = territoryId;
         await ProposeAsync();
     }
 
@@ -238,7 +247,42 @@
     private void DateChanged(DateTime? value)
     {
         orderDate = value;
-        if (value is { } d) deliveryDate = d.AddDays(7); // กำหนดส่ง = วันที่ + 7
+        orderDateEdited = true;
+        if (value is { } d && !deliveryDateEdited) deliveryDate = d.AddDays(7); // กำหนดส่ง = วันที่ + 7, unless the user set it
+    }
+
+    private void DeliveryDateChanged(DateTime? value)
+    {
+        deliveryDate = value;
+        deliveryDateEdited = true;
+    }
+
+    private static bool HasContent(LineForm l) => OrderEntryForm.HasContent(l.Product is not null, l.Quantity, l.Price, l.Name, l.Unit);
+
+    /// <summary>Something keyed that leaving would lose. An order being looked at (existing) is not.</summary>
+    private bool Dirty => !saved && existing is null
+        && (customer is not null || orderNo.Length > 0 || customerName.Length > 0 || paymentTerms.Length > 0 || remark.Length > 0
+            || orderDateEdited || deliveryDateEdited || territoryId != openedTerritoryId || lines.Any(HasContent));
+
+    private async Task RemoveLineAsync(LineForm line)
+    {
+        if (HasContent(line) && await Dialogs.ShowMessageBoxAsync("ลบบรรทัด", $"ลบบรรทัดที่ {$"{lines.IndexOf(line) + 1} {line.Name}".Trim()}?",
+                yesText: "ลบ", cancelText: "ยกเลิก") != true) return;
+        lines.Remove(line);
+    }
+
+    /// <summary>กลับเมนูเดิม saves (BR-002); with nothing keyed there is nothing to save, so it just goes back.</summary>
+    private async Task BackAsync()
+    {
+        if (!Dirty) { Navigation.NavigateTo(OrderMenu.HrefOf(17)); return; }
+        await SaveAsync(own ? OrderEntryMode.SaveToHistory : OrderEntryMode.Save, print: false);
+    }
+
+    private async Task ConfirmLeaveAsync(LocationChangingContext context)
+    {
+        if (Dirty && await Dialogs.ShowMessageBoxAsync("ออกโดยไม่บันทึก", "มีข้อมูลที่กรอกไว้ ถ้าออกตอนนี้จะไม่บันทึก ORDER ใบนี้ — ออกหรือไม่?",
+                yesText: "ออก", cancelText: "อยู่ต่อ") != true)
+            context.PreventNavigation();
     }
 
     private async Task<IEnumerable<ProductListItem>> SearchProductAsync(string? text, CancellationToken _)
@@ -341,6 +385,8 @@
     {
         existing = null;
         customer = null;
+        tried = orderDateEdited = deliveryDateEdited = false;
+        openedTerritoryId = null;
         customerName = paymentTerms = remark = "";
         territoryId = null;
         orderDate = DateTime.Today;
@@ -358,7 +404,12 @@
         {
             // the box may show a customer whose choice was lost (แก้ไข Au/1): take the customer its text names
             customer ??= await customerPicker.ResolveAsync(notify: false);
-            if (customer is null) { Snackbar.Add("กรุณาเลือกลูกค้า", Severity.Error); return; }
+            tried = true;
+            var missing = OrderEntryForm.MissingProduct(lines.Select(l => (l.Product is not null, l.Quantity)));
+            if (customer is null) Snackbar.Add("กรุณาเลือกลูกค้า", Severity.Error);
+            if (missing.Count > 0)
+                Snackbar.Add($"บรรทัด {string.Join(", ", missing)} กรอกจำนวนแต่ยังไม่ได้เลือกรหัสสินค้า", Severity.Error);
+            if (customer is null || missing.Count > 0) return;
             var input = new SalesOrderInput(own ? orderNo : "", DateOnly.FromDateTime(orderDate ?? DateTime.Today), customer.Id, customerName, territoryId,
                 deliveryDate is { } d ? DateOnly.FromDateTime(d) : null, paymentTerms, remark,
                 lines.Where(l => l.Product is not null).Select(l => new SalesOrderLineInput(l.Product!.Id, l.Quantity, l.Price, l.Name, l.Unit)).ToList(),
@@ -378,6 +429,7 @@
                     $"<div class=\"order-no-changed\">{WebUtility.HtmlEncode(taken)}</div>" +
                     "<p class=\"order-no-help\">กรุณาใช้เลขนี้ในการอ้างอิง/เขียนบนเอกสาร</p>"), yesText: "รับทราบ");
             }
+            saved = true;
             Snackbar.Add($"บันทึก ORDER เลขที่ {result.OrderNo} แล้ว", Severity.Success);
             // "พิมพ์" goes on to the form พิมพ์ใบ sale order with this order chosen (BR-002 step 8); the other buttons back to the menu.
             Navigation.NavigateTo(print ? $"order/orders/print?id={result.Id}" : OrderMenu.HrefOf(17));
