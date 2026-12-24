@@ -71,7 +71,7 @@ public static partial class ReleaseNotes
         return text;
     }
 
-    /// <summary>The release number ("v1.4.0") of what AppVersion shows, or null for a build that did not come from Build-Package.ps1.</summary>
+    /// <summary>The release number ("1.4.0") of what AppVersion shows, or null for a build that did not come from Build-Package.ps1.</summary>
     public static string? Running(AppVersion version)
     {
         var match = Number().Match(version.Text);
@@ -84,9 +84,9 @@ public static partial class ReleaseNotes
     [GeneratedRegex(@"^## (ก่อนปล่อยรุ่นแรก|ภาพรวมระบบ)\s*(?:[—–-]\s*(.*))?$")]
     private static partial Regex AdminSection();
 
-    [GeneratedRegex(@"^## (v\d+\.\d+\.\d+)\s*(?:[—–-]\s*(.*))?$")]
+    [GeneratedRegex(@"^## v(\d+\.\d+\.\d+)\s*(?:[—–-]\s*(.*))?$")]
     private static partial Regex Heading();
 
-    [GeneratedRegex(@"^v\d+\.\d+\.\d+")]
+    [GeneratedRegex(@"^\d+\.\d+\.\d+")]
     private static partial Regex Number();
 }

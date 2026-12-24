@@ -13,8 +13,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Resolve-Path (Join-Path $PSScriptRoot '..')
 # The release number comes from the first "## vX.Y.Z" heading of CHANGELOG.md; the zip is named by the time it was built
-# (date, hour+minute, second+millisecond). version.txt and the dll carry both, the login page shows "vX.Y.Z (date)".
-$heading = Select-String -Path (Join-Path $repo 'CHANGELOG.md') -Pattern '^## (v\d+\.\d+\.\d+)\b' -Encoding UTF8 | Select-Object -First 1
+# (date, hour+minute, second+millisecond). version.txt and the dll carry both, the login page shows "X.Y.Z (date)".
+$heading = Select-String -Path (Join-Path $repo 'CHANGELOG.md') -Pattern '^## v(\d+\.\d+\.\d+)\b' -Encoding UTF8 | Select-Object -First 1
 if (-not $heading) { throw 'CHANGELOG.md has no "## vX.Y.Z" heading' }
 $release = $heading.Matches[0].Groups[1].Value
 $stamp = Get-Date -Format 'yyyyMMdd-HHmm-ssfff'

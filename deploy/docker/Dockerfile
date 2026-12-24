@@ -1,5 +1,5 @@
 # LOCKTE web app for Linux containers (Ubuntu host, docker compose). Build from the repository root:
-#   docker build -f deploy/docker/Dockerfile --build-arg LOCKTE_VERSION=v1.0.5-20261216-0900-00000 -t lockte-web .
+#   docker build -f deploy/docker/Dockerfile --build-arg LOCKTE_VERSION=1.0.5-20261216-0900-00000 -t lockte-web .
 # The image holds the app, Chromium headless shell (PDF reports) with its libraries, and TH Sarabun New. Angsana New is
 # Microsoft-licensed: it is never in the image — compose mounts the server's copy into /usr/local/share/fonts/lockte.
 

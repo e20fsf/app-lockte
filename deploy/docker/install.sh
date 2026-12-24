@@ -41,7 +41,7 @@ set_env LOCKTE_HOST_OS "$(. /etc/os-release && echo "$PRETTY_NAME")"
 chmod 644 appsettings.Production.json   # read by the app's own user inside the container; it holds no password
 
 # Version: first "## vX.Y.Z" of CHANGELOG.md + build time, as Build-Package.ps1 did.
-release="$(grep -m1 -oE '^## v[0-9]+\.[0-9]+\.[0-9]+' "$repo/CHANGELOG.md" | cut -c4-)"
+release="$(grep -m1 -oE '^## v[0-9]+\.[0-9]+\.[0-9]+' "$repo/CHANGELOG.md" | cut -c5-)"
 if [ "$build" = 1 ]; then
     version="$release-$(date +%Y%m%d-%H%M-%S%3N)"
     say "building lockte-web:$version"

@@ -25,7 +25,7 @@
 .\deploy\Build-Package.ps1 -HostingBundle C:\Downloads\dotnet-hosting-10.0.x-win.exe   # ใส่ Hosting Bundle ไปด้วย
 ```
 
-**เลขเวอร์ชัน** อ่านจากหัวข้อ `## vX.Y.Z` อันแรกของ [CHANGELOG.md](../CHANGELOG.md) ส่วนชื่อ zip เป็นเวลาที่สร้าง (`lockte-yyyyMMdd-HHmm-ssfff.zip`) `version.txt` และ `Lockte.Web.dll` (InformationalVersion) เก็บทั้งสองอย่าง (`v1.0.0-20261211-0930-12345`) และด้านล่างหน้า login แสดง "Version v1.0.0 (20261211-093012345)"; เครื่องพัฒนาที่ไม่ได้ build ผ่านสคริปต์นี้จะแสดง `dev`
+**เลขเวอร์ชัน** อ่านจากหัวข้อ `## vX.Y.Z` อันแรกของ [CHANGELOG.md](../CHANGELOG.md) ส่วนชื่อ zip เป็นเวลาที่สร้าง (`lockte-yyyyMMdd-HHmm-ssfff.zip`) `version.txt` และ `Lockte.Web.dll` (InformationalVersion) เก็บทั้งสองอย่าง (`1.0.0-20261211-0930-12345`) และด้านล่างหน้า login แสดง "Version 1.0.0 (20261211-093012345)"; เครื่องพัฒนาที่ไม่ได้ build ผ่านสคริปต์นี้จะแสดง `dev`
 
 ออกรุ่นใหม่: 1) เพิ่มหัวข้อรุ่นใหม่บนสุดของ CHANGELOG.md 2) merge แล้วสร้างแพ็กเกจ 3) ติด tag ที่ commit นั้น `git tag v1.1.0` แล้ว `git push origin v1.1.0`
 
