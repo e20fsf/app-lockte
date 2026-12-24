@@ -29,7 +29,7 @@ public sealed class CashExpenseSummaryReportTests
     public async Task The_page_prints_the_range_in_long_dates_the_rows_the_three_totals_and_the_signature_boxes()
     {
         var html = System.Net.WebUtility.HtmlDecode(await ReportBody.RenderAsync<ExpenseSummaryView>(new() { ["Report"] = Report(21456m) }));
-        foreach (var text in new[] { "ตั้งแต่วันที่ 1 กันยายน 2569 ถึงวันที่ 3 กันยายน 2569", "ลำดับที่", "รายการ", "จำนวนเงิน", "ค่าขนส่ง", "70.00", "ค่าสวัสดิการพนักงานโรงงาน", "14,620.00",
+        foreach (var text in new[] { "บริษัท ล็อคเต้ จำกัด", "สรุปค่าใช้จ่ายเงินสดย่อย โรงงาน", "ตั้งแต่วันที่ <b>1 กันยายน 2569</b>", "ถึงวันที่ <b>3 กันยายน 2569</b>", "ลำดับที่", "รายการ", "จำนวนเงิน", "ค่าขนส่ง", "70.00", "ค่าสวัสดิการพนักงานโรงงาน", "14,620.00",
                      "รวมค่าใช้จ่ายงวดนี้", "28,710.00", "ค่าใช้จ่ายงวดที่แล้ว", "21,456.00", "รวมค่าใช้จ่ายทั้งสิ้น", "50,166.00", "(ห้าหมื่นหนึ่งร้อยหกสิบหกบาทถ้วน)",
                      "ผู้อนุมัติ", "ผู้เตรียม", "ผู้ตรวจ", "ผู้ลงบัญชี", "วันที่ ....../....../......" })
             Assert.Contains(text, html, StringComparison.Ordinal);

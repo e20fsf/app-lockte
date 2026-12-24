@@ -1,26 +1,48 @@
-@* RPT-02 สรุปค่าใช้จ่ายเงินสดย่อย โรงงาน, ระดับ B on Letter ตั้ง: the range in long dates; ลำดับที่, รายการ, จำนวนเงิน; the three totals (the last in bold) and the words; four signature boxes. *@
-<p class="sub">ตั้งแต่วันที่ @ExpenseSummaryReports.LongDate(Report.From) ถึงวันที่ @ExpenseSummaryReports.LongDate(Report.To)</p>
-<table>
-    <colgroup><col style="width:14%" /><col style="width:62%" /><col style="width:24%" /></colgroup>
-    <thead><tr><th class="num">ลำดับที่</th><th>รายการ</th><th class="num">จำนวนเงิน</th></tr></thead>
+@* RPT-02 สรุปค่าใช้จ่ายเงินสดย่อย โรงงาน, as the paper form (24/12/2569): the company and the title centred, the range of dates in long form (the two ends apart on one line), a table with a line round every cell — ลำดับที่, รายการ, จำนวนเงิน —, the three totals (the last in bold), the amount in words, and four signature boxes with a วันที่ line each. The sheet draws its own head, so the page's standard head is off. *@
+<style>
+    .cs-head { text-align: center; margin: 0 0 3mm; }
+    .cs-company { font-size: 22pt; font-weight: bold; line-height: 1.1; }
+    .cs-title { font-size: 15pt; font-weight: bold; }
+    .cs-range { display: flex; justify-content: center; gap: 24mm; margin: 1mm 0 4mm; font-size: 14pt; }
+    .cs-range b { font-weight: bold; }
+    table.cs { table-layout: fixed; }
+    table.cs th { text-align: center; vertical-align: middle; height: 9mm; border-bottom: 0.75pt solid #000; }
+    table.cs td { height: 8.5mm; vertical-align: middle; padding: 0 3mm; }
+    table.cs td.no { text-align: center; padding: 0; }
+    table.cs td.sum { padding-left: 10mm; }
+    table.cs td.num { text-align: right; padding-right: 5mm; }
+    table.cs tr.grand td { font-weight: bold; }
+    table.cs tr.first-sum td { border-top: 1.5pt solid #000; }
+    .cs-words { margin: 5mm 0 8mm 10mm; }
+    table.cs-sign td { text-align: center; padding: 1mm 2mm; }
+    table.cs-sign tr.space td { height: 24mm; }
+    table.cs-sign td.date { text-align: left; }
+</style>
+<div class="cs-head">
+    <div class="cs-company">บริษัท ล็อคเต้ จำกัด</div>
+    <div class="cs-title">@ExpenseSummaryReports.Title</div>
+</div>
+<div class="cs-range"><span>ตั้งแต่วันที่ <b>@ExpenseSummaryReports.LongDate(Report.From)</b></span><span>ถึงวันที่ <b>@ExpenseSummaryReports.LongDate(Report.To)</b></span></div>
+<table class="grid cs">
+    <colgroup><col style="width:11%" /><col style="width:61%" /><col style="width:28%" /></colgroup>
+    <thead><tr><th>ลำดับที่</th><th>รายการ</th><th>จำนวนเงิน</th></tr></thead>
     <tbody>
         @for (var i = 0; i < Report.Rows.Count; i++)
         {
-            <tr><td class="num">@(i + 1)</td><td>@Report.Rows[i].TypeName</td><td class="num">@ReportText.Decimal2(Report.Rows[i].Total)</td></tr>
+            <tr><td class="no">@(i + 1)</td><td>@Report.Rows[i].TypeName</td><td class="num">@ReportText.Decimal2(Report.Rows[i].Total)</td></tr>
         }
-        <tr><td></td><td>รวมค่าใช้จ่ายงวดนี้</td><td class="num">@ReportText.Decimal2(Report.Total)</td></tr>
-        <tr><td></td><td>ค่าใช้จ่ายงวดที่แล้ว</td><td class="num">@ReportText.Decimal2(Report.LastPay)</td></tr>
-        <tr><td></td><td><b>รวมค่าใช้จ่ายทั้งสิ้น</b></td><td class="num"><b>@ReportText.Decimal2(Report.Grand)</b></td></tr>
-        <tr><td colspan="3" class="end"></td></tr>
+        <tr class="first-sum"><td></td><td class="sum">รวมค่าใช้จ่ายงวดนี้</td><td class="num">@ReportText.Decimal2(Report.Total)</td></tr>
+        <tr><td></td><td class="sum">ค่าใช้จ่ายงวดที่แล้ว</td><td class="num">@ReportText.Decimal2(Report.LastPay)</td></tr>
+        <tr class="grand"><td></td><td class="sum">รวมค่าใช้จ่ายทั้งสิ้น</td><td class="num">@ReportText.Decimal2(Report.Grand)</td></tr>
     </tbody>
 </table>
-<p>@Report.GrandInWords</p>
-<table style="margin-top:12mm">
+<p class="cs-words">@Report.GrandInWords</p>
+<table class="grid cs-sign">
     <colgroup><col style="width:25%" /><col style="width:25%" /><col style="width:25%" /><col style="width:25%" /></colgroup>
     <tbody>
-        <tr style="height:16mm"><td></td><td></td><td></td><td></td></tr>
-        <tr><td style="text-align:center">ผู้อนุมัติ</td><td style="text-align:center">ผู้เตรียม</td><td style="text-align:center">ผู้ตรวจ</td><td style="text-align:center">ผู้ลงบัญชี</td></tr>
-        <tr><td style="text-align:center">วันที่ ....../....../......</td><td style="text-align:center">วันที่ ....../....../......</td><td style="text-align:center">วันที่ ....../....../......</td><td style="text-align:center">วันที่ ....../....../......</td></tr>
+        <tr><td>ผู้อนุมัติ</td><td>ผู้เตรียม</td><td>ผู้ตรวจ</td><td>ผู้ลงบัญชี</td></tr>
+        <tr class="space"><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="date">วันที่ ....../....../......</td><td class="date">วันที่ ....../....../......</td><td class="date">วันที่ ....../....../......</td><td class="date">วันที่ ....../....../......</td></tr>
     </tbody>
 </table>
 
