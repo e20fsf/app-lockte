@@ -13,6 +13,7 @@
    stored with the line but not shown (UAT-1 #420: the printed form leaves price blank); an item with no quantity is not kept, and a request with no item is not created. "บันทึกและกลับเมนูเดิม" is the
    legacy's กลับเมนูเดิม (the request waits for its purchase order); "บันทึกและออกใบถัดไป" starts the next one of the แผนก.
    The printed form (RPT-01) comes with #220. *@
+<LeaveGuard Dirty="@(() => Dirty)" />
 <PageTitle>ใบขออนุมัติสั่งซื้อ — LOCKTE</PageTitle>
 <h1 class="mb-4">ใบขออนุมัติสั่งซื้อ@(departmentName is null ? "" : " — " + departmentName)</h1>
 
@@ -86,6 +87,9 @@ else
 <MudButton Href="purch/requests/new" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mt-4">เลือกแผนกใหม่</MudButton>
 
 @code {
+    private bool Dirty => savedId is null && (head.Desired is not null || !string.IsNullOrWhiteSpace(head.Reason) || !string.IsNullOrWhiteSpace(head.Note)
+        || lines.Any(l => l.Material is not null || l.Quantity is not null || l.TankWeight is not null || !string.IsNullOrWhiteSpace(l.Name)));
+
     [Parameter] public int DepartmentId { get; set; }
 
     [SupplyParameterFromQuery(Name = "no")] public string? No { get; set; }
@@ -132,6 +136,11 @@ else
     /// <summary>Saves the request; Ok false = errors (shown), Id null = nothing created because there was no item.</summary>
     private async Task<(bool Ok, int? Id)> TrySaveAsync()
     {
+        if (LineChecks.WithoutItem(lines.Select(l => (l.Material is not null, l.Quantity is not null || l.TankWeight is not null || !string.IsNullOrWhiteSpace(l.Name) || !string.IsNullOrWhiteSpace(l.Unit))), "รหัสวัตถุดิบ") is { } missing)
+        {
+            Snackbar.Add(missing, Severity.Error);
+            return (false, null);
+        }
         var input = new PurchaseRequestInput(head.No, DateOnly.FromDateTime(head.Date ?? Clock.GetLocalNow().DateTime), DepartmentId,
             head.Desired is { } d ? DateOnly.FromDateTime(d) : null, head.Location ?? "", head.Reason, head.Note,
             lines.Where(l => l.Material is not null).Select(l => new PurchaseRequestLineInput(l.Material!.Id, l.Quantity, l.LineNo, l.Name, l.Unit, null, l.TankWeight)).ToList());
@@ -164,9 +173,10 @@ else
         busy = true;
         try
         {
-            if (!(await TrySaveAsync()).Ok) return;
-            if (!next) { Navigation.NavigateTo(PurchMenu.HrefOf(3)); return; }
-            await NextAsync();
+            if (await TrySaveAsync() is not (true, var id)) return;
+            if (id is not null) (head, lines) = (new Head { No = head.No, Date = head.Date, Location = head.Location }, [new()]); // saved: nothing left to lose
+            if (!next) { Navigation.NavigateTo(PurchMenu.HrefOf(3)); return; } // the leave guard asks when something typed was not saved
+            if (id is not null) await NextAsync();
         }
         finally
         {

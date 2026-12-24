@@ -372,7 +372,13 @@
         }
     }
 
-    private Task DeleteRowAsync() => RunAsync(r => r.DeleteAsync(editing!.Id!.Value, editing.RowVersion!), _ => "ลบแถวแล้ว");
+    private async Task DeleteRowAsync()
+    {
+        var row = editing!;
+        var when = row.FromDate is { } d ? $" ที่เริ่มวันที่ {ThaiDate.Format(DateOnly.FromDateTime(d))}" : "";
+        if (!await Dialogs.ConfirmAsync("ลบรายการลา", $"ลบรายการลา {row.Type}{when} ของ {Employee.Code} {Employee.Name}?")) return;
+        await RunAsync(r => r.DeleteAsync(row.Id!.Value, row.RowVersion!), _ => "ลบแถวแล้ว");
+    }
 
     private async Task RunAsync(Func<LeaveRegistry, Task<ServiceResult>> action, Func<int?, string> done)
     {

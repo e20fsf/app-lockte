@@ -12,6 +12,7 @@
 @* เบิกวัตถุดิบ (SCR-14, BR-040) และแก้ไขใบเบิก (SCR-15): the head (date, slip number typed by hand, the employee's code) and as many lines as needed; a quantity typed
    positive or negative is saved as an issue (negative). The balance and "is it a วัตถุดิบหลัก" are not checked — a warning shows instead. "ใบต่อไป" leaves the blank line
    and opens a new slip. The second tab edits the lines of a saved slip. *@
+<LeaveGuard Dirty="@(() => Dirty)" />
 <PageTitle>เบิกและแก้ไขใบเบิกวัตถุดิบ — LOCKTE</PageTitle>
 <h1 class="mb-4">เบิกและแก้ไขใบเบิกวัตถุดิบ</h1>
 
@@ -73,6 +74,9 @@
 <MudButton Href="@PurchMenu.HrefOf(11)" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mt-4">กลับเมนูเดิม</MudButton>
 
 @code {
+    private bool Dirty => !string.IsNullOrWhiteSpace(head.DocumentNo) || !string.IsNullOrWhiteSpace(head.EmployeeCode)
+        || lines.Any(l => l.Material is not null || l.Quantity is not null) || rows.Any(r => r.Loaded != r.Snapshot());
+
     private Head head = new();
     private List<Line> lines = [new()];
     private IReadOnlyList<string> documents = [];
@@ -86,6 +90,11 @@
 
     private async Task SaveAsync(bool next)
     {
+        if (LineChecks.WithoutItem(lines.Select(l => (l.Material is not null, l.Quantity is not null and not 0)), "รหัสวัตถุดิบ") is { } missing)
+        {
+            Snackbar.Add(missing, Severity.Error);
+            return;
+        }
         busy = true;
         try
         {
@@ -95,7 +104,12 @@
             foreach (var e in result.Errors) Snackbar.Add(e, Severity.Error);
             if (!result.Succeeded) return;
             foreach (var w in result.Warnings) Snackbar.Add(w, Severity.Warning);
-            Snackbar.Add(result.Saved == 0 ? "ไม่มีรายการที่มีจำนวน จึงไม่ได้บันทึกใบเบิก" : $"บันทึกใบเบิก {head.DocumentNo} {result.Saved} รายการแล้ว", result.Saved == 0 ? Severity.Info : Severity.Success);
+            if (result.Saved == 0)
+            {
+                Snackbar.Add("ไม่มีรายการที่มีจำนวน จึงไม่ได้บันทึกใบเบิก", Severity.Info);
+                return; // what was typed stays on screen
+            }
+            Snackbar.Add($"บันทึกใบเบิก {head.DocumentNo} {result.Saved} รายการแล้ว", Severity.Success);
             head = NewHead();
             lines = [new()];
             _ = next; // both buttons leave a fresh slip: the legacy "ใบต่อไป" opens it, "กลับเมนูเดิม" is the link below
@@ -116,7 +130,9 @@
         foreach (var e in found)
         {
             var employee = e.EmployeeId is { } id ? await Services.RunAsync<EmployeeDirectory, EmployeeDto?>(d => d.GetAsync(id)) : null;
-            rows.Add(new Row { Source = e, Date = e.EntryDate.ToDateTime(TimeOnly.MinValue), LineNo = e.DocumentLineNo, Quantity = Math.Abs(e.Quantity), EmployeeCode = employee?.Code, Note = e.Note });
+            var row = new Row { Source = e, Date = e.EntryDate.ToDateTime(TimeOnly.MinValue), LineNo = e.DocumentLineNo, Quantity = Math.Abs(e.Quantity), EmployeeCode = employee?.Code, Note = e.Note };
+            row.Loaded = row.Snapshot();
+            rows.Add(row);
         }
     }
 
@@ -208,6 +224,8 @@
     private sealed class Row
     {
         public required StockEntryDto Source { get; init; }
+        public string Loaded { get; set; } = "";
+        public string Snapshot() => $"{Date:O}|{LineNo}|{Quantity}|{EmployeeCode}|{Note}";
         public DateTime? Date { get; set; }
         public string? LineNo { get; set; }
         public decimal Quantity { get; set; }

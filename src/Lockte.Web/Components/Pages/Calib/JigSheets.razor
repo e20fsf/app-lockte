@@ -6,6 +6,7 @@
 @using Lockte.Web.Reports
 @inject ScopedServices Services
 @inject ISnackbar Snackbar
+@inject IDialogService Dialogs
 
 @* แก้แบบตรวจ JIG (#199, Q-15): the 23 sheets of RPT-05 and 19 of RPT-06 are data QA edits — the name on the sheet and the measuring points (add, delete,
    reorder, change a value); the changes go to ประวัติการแก้ไข. The เลขเอกสารควบคุม of a sheet is edited on its own screen. *@
@@ -177,6 +178,7 @@
 
     private async Task RemoveImageAsync()
     {
+        if (!await Dialogs.ConfirmAsync("เอารูปออก", "เอารูปของแบบตรวจนี้ออก? ถ้าไม่มีแบบตรวจอื่นใช้รูปนี้ รูปจะถูกลบ", "เอารูปออก")) return;
         busy = true;
         try
         {

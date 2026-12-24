@@ -7,6 +7,7 @@
 @using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage
 @inject ScopedServices Services
 @inject ISnackbar Snackbar
+@inject IDialogService Dialogs
 @inject ProtectedLocalStorage Storage
 
 @* SCR-12 QA ผลผลิต (BR-017, #130): the QA picks a day, sees the production lines of the department on that day — every number can be corrected, and the total is worked out again — and marks
@@ -177,6 +178,7 @@ else
     private async Task ClearMarksAsync()
     {
         if (department is null || date is not { } day) return;
+        if (!await Dialogs.ConfirmAsync("ล้างเครื่องหมายทั้งหมด", $"ล้างเครื่องหมายของแผนก{department.Name} วันที่ {ThaiDate.Format(DateOnly.FromDateTime(day))} ทั้งหมด?", "ล้าง")) return;
         busy = true;
         try
         {

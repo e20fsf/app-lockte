@@ -11,6 +11,7 @@
 @* SCR-13 เบิกเพื่อผลิต (ฟอร์ม P_ST2 + P_ST1, BR-018): วันที่, เลขที่ (typed, no register), พนักงาน (from the HR register) and the lines — ลำดับ, สินค้า, จำนวน. The quantity is kept
    negative whatever sign is typed (ข้อสมมติ ข). "ใบต่อไป" drops the lines with no quantity and opens the next slip. "แก้ไข" chooses a slip by its number (P_ST4) and changes its
    lines; a line whose quantity is cleared is deleted. The balance is not checked (⚠ kept). "พิมพ์รายงาน" opens RPT-18 for a range. *@
+<LeaveGuard Dirty="@(() => Dirty)" />
 <PageTitle>เบิกเพื่อผลิต — LOCKTE</PageTitle>
 <h1 class="mb-4">เบิกเพื่อผลิต</h1>
 
@@ -79,6 +80,14 @@
 <MudButton Href="@OrderMenu.HrefOf(3)" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mt-4">กลับเมนูเดิม</MudButton>
 
 @code {
+    private string loaded = "";
+
+    private bool Dirty => Snapshot() != loaded;
+
+    private string Snapshot() => string.Join("\n",
+        rows.Where(r => r.Product is not null || r.Quantity is not null).Select(r => $"{r.LineNo}|{r.Product?.Id}|{r.Quantity}")
+            .Prepend($"{date:O}|{number}|{employee?.Id}"));
+
     private const int FirstRows = 8;
 
     private DateTime? date = DateTime.Today;
@@ -101,6 +110,7 @@
         number = "";
         rows.Clear();
         for (var i = 0; i < FirstRows; i++) AddRow();
+        loaded = Snapshot();
     }
 
     private void AddRow() => rows.Add(new Row { LineNo = rows.Count + 1 });
@@ -131,10 +141,21 @@
                 LineNo = line.LineNo, Id = line.Id, RowVersion = line.RowVersion, Product = new ProductListItem(line.ProductId, line.ProductCode, line.ProductName, line.Unit),
                 Quantity = Math.Abs(line.Quantity),
             });
+        loaded = Snapshot();
     }
 
     private async Task SaveAsync()
     {
+        if (LineChecks.WithoutItem(rows.Select(r => (r.Product is not null || r.Id is not null, r.Quantity is not null)), "รหัสสินค้า") is { } missing)
+        {
+            Snackbar.Add(missing, Severity.Error);
+            return;
+        }
+        if (editing is null && !rows.Any(r => r.Product is not null && r.Quantity is not null))
+        {
+            Snackbar.Add("ไม่มีรายการที่มีจำนวน จึงไม่ได้บันทึกใบเบิก", Severity.Info);
+            return;
+        }
         busy = true;
         try
         {

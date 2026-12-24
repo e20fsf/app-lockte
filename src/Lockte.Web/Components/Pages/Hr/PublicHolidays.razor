@@ -5,6 +5,7 @@
 @using Lockte.SharedKernel.Persistence
 @inject ScopedServices Services
 @inject ISnackbar Snackbar
+@inject IDialogService Dialogs
 
 @* SCR-16 เพิ่มและแก้ไขวันหยุด (ฟอร์ม HOLIDAY) — วันหยุดประเพณี; the title keeps the legacy menu name on purpose: DATE + ITEM (ชื่อวันหยุด) one row at a time. A date is required —
    a blank row is never saved (instead of BR-051's delete on close). Shown one year at a time. *@
@@ -73,7 +74,12 @@
         return RunAsync(r => r.SavePublicHolidayAsync(input), "บันทึกแล้ว");
     }
 
-    private Task DeleteAsync() => RunAsync(r => r.DeletePublicHolidayAsync(form.Id!.Value, form.RowVersion!), "ลบแล้ว");
+    private async Task DeleteAsync()
+    {
+        var (id, rowVersion) = (form.Id!.Value, form.RowVersion!);
+        if (!await Dialogs.ConfirmAsync("ลบวันหยุดประเพณี", $"ลบ {form.Name}" + (form.Date is { } d ? $" วันที่ {ThaiDate.Format(DateOnly.FromDateTime(d))}" : "") + "?")) return;
+        await RunAsync(r => r.DeletePublicHolidayAsync(id, rowVersion), "ลบแล้ว");
+    }
 
     private async Task RunAsync(Func<CalendarRegistry, Task<ServiceResult>> action, string done)
     {

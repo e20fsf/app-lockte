@@ -5,6 +5,7 @@
 @using Lockte.SharedKernel.Persistence
 @inject ScopedServices Services
 @inject ISnackbar Snackbar
+@inject IDialogService Dialogs
 
 @* แก้ครั้งที่ 18: บันทึกและพิมพ์รายงานพนักงานสแกนนิ้วไม่ติดหรือไม่ได้สแกนนิ้ว (new; the legacy kept it in a monthly Excel sheet).
    วันที่ + รหัสพนักงาน + เวลา (free text, no format lock as asked) + หมายเหตุ; the rows of the chosen month below, click one to edit
@@ -126,7 +127,12 @@
         return RunAsync(r => r.SaveAsync(input), "บันทึกแล้ว");
     }
 
-    private Task DeleteAsync() => RunAsync(r => r.DeleteAsync(form.Id!.Value, form.RowVersion!), "ลบแล้ว");
+    private async Task DeleteAsync()
+    {
+        var (id, rowVersion) = (form.Id!.Value, form.RowVersion!);
+        if (!await Dialogs.ConfirmAsync("ลบรายการสแกนนิ้วไม่ติด", $"ลบรายการของ {form.Employee?.Code} {form.Employee?.Name}" + (form.Date is { } d ? $" วันที่ {ThaiDate.Format(DateOnly.FromDateTime(d))}" : "") + "?")) return;
+        await RunAsync(r => r.DeleteAsync(id, rowVersion), "ลบแล้ว");
+    }
 
     private async Task RunAsync(Func<MissedScanRegistry, Task<ServiceResult>> action, string done)
     {
