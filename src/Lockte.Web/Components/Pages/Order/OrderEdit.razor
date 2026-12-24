@@ -139,6 +139,7 @@
     public string Mode { get; set; } = "number";
 
     private IReadOnlyList<SalesTerritoryDto> territories = [];
+    private Dictionary<string, string> displayNames = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<SalesOrderListItem>? found;
     private SalesOrderDto? order;
     private readonly List<LineForm> lines = [];
@@ -178,7 +179,14 @@
     {
         territories = await Services.RunAsync<SalesTerritoryDirectory, IReadOnlyList<SalesTerritoryDto>>(d => d.GetAllAsync());
         openNumber = string.IsNullOrWhiteSpace(Number) ? null : Number.Trim();
+        var accounts = await Services.RunAsync<UserAdminService, IReadOnlyList<UserSummary>>(u => u.ListAsync());
+        displayNames = accounts.Where(a => !string.IsNullOrWhiteSpace(a.DisplayName))
+            .GroupBy(a => a.UserName, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().DisplayName, StringComparer.OrdinalIgnoreCase);
     }
+
+    /// <summary>"ชื่อที่แสดง (ชื่อ login)"; the login name alone when the account is gone or has no display name.</summary>
+    private string WhoText(string? userName)
+        => userName is null ? "" : displayNames.TryGetValue(userName, out var name) ? $"{name} ({userName})" : userName;
 
     private DocumentSearch<SalesOrderListItem>? finder;
     /// <summary>?no= waiting for its search: the order is opened when the list has exactly that number.</summary>
@@ -203,7 +211,7 @@
                         @if (context.IsDeleted)
                         {
                             <span class="order-deleted-tag">ลบแล้ว</span>
-                            <div class="order-deleted-who">@context.DeletedBy · @ThaiDate.Format(DateOnly.FromDateTime(context.DeletedAt!.Value.ToLocalTime().DateTime)) @context.DeletedAt!.Value.ToLocalTime().ToString("HH:mm", ThaiDate.Culture)</div>
+                            <div class="order-deleted-who">@WhoText(context.DeletedBy) · @ThaiDate.Format(DateOnly.FromDateTime(context.DeletedAt!.Value.ToLocalTime().DateTime)) @context.DeletedAt!.Value.ToLocalTime().ToString("HH:mm", ThaiDate.Culture)</div>
                         }
                     </MudTd>
                 }
