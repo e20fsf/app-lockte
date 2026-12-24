@@ -19,6 +19,14 @@
 <h1 class="mb-4">@Title</h1>
 
 <MudPaper Class="pa-4" Outlined="true">
+    @if (Mode == "history")
+    {
+        <div class="order-outstanding-note"><MudIcon Icon="@Icons.Material.Filled.Info" Size="Size.Small" />แสดงทุกใบที่รับเข้ามา รวมใบที่ส่งครบแล้ว</div>
+    }
+    @if (Mode != "history")
+    {
+        <div class="order-outstanding-note"><MudIcon Icon="@Icons.Material.Filled.Info" Size="Size.Small" />แสดงเฉพาะใบที่ยังมียอดค้างส่ง* — ใบที่ส่งครบแล้วดูได้ที่ <a href="order/orders/edit/history">แก้ไข ORDER ที่เขตการขายรับมาทั้งหมด</a></div>
+    }
     @if (Mode is "date" or "customer")
     {
         <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">

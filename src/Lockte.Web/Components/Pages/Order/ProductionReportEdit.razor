@@ -83,7 +83,7 @@
                 <MudTd Style="min-width:5rem"><MudTextField @bind-Value="context.Unit" Margin="Margin.Dense" /></MudTd>
                 <MudTd Style="min-width:6rem">
                     <MudAutocomplete T="ShiftDto" Value="@ShiftOf(context.ShiftId)" ValueChanged="@((ShiftDto? s) => context.ShiftId = s?.Id)" SearchFunc="SearchShiftAsync"
-                                     ToStringFunc="@(s => s is null ? "" : s.Code)" ResetValueOnEmptyText="true" OpenOnFocus="true" Clearable="true" MaxItems="30" Margin="Margin.Dense" />
+                                     ToStringFunc="@(s => s is null ? "" : s.Code)" ResetValueOnEmptyText="true" OpenOnFocus="true" Clearable="true" MaxItems="30" Margin="Margin.Dense" Style="min-width:5.5rem" />
                 </MudTd>
                 <MudTd Style="min-width:5rem"><MudNumericField T="decimal?" @bind-Value="context.Hours" HideSpinButtons="true" Margin="Margin.Dense" Min="0m" /></MudTd>
                 <MudTd Style="min-width:9rem"><MudTextField @bind-Value="context.MaterialLot1" Margin="Margin.Dense" /></MudTd>
