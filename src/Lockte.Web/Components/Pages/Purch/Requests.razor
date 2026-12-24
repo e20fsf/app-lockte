@@ -12,6 +12,7 @@
 @* แก้ไข ลบ และพิมพ์ซ้ำใบขออนุมัติสั่งซื้อ (SCR-06, SCR-08, BR-012, BR-013): search by number (there is no number register to maintain by hand), edit every
    field of the head and the items, delete an item with a confirmation (the number stays in use until the last item is removed — AC-35), and tick the
    items to print again (AC-36). The list shows the requests still waiting to be ordered; one ordered in full is found by typing its number (แก้ไขวัตถุดิบครั้งที่ 3). The form itself (RPT-01) is #220. *@
+<LeaveGuard Dirty="@(() => Dirty)" />
 <PageTitle>แก้ไขใบขออนุมัติสั่งซื้อ — LOCKTE</PageTitle>
 <h1 class="mb-4">แก้ไข ลบ และพิมพ์ซ้ำใบขออนุมัติสั่งซื้อ</h1>
 
@@ -140,6 +141,14 @@
 <MudButton Href="@PurchMenu.HrefOf(3)" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mt-4">กลับเมนูเดิม</MudButton>
 
 @code {
+    private string savedState = "";
+
+    private bool Dirty => form is not null && Snapshot() != savedState;
+
+    private string Snapshot() => form is null ? "" : string.Join("\n",
+        form.Lines.Select(l => $"{l.Id}|{l.LineNo}|{l.Material?.Id}|{l.Name}|{l.Quantity}|{l.Unit}|{l.TankWeight}")
+            .Prepend($"{form.No}|{form.Date:O}|{form.Desired:O}|{form.DepartmentId}|{form.Location}|{form.Reason}|{form.Note}"));
+
     private IReadOnlyList<DepartmentDto> departments = [];
     private IReadOnlyList<PurchasingLocationDto> locations = [];
     private IReadOnlyList<string> reasons = [];
@@ -191,8 +200,11 @@
         return ApprovalAsync(r => r.ApproveAsync(versions), "อนุมัติแล้ว");
     }
 
-    private Task CancelApprovalAsync(LineForm line)
-        => ApprovalAsync(r => r.CancelApprovalAsync(line.Id!.Value, line.RowVersion!), "ยกเลิกการอนุมัติแล้ว");
+    private async Task CancelApprovalAsync(LineForm line)
+    {
+        if (!await Dialogs.ConfirmAsync("ยกเลิกอนุมัติ", $"ยกเลิกการอนุมัติรายการ {line.LineNo} {line.Name}?", "ยกเลิกอนุมัติ")) return;
+        await ApprovalAsync(r => r.CancelApprovalAsync(line.Id!.Value, line.RowVersion!), "ยกเลิกการอนุมัติแล้ว");
+    }
 
     // Only the approval state and rowversion of each line are read back, so edits not yet saved stay on the screen.
     private async Task ApprovalAsync(Func<PurchaseRequestRegistry, Task<ServiceResult>> action, string done)
@@ -249,6 +261,7 @@
             Desired = request.DesiredDate?.ToDateTime(TimeOnly.MinValue), DepartmentId = request.DepartmentId, Location = request.PurchasingLocation,
             Reason = request.Reason, Note = request.Note, RowVersion = request.RowVersion, Lines = lines,
         };
+        savedState = Snapshot();
     }
 
     private static void Pick(LineForm line, MaterialDto? material)
@@ -263,6 +276,11 @@
     private async Task SaveAsync()
     {
         if (form is null) return;
+        if (LineChecks.WithoutItem(form.Lines.Select(l => (l.Material is not null, l.Id is not null || l.Quantity is not null || l.TankWeight is not null || !string.IsNullOrWhiteSpace(l.Name) || !string.IsNullOrWhiteSpace(l.Unit))), "รหัสวัตถุดิบ") is { } missing)
+        {
+            Snackbar.Add(missing, Severity.Error);
+            return;
+        }
         busy = true;
         try
         {

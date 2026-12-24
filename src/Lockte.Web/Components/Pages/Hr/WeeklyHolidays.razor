@@ -86,7 +86,12 @@
         return RunAsync(r => r.SaveWeeklyHolidayAsync(input), "บันทึกแล้ว");
     }
 
-    private Task DeleteAsync() => RunAsync(r => r.DeleteWeeklyHolidayAsync(form.Id!.Value, form.RowVersion!), "ลบแล้ว");
+    private async Task DeleteAsync()
+    {
+        var (id, rowVersion) = (form.Id!.Value, form.RowVersion!);
+        if (!await Dialogs.ConfirmAsync("ลบวันหยุดประจำสัปดาห์", "ลบวันหยุด" + (form.Date is { } d ? $" วันที่ {ThaiDate.Format(DateOnly.FromDateTime(d))}" : "") + "?")) return;
+        await RunAsync(r => r.DeleteWeeklyHolidayAsync(id, rowVersion), "ลบแล้ว");
+    }
 
     private Task AddFourWeeksAsync() => RunAsync(r => r.AddNextFourWeeksAsync(), "เพิ่มอีก 4 สัปดาห์แล้ว");
 

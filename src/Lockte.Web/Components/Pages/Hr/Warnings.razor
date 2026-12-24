@@ -5,6 +5,7 @@
 @using Lockte.SharedKernel.Persistence
 @inject ScopedServices Services
 @inject ISnackbar Snackbar
+@inject IDialogService Dialogs
 
 @* SCR-32 บันทึกและแก้ไขใบเตือน (ฟอร์ม ใบเตือน + ใบเตือน2): วันที่, รหัส (ชื่อและแผนกมาจากพนักงาน), ระดับ (ชื่อมาจาก
    T-ชื่อใบเตือน), รายละเอียด. The chosen employee's warnings are listed below (the legacy "แก้ไขใบเตือน" form ใบเตือน2 is the
@@ -121,7 +122,12 @@
         return RunAsync(r => r.SaveAsync(input), "บันทึกแล้ว");
     }
 
-    private Task DeleteAsync() => RunAsync(r => r.DeleteAsync(form.Id!.Value, form.RowVersion!), "ลบแล้ว");
+    private async Task DeleteAsync()
+    {
+        var (id, rowVersion) = (form.Id!.Value, form.RowVersion!);
+        if (!await Dialogs.ConfirmAsync("ลบใบเตือน", $"ลบใบเตือนของ {form.Employee?.Code} {form.Employee?.Name}" + (form.Date is { } d ? $" วันที่ {ThaiDate.Format(DateOnly.FromDateTime(d))}" : "") + "?")) return;
+        await RunAsync(r => r.DeleteAsync(id, rowVersion), "ลบแล้ว");
+    }
 
     private async Task RunAsync(Func<WarningRegistry, Task<ServiceResult>> action, string done)
     {

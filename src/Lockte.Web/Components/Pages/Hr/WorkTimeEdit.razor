@@ -296,12 +296,20 @@
         return RunAsync(r => r.SaveAsync(input), _ => "บันทึกแล้ว");
     }
 
-    private Task DeleteRowAsync() => RunAsync(r => r.DeleteAsync(editing!.Id!.Value, editing.RowVersion!), _ => "ลบแถวแล้ว");
+    private async Task DeleteRowAsync()
+    {
+        var row = editing!;
+        var when = row.Date is { } d ? $" วันที่ {ThaiDate.Format(DateOnly.FromDateTime(d))}" : "";
+        if (!await Dialogs.ConfirmAsync("ลบแถวเวลาทำงาน", $"ลบแถว {row.Type}{when} เวลา {row.WorkIn} – {row.WorkOut}?")) return;
+        await RunAsync(r => r.DeleteAsync(row.Id!.Value, row.RowVersion!), _ => "ลบแถวแล้ว");
+    }
 
-    private Task DeleteOfEmployeeAsync(string type)
+    private async Task DeleteOfEmployeeAsync(string type)
     {
         var (date, id) = (DateOnly.FromDateTime(personDay!.Value), employee!.Id);
-        return RunAsync(r => r.DeleteOfEmployeeAsync(date, id, type),
+        if (!await Dialogs.ConfirmAsync("ลบเวลาทั้งวันของพนักงาน",
+                $"ลบเวลา{TypeName(type)} ({type}) ทุกแถวของ {employee.Code} {employee.Name} วันที่ {ThaiDate.Format(date)}?")) return;
+        await RunAsync(r => r.DeleteOfEmployeeAsync(date, id, type),
             n => $"การลบเวลา{TypeName(type)}ของ {employee.Code} วันที่ {ThaiDate.Format(date)} เสร็จเรียบร้อยแล้ว ({n} แถว)");
     }
 

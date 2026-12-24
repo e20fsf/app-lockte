@@ -30,6 +30,7 @@
    that day's table at once (there is no date in ค้นหา to press ค้นหา for); the table and the sheet have every time of the day.
    แก้ครั้งที่ 15 (ต่อ): no ค้นหา box at all — one box laid out as the legacy form OT (วันที่ทำ, แผนก, เวลาเข้า, เวลาออก, เวลาพัก, ประเภท,
    then รหัส and หมายเหตุ); changing วันที่ทำ or แผนก shows that table at once. *@
+<LeaveGuard Dirty="@(() => Dirty)" />
 <PageTitle>พิมพ์ใบขออนุมัติทำล่วงเวลา — LOCKTE</PageTitle>
 <h1 class="mb-4">พิมพ์ใบขออนุมัติทำงานล่วงเวลา</h1>
 
@@ -164,6 +165,8 @@
 <MudButton Href="@EmployeeMenu.HrefOf(7)" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mt-4">กลับเมนูเดิม</MudButton>
 
 @code {
+    private bool Dirty => lines.Count > 0;
+
     /// <summary>แก้ครั้งที่ 12: the choices that leave a filter out.</summary>
     private const string AllDepartments = "ทุกแผนก";
 

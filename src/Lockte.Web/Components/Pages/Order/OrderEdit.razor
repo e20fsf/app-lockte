@@ -15,6 +15,7 @@
    head is the order's own, shared. The value of a line is จำนวน × ราคา whichever was edited last (ข้อสมมติ ก). A line is deleted
    with its button (with a confirmation) instead of clearing the quantity (BR-021); "ลบทั้งใบ" closes the backorder — the order
    stays in the history and its number stays used — and deletes the order only when nothing is left on either side. *@
+<LeaveGuard Dirty="@(() => Dirty)" />
 <PageTitle>@Title — LOCKTE</PageTitle>
 <h1 class="mb-4">@Title</h1>
 
@@ -135,6 +136,14 @@
 <MudButton Href="@OrderMenu.HrefOf(9)" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mt-4">กลับเมนูเดิม</MudButton>
 
 @code {
+    private string savedState = "";
+
+    private bool Dirty => order is not null && Snapshot() != savedState;
+
+    private string Snapshot() => string.Join("\n",
+        lines.Select(l => $"{l.Id}|{l.LineNo}|{l.Product?.Id}|{l.Name}|{l.Unit}|{l.Quantity}|{l.Price}")
+            .Prepend($"{orderDate:O}|{deliveryDate:O}|{customer?.Id}|{customerName}|{territoryId}|{paymentTerms}|{remark}"));
+
     [Parameter]
     public string Mode { get; set; } = "number";
 
@@ -331,6 +340,7 @@
                 Name = l.ProductName, Unit = l.Unit ?? "", Quantity = Plain(quantity), Price = Plain(l.UnitPrice),
             });
         }
+        savedState = Snapshot();
     }
 
     // decimal(18,4) comes back as 100.0000: show 100.
@@ -379,6 +389,11 @@
             // the box may show a customer whose choice was lost (แก้ไข Au/1): take the customer its text names
             customer ??= await customerPicker.ResolveAsync(notify: false);
             if (customer is null) { Snackbar.Add("กรุณาเลือกลูกค้า", Severity.Error); return null; }
+            if (LineChecks.WithoutItem(lines.Select(l => (l.Product is not null, l.Id is not null || OrderEntryForm.HasContent(false, l.Quantity, l.Price, l.Name, l.Unit))), "รหัสสินค้า") is { } missing)
+            {
+                Snackbar.Add(missing, Severity.Error);
+                return null;
+            }
             var head = new SalesOrderHeadEdit(DateOnly.FromDateTime(orderDate ?? DateTime.Today), customer.Id, customerName, territoryId,
                 deliveryDate is { } d ? DateOnly.FromDateTime(d) : null, paymentTerms, remark);
             var edits = lines.Where(l => l.Product is not null)

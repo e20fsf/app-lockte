@@ -1,0 +1,15 @@
+@inject IDialogService Dialogs
+
+@* Asks before the screen is left with something typed and not saved. Internal navigation only: a browser-level
+   "leave page?" would also block the idle log-out (js/idle.js). *@
+<NavigationLock OnBeforeInternalNavigation="ConfirmLeaveAsync" />
+
+@code {
+    [Parameter, EditorRequired] public Func<bool> Dirty { get; set; } = default!;
+
+    private async Task ConfirmLeaveAsync(LocationChangingContext context)
+    {
+        if (Dirty() && !await Dialogs.ConfirmAsync("ออกโดยไม่บันทึก", "มีข้อมูลที่กรอกไว้และยังไม่บันทึก — ออกหรือไม่?", "ออก", "อยู่ต่อ"))
+            context.PreventNavigation();
+    }
+}

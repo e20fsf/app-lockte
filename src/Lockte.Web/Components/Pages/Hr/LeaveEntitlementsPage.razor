@@ -5,6 +5,7 @@
 @using Lockte.SharedKernel.Persistence
 @inject ScopedServices Services
 @inject ISnackbar Snackbar
+@inject IDialogService Dialogs
 
 @* ตั้งค่าสิทธิ์วันลา (UAT 10, แก้ครั้งที่ 10 "ทำโปรแกรมเพิ่ม สำหรับแก้ไขและเพิ่มจำนวนลา อนาคตกฎหมายอาจมีการเปลี่ยนแปลงจำนวนวันลา"): the days of
    each limit of the quota (BR-020) by range of dates, as อัตราเงินสมทบกองทุนสงเคราะห์ลูกจ้าง. A leave takes the range covering its
@@ -107,7 +108,12 @@
         return RunAsync(r => r.SaveAsync(input), "บันทึกสิทธิ์วันลาแล้ว");
     }
 
-    private Task DeleteAsync() => RunAsync(r => r.DeleteAsync(form.Id!.Value, form.RowVersion!), "ลบช่วงแล้ว");
+    private async Task DeleteAsync()
+    {
+        var (id, rowVersion) = (form.Id!.Value, form.RowVersion!);
+        if (!await Dialogs.ConfirmAsync("ลบช่วงสิทธิ์การลา", "ลบช่วง" + (form.StartDate is { } s ? $" ที่เริ่มวันที่ {ThaiDate.Format(DateOnly.FromDateTime(s))}" : "นี้") + "?")) return;
+        await RunAsync(r => r.DeleteAsync(id, rowVersion), "ลบช่วงแล้ว");
+    }
 
     private async Task RunAsync(Func<LeaveEntitlementRegistry, Task<ServiceResult>> action, string done)
     {

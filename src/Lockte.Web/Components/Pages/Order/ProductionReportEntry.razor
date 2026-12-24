@@ -16,6 +16,7 @@
    (+ แม่พิมพ์ in the departments that take it from the product); จำนวนรวม = ดี + เสีย, shown as soon as either is keyed (AC-21). "บันทึก"
    drops the lines without จำนวนดี and opens the next report; "กลับเมนูเดิม" also drops those without a date (BR-016). The พิมพ์รายงาน link is
    the form of RPT-10 (#139). *@
+<LeaveGuard Dirty="@(() => Dirty)" />
 <PageTitle>บันทึกผลผลิตแผนก@(department?.Name) — LOCKTE</PageTitle>
 
 @if (department is null)
@@ -97,6 +98,8 @@ else
 }
 
 @code {
+    private bool Dirty => rows.Any(r => !r.IsBlank);
+
     private const int FirstRows = 8;
 
     [Parameter]
@@ -202,7 +205,7 @@ else
         {
             if (await TrySaveAsync(ProductionSaveMode.Save) is not { } result) return;
             Snackbar.Add(result.Id is null ? "ไม่มีบรรทัดที่มีจำนวนดี จึงไม่ได้บันทึก" : $"บันทึกใบรายงาน {reportNo} แล้ว", result.Id is null ? Severity.Warning : Severity.Success);
-            await NewReportAsync(result.NextNo);
+            if (result.Id is not null || rows.All(r => r.IsBlank)) await NewReportAsync(result.NextNo); // nothing saved: what was typed stays
         }
         finally
         {
@@ -215,7 +218,8 @@ else
         busy = true;
         try
         {
-            if (await TrySaveAsync(ProductionSaveMode.Leave) is null) return;
+            if (await TrySaveAsync(ProductionSaveMode.Leave) is not { } result) return;
+            if (result.Id is not null) rows.Clear(); // saved: nothing left to lose
             Navigation.NavigateTo(OrderMenu.HrefOf(12));
         }
         finally
