@@ -9,6 +9,7 @@
 
 @* ตั้งค่าสอบเทียบ (#202): what the legacy reports had typed in — the months of the plan (Q-03), its responsible and checking parties, the notes about the friction tester, and the size of a
    sticker (Q-14). Until saved the values of the legacy print samples apply. *@
+<LeaveGuard Dirty="@(() => Changes.Dirty)" />
 <PageTitle>ตั้งค่าสอบเทียบ — LOCKTE</PageTitle>
 <h1 class="mb-4">ตั้งค่าสอบเทียบ</h1>
 
@@ -82,6 +83,9 @@ else
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
+    private Unsaved? changes;
+    private Unsaved Changes => changes ??= new(() => form);
+
     private async Task LoadAsync()
     {
         var s = await Services.RunAsync<CalibSettingsDirectory, CalibSettingsDto>(d => d.GetAsync());
@@ -93,6 +97,7 @@ else
             PgName = s.PressureGaugeName, PgRange = s.PressureGaugeRange, PgLimit = s.PressureGaugeLimit, TcName = s.TempControlName, TcRange = s.TempControlRange, TcLimit = s.TempControlLimit,
             ManualCaliper = s.ManualCaliper, ManualScale = s.ManualScale, ManualPg = s.ManualPressureGauge, ManualTc = s.ManualTempControl,
         };
+        Changes.Mark();
     }
 
     private async Task SaveAsync()

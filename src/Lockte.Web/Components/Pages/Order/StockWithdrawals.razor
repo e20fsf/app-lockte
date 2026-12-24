@@ -6,6 +6,7 @@
 @using Lockte.SharedKernel.Persistence
 @inject ScopedServices Services
 @inject ISnackbar Snackbar
+@inject IDialogService Dialogs
 @inject PickDialogs Picks
 
 @* SCR-13 เบิกเพื่อผลิต (ฟอร์ม P_ST2 + P_ST1, BR-018): วันที่, เลขที่ (typed, no register), พนักงาน (from the HR register) and the lines — ลำดับ, สินค้า, จำนวน. The quantity is kept
@@ -20,7 +21,7 @@
     <DocumentSearch @ref="slipFinder" TItem="WithdrawalSlipSummary" Label="แก้ไขใบเบิก — เลขที่ใบเบิก (บางส่วนก็ได้)" Search="SearchSlipsAsync" Context="slips">
         <MudTable Items="slips.Items" Dense="true" Hover="true" Class="mt-2" T="WithdrawalSlipSummary" Breakpoint="Breakpoint.None" Style="max-height:18rem;overflow:auto"
                   RowClassFunc="@((w, _) => w.DocumentNo == editing ? "mud-selected-item" : "")"
-                  OnRowClick="@((TableRowClickEventArgs<WithdrawalSlipSummary> e) => OpenAsync(e.Item!.DocumentNo))">
+                  OnRowClick="@((TableRowClickEventArgs<WithdrawalSlipSummary> e) => PickAsync(e.Item!.DocumentNo))">
             <HeaderContent><MudTh>เลขที่ใบเบิก</MudTh><MudTh>วันที่</MudTh><MudTh Style="text-align:right">บรรทัด</MudTh><MudTh Style="text-align:right">จำนวนรวม</MudTh></HeaderContent>
             <RowTemplate>
                 <MudTd><HighlightText Text="@context.DocumentNo" Term="@slips.Term" /></MudTd>
@@ -35,7 +36,7 @@
     {
         <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mt-2">
             <MudText Typo="Typo.body2">กำลังแก้ใบเบิกเลขที่ <b>@editing</b> — ล้างจำนวนเพื่อลบบรรทัด</MudText>
-            <MudButton Size="Size.Small" OnClick="NewSlip" StartIcon="@Icons.Material.Filled.Add">เริ่มใบใหม่</MudButton>
+            <MudButton Size="Size.Small" OnClick="NewClickedAsync" StartIcon="@Icons.Material.Filled.Add">เริ่มใบใหม่</MudButton>
         </MudStack>
     }
 </MudPaper>
@@ -103,6 +104,17 @@
         : $"/reports/order/withdrawals?from={reportFrom.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}&to={reportTo.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}";
 
     protected override void OnInitialized() => NewSlip();
+
+    private async Task PickAsync(string? documentNo)
+    {
+        if (!await Dialogs.DiscardAsync(Dirty)) return;
+        await OpenAsync(documentNo);
+    }
+
+    private async Task NewClickedAsync()
+    {
+        if (await Dialogs.DiscardAsync(Dirty)) NewSlip();
+    }
 
     private void NewSlip()
     {

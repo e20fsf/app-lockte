@@ -10,6 +10,7 @@
 @* SCR-02 เพิ่มข้อมูลพนักงาน (ฟอร์ม EMPLO). Same fields and order; a blank form is never saved (code and name are
    required, instead of BR-051's delete on close). No วันลาออก here — recorded on SCR-33. The print buttons
    (คร.2, สัญญาจ้าง, แบบฟอร์มรับพนักงาน) come with their tickets (#64, #66). *@
+<LeaveGuard Dirty="@(() => Changes.Dirty)" />
 <PageTitle>เพิ่มข้อมูลพนักงาน — LOCKTE</PageTitle>
 <h1 class="mb-4">เพิ่มข้อมูลพนักงาน</h1>
 
@@ -37,8 +38,12 @@
     private EmployeeChoices choices = new([], []);
     private bool busy;
 
+    private Unsaved? changes;
+    private Unsaved Changes => changes ??= new(() => form);
+
     protected override async Task OnInitializedAsync()
     {
+        Changes.Mark();
         (departments, sections, shifts) = await Services.RunAsync<OrgDirectory, (IReadOnlyList<DepartmentDto>, IReadOnlyList<SectionDto>, IReadOnlyList<ShiftDto>)>(
             async d => (await d.GetDepartmentsAsync(), await d.GetSectionsAsync(), await d.GetShiftsAsync()));
         choices = await Services.RunAsync<EmployeeDirectory, EmployeeChoices>(d => d.GetChoicesAsync());
@@ -47,13 +52,17 @@
     /// <summary>บันทึก: stays on the saved employee (the next save edits it).</summary>
     private async Task SaveAsync()
     {
-        if (await TrySaveAsync() is { } saved) form = EmployeeFormModel.From(saved);
+        if (await TrySaveAsync() is not { } saved) return;
+        form = EmployeeFormModel.From(saved);
+        Changes.Mark();
     }
 
     /// <summary>รายการต่อไป: saves, then a new blank record.</summary>
     private async Task SaveAndNextAsync()
     {
-        if (await TrySaveAsync() is not null) form = new EmployeeFormModel();
+        if (await TrySaveAsync() is null) return;
+        form = new EmployeeFormModel();
+        Changes.Mark();
     }
 
     private async Task<EmployeeDto?> TrySaveAsync()

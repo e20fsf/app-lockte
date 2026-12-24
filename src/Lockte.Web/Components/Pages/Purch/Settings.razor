@@ -8,6 +8,7 @@
 
 @* ตั้งค่าจัดซื้อ (#212): the values the legacy hard-coded in its queries and reports (data-model "ค่าที่ hard-code").
    Until saved, the legacy values apply. The approver of a small purchase order is left blank on purpose. *@
+<LeaveGuard Dirty="@(() => Changes.Dirty)" />
 <PageTitle>ตั้งค่าจัดซื้อ — LOCKTE</PageTitle>
 <h1 class="mb-4">ตั้งค่าจัดซื้อ</h1>
 
@@ -57,6 +58,9 @@ else
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
+    private Unsaved? changes;
+    private Unsaved Changes => changes ??= new(() => form);
+
     private async Task LoadAsync()
     {
         var s = await Services.RunAsync<PurchSettingsDirectory, PurchSettingsDto>(d => d.GetAsync());
@@ -67,6 +71,7 @@ else
             RowVersion = s.RowVersion,
             Groups = s.ResaleGroups.Select(g => new GroupRow { Prefix = g.Prefix, Name = g.Name }).ToList(),
         };
+        Changes.Mark();
     }
 
     private async Task SaveAsync()

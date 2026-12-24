@@ -18,7 +18,7 @@
    the days in all (paid or not) and the ได้ค่าแรง part of them; a new row after the paid part is used up takes N.
    แก้ครั้งที่ 17: ตั้งแต่เวลา / ถึงเวลา offer 06:00–17:00 every hour (any time can still be typed). *@
 <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Class="mb-2">
-    <MudSelect T="int" Value="year" ValueChanged="ChangeYearAsync" Label="ปี" Dense="true" Style="max-width:8rem">
+    <MudSelect T="int" @key="redraw" Value="year" ValueChanged="ChangeYearAsync" Label="ปี" Dense="true" Style="max-width:8rem">
         @foreach (var y in Years)
         {
             <MudSelectItem T="int" Value="y">@(y + 543)</MudSelectItem>
@@ -87,7 +87,7 @@
             }
             else
             {
-                <tr @key="row.Id" style="cursor:pointer" @onclick="() => EditAsync(row)">
+                <tr @key="row.Id" style="cursor:pointer" @onclick="() => PickRowAsync(row)">
                     <td>@ThaiDate.Format(row.RecordedOn)</td>
                     <td>@ThaiDate.Format(row.FromDate)</td>
                     <td>@ThaiDate.Format(row.ToDate)</td>
@@ -167,8 +167,24 @@
         await ReloadAsync();
     }
 
+    private Unsaved? changes;
+    private Unsaved Changes => changes ??= new(() => editing);
+
+    /// <summary>A leave row is being edited and not saved.</summary>
+    public bool Dirty => Changes.Dirty;
+
+    private async Task PickRowAsync(LeaveDto row)
+    {
+        if (busy || editing?.Id == row.Id) return;
+        if (!await Dialogs.DiscardAsync(Changes.Dirty)) return;
+        await EditAsync(row);
+    }
+
+    private int redraw; // the year box is drawn again when its change is turned down
+
     private async Task ChangeYearAsync(int value)
     {
+        if (!await Dialogs.DiscardAsync(Changes.Dirty)) { redraw++; return; }
         year = value;
         editing = null;
         await ReloadAsync();
@@ -193,6 +209,7 @@
             Paid = row.Paid, Remark = row.Remark, DailyWage = Employee.DailyWage, RowVersion = row.RowVersion, // UAT-4 (#278): the wage comes from the employee master
         };
         await CalculateAsync(form);
+        Changes.Mark();
         if (form.Days != row.Days) await WarnOverAsync(form);
     }
 
@@ -206,6 +223,7 @@
             ToTime = TimeText.Format(LeaveRegistry.DefaultToTime), DailyWage = Employee.DailyWage,
         };
         await RecalculateDaysAsync(editing);
+        Changes.Mark();
     }
 
     private RenderFragment EditRow(RowForm f) => @<tr>

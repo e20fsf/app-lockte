@@ -12,11 +12,12 @@
 @* เลือกเลขที่ที่ต้องการแก้ไขหรือพิมพ์ใหม่ (SCR-10) และยกเลิกใบเสร็จ (SCR-11, BR-015, BR-017): every number issued, the cancelled ones marked; pick one to see its head and lines, all editable by the
    rules of SCR-09 (the number is not). "บันทึก" saves with the old and new values in the history — the legacy saved when the row was left, without a trace. "พิมพ์" prints this receipt alone
    (RPT-06). "ยกเลิกใบ" needs a reason and a confirmation and keeps the receipt and its number; a cancelled receipt cannot be edited or printed. There is no "ลบข้อมูลปีที่แล้ว" button here. *@
+<LeaveGuard Dirty="@(() => Changes.Dirty)" />
 <PageTitle>แก้ไข พิมพ์ซ้ำ ยกเลิกใบเสร็จขายของเก่า — LOCKTE</PageTitle>
 <h1 class="mb-4">เลือกเลขที่ที่ต้องการแก้ไขหรือพิมพ์ใหม่</h1>
 
 <MudPaper Class="pa-4 mb-4" Outlined="true">
-    <MudSelect T="int?" Value="selectedId" ValueChanged="LoadAsync" Label="เลขที่">
+    <MudSelect T="int?" @key="@($"pick0-{redraw}")" Value="selectedId" ValueChanged="PickAsync" Label="เลขที่">
         @foreach (var head in numbers)
         {
             <MudSelectItem T="int?" Value="@((int?)head.Id)">@head.No · @ThaiDate.Format(head.Date) · @head.BuyerName@(head.IsCancelled ? " [ยกเลิก]" : "")</MudSelectItem>
@@ -106,6 +107,7 @@
 </MudStack>
 
 @code {
+    private int redraw; // a picker is drawn again when its change is turned down, so it shows what the form holds
     private IReadOnlyList<ScrapReceiptHeadDto> numbers = [];
     private IReadOnlyList<ScrapBuyerDto> buyers = [];
     private IReadOnlyList<ScrapItemDto> items = [];
@@ -132,8 +134,18 @@
     private async Task ReloadNumbersAsync()
         => numbers = await Services.RunAsync<ScrapReceiptDirectory, IReadOnlyList<ScrapReceiptHeadDto>>(d => d.ListNumbersAsync());
 
+    private Unsaved? changes;
+    private Unsaved Changes => changes ??= new(() => receipt is null ? null : new { date, buyerName, address, tel, buyerId, lines });
+
+    private async Task PickAsync(int? id)
+    {
+        if (!await Dialogs.DiscardAsync(Changes.Dirty)) { redraw++; return; }
+        await LoadAsync(id);
+    }
+
     private async Task LoadAsync(int? id)
     {
+        Changes.Clear();
         selectedId = id;
         cancelReason = null;
         receipt = id is { } value ? await Services.RunAsync<ScrapReceiptDirectory, ScrapReceiptDto?>(d => d.GetAsync(value)) : null;
@@ -141,6 +153,7 @@
         date = receipt.Date.ToDateTime(TimeOnly.MinValue);
         (buyerName, address, tel, buyerId) = (receipt.BuyerName, receipt.BuyerAddress, receipt.BuyerTel, receipt.ScrapBuyerId);
         lines = receipt.Lines.Select(l => new LineModel { Id = l.Id, Seq = l.Seq, ItemName = l.ItemName, ScrapItemId = l.ScrapItemId, Unit = l.Unit, Qty = l.Qty, UnitPrice = l.UnitPrice, Amount = l.Amount }).ToList();
+        Changes.Mark();
     }
 
     private IEnumerable<string> FindBuyers(string? text) => buyers.Select(b => b.Name).Where(n => string.IsNullOrWhiteSpace(text) || n.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase)).Take(30);
@@ -177,6 +190,12 @@
 
     private async Task SaveAsync()
     {
+        // A saved line with its item cleared is the one being deleted (see Remove); a new one would just be dropped.
+        if (LineChecks.WithoutItem(lines.Select(l => (l.Id is not null || !string.IsNullOrWhiteSpace(l.ItemName), l.Qty is not null || l.UnitPrice is not null || l.Amount is not null)), "รายการ") is { } missing)
+        {
+            Snackbar.Add(missing, Severity.Error);
+            return;
+        }
         busy = true;
         try
         {

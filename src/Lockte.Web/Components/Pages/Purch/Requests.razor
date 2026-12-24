@@ -31,7 +31,7 @@
         <ChildContent>
     <MudTable Items="view.Items" Dense="true" Hover="true" T="PurchaseRequestSummary" Breakpoint="Breakpoint.None" Class="mt-2" Style="max-height:22rem;overflow:auto"
               RowClassFunc="@((r, _) => r.Id == form?.Id ? "mud-selected-item" : "")"
-              OnRowClick="@((TableRowClickEventArgs<PurchaseRequestSummary> e) => OpenAsync(e.Item!.Id))">
+              OnRowClick="@((TableRowClickEventArgs<PurchaseRequestSummary> e) => PickAsync(e.Item!.Id))">
         <HeaderContent><MudTh>เลขที่</MudTh><MudTh>วันที่ขอซื้อ</MudTh><MudTh>แผนก</MudTh><MudTh>รายการ</MudTh><MudTh>อนุมัติ</MudTh><MudTh>ใบสั่งซื้อ</MudTh></HeaderContent>
         <RowTemplate>
             <MudTd><HighlightText Text="@context.RequestNo" Term="@view.Term" /></MudTd>
@@ -241,6 +241,12 @@
     private static Func<string?, CancellationToken, Task<IEnumerable<string>>> Suggest(IReadOnlyList<string> source)
         => (text, _) => Task.FromResult<IEnumerable<string>>(source.Where(s => string.IsNullOrWhiteSpace(text) || s.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase)).Take(30).ToList());
 
+    private async Task PickAsync(int id)
+    {
+        if (!await Dialogs.DiscardAsync(Dirty)) return;
+        await OpenAsync(id);
+    }
+
     private async Task OpenAsync(int id)
     {
         var request = await Services.RunAsync<PurchaseRequestDirectory, PurchaseRequestDto?>(d => d.GetAsync(id));
@@ -314,6 +320,7 @@
         var confirmed = await Dialogs.ShowMessageBoxAsync("ลบรายการ",
             $"ลบรายการ {line.Name} ออกจากใบขอซื้อ {form.OriginalNo}?" + (last ? " (เป็นรายการสุดท้าย ใบนี้จะถูกลบและเลขที่ว่างให้ใช้ใหม่)" : ""), yesText: "ลบ", cancelText: "ยกเลิก");
         if (confirmed != true) return;
+        if (!await Dialogs.DiscardAsync(Dirty)) return; // the request is read again after this
         var requestId = form.Id;
         try
         {

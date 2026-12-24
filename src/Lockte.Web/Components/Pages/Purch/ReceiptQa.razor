@@ -5,6 +5,7 @@
 @using Lockte.SharedKernel.Persistence
 @inject ScopedServices Services
 @inject ISnackbar Snackbar
+@inject IDialogService Dialogs
 @inject TimeProvider Clock
 
 @* QA รับวัตถุดิบ (SCR-13, BR-035): pick a date to see everything received that day — every material, main or not — and write the LOT, the result (ผ่าน/ไม่ผ่าน), the
@@ -12,11 +13,12 @@
    evaluation (BR-050 counts the receipts that have a LOT). Marking one ไม่ผ่าน after it went into the stock does not change the stock — correct it on แก้ไขหรือเพิ่ม STOCK (AC-39).
    แก้ไขครั้งที่ 4: a row can be filled without the mouse — Enter moves to the next box and then to บันทึก (js/enter-next.js), ผลการตรวจ and ใบรับรอง are the browser's own
    drop-downs so the arrow keys choose without opening them, and after saving the cursor is on the next row's LOT. *@
+<LeaveGuard Dirty="@(() => RowsDirty)" />
 <PageTitle>QA รับวัตถุดิบ — LOCKTE</PageTitle>
 <h1 class="mb-4">QA รับวัตถุดิบ</h1>
 
 <MudPaper Class="pa-4" Outlined="true">
-    <MudDatePicker Editable="true" @bind-Date="date" @bind-Date:after="LoadAsync" Label="ระบุวันที่" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:14rem" />
+    <MudDatePicker Editable="true" @key="@($"pick0-{redraw}")" Date="date" DateChanged="PickDateAsync" Label="ระบุวันที่" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Style="max-width:14rem" />
 </MudPaper>
 
 @if (date is not null && rows.Count == 0)
@@ -71,6 +73,7 @@ else if (rows.Count > 0)
 <MudButton Href="@PurchMenu.HrefOf(5)" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mt-4">กลับเมนูเดิม</MudButton>
 
 @code {
+    private int redraw; // a picker is drawn again when its change is turned down, so it shows what the form holds
     private DateTime? date;
     private List<Row> rows = [];
     private bool busy;
@@ -90,8 +93,20 @@ else if (rows.Count > 0)
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
-    private async Task LoadAsync()
+    private bool RowsDirty => rows.Any(r => r.Changes.Dirty);
+
+    private async Task PickDateAsync(DateTime? picked)
     {
+        if (!await Dialogs.DiscardAsync(RowsDirty)) { redraw++; return; }
+        date = picked;
+        rows = [];
+        await LoadAsync();
+    }
+
+    /// <summary>Reads the day's receipts. A row still being edited stays as typed, unless it is <paramref name="done"/>.</summary>
+    private async Task LoadAsync(int? done = null)
+    {
+        var typed = rows.Where(r => r.Changes.Dirty && r.Source.Id != done).ToDictionary(r => r.Source.Id);
         rows = [];
         if (date is not { } d) return;
         var receipts = await Services.RunAsync<GoodsReceiptDirectory, IReadOnlyList<GoodsReceiptDto>>(g => g.GetByDateAsync(DateOnly.FromDateTime(d)));
@@ -99,7 +114,9 @@ else if (rows.Count > 0)
         {
             var material = await Services.RunAsync<MaterialDirectory, MaterialDto?>(m => m.GetAsync(r.MaterialId));
             var supplier = await Services.RunAsync<SupplierDirectory, SupplierDto?>(s => s.GetAsync(r.SupplierId));
-            rows.Add(new Row { Source = r, Material = material, Supplier = supplier, Lot = r.Lot, Failed = r.Failed, HasCertificate = r.HasCertificate, Note = r.QaNote, MaterialName = r.MaterialName, Unit = r.Unit });
+            var row = new Row { Source = r, Material = material, Supplier = supplier, Lot = r.Lot, Failed = r.Failed, HasCertificate = r.HasCertificate, Note = r.QaNote, MaterialName = r.MaterialName, Unit = r.Unit };
+            row.Changes.Mark();
+            rows.Add(typed.GetValueOrDefault(r.Id) ?? row);
         }
     }
 
@@ -110,6 +127,7 @@ else if (rows.Count > 0)
     private async Task SaveAsync(Row row)
     {
         busy = true;
+        int? done = null;
         var next = rows.SkipWhile(r => r != row).Skip(1).FirstOrDefault()?.Source.Id;
         try
         {
@@ -117,22 +135,27 @@ else if (rows.Count > 0)
             var result = await Services.RunAsync<GoodsReceiptRegistry, ServiceResult>(r => r.SaveQaAsync(input));
             foreach (var e in result.Errors) Snackbar.Add(e, Severity.Error);
             if (!result.Succeeded) return;
+            done = row.Source.Id;
             focusReceiptId = next;
             Snackbar.Add(row.Failed && !row.Source.Failed ? "บันทึกแล้ว — ผลตรวจไม่ผ่าน สต็อกไม่ถูกปรับ ไปปรับที่แก้ไข STOCK" : "บันทึกแล้ว", row.Failed && !row.Source.Failed ? Severity.Warning : Severity.Success);
         }
         catch (ConcurrencyConflictException ex)
         {
+            done = row.Source.Id;
             Snackbar.Add(ex.Message, Severity.Warning);
         }
         finally
         {
             busy = false;
-            await LoadAsync();
+            await LoadAsync(done);
         }
     }
 
     private sealed class Row
     {
+        private Unsaved? changes;
+        public Unsaved Changes => changes ??= new(() => new { Lot, Failed, HasCertificate, Note, Material = Material?.Id, MaterialName, Unit, Supplier = Supplier?.Id });
+
         public required GoodsReceiptDto Source { get; init; }
         public MaterialDto? Material { get; set; }
         public string? MaterialName { get; set; }

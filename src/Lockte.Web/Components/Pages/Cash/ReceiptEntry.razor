@@ -125,6 +125,11 @@
 
     private async Task SaveAsync()
     {
+        if (LineChecks.WithoutItem(lines.Select(l => (!string.IsNullOrWhiteSpace(l.ItemName), l.Qty is not null || l.UnitPrice is not null || l.Amount is not null)), "รายการ", "ล้างจำนวนและราคาของบรรทัดนั้น") is { } missing)
+        {
+            Snackbar.Add(missing, Severity.Error);
+            return;
+        }
         busy = true;
         try
         {
@@ -156,7 +161,7 @@
         await ProposeNumberAsync();
     }
 
-    private bool Dirty => !string.IsNullOrWhiteSpace(buyerName) || lines.Any(l => !string.IsNullOrWhiteSpace(l.ItemName) || l.Qty is not null || l.Amount is not null);
+    private bool Dirty => !string.IsNullOrWhiteSpace(buyerName) || lines.Any(l => !string.IsNullOrWhiteSpace(l.ItemName) || l.Qty is not null || l.UnitPrice is not null || l.Amount is not null);
 
     private void Back() => Navigation.NavigateTo(CashMenu.HrefOf(CashMenu.Receipts)); // the leave guard asks first
 

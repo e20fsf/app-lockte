@@ -11,6 +11,7 @@
 @* แก้ไขและลบการรับวัตถุดิบ (SCR-12, BR-034): pick an order from the history of receipts, correct the date, quantity, price, material, supplier, result or return note of a delivery
    (the amount is recomputed as in BR-030), or delete it. As before, **the stock is not adjusted** and the order does not go back to ยอดค้างรับ — correct the stock on
    "แก้ไขหรือเพิ่ม STOCK วัตถุดิบ" (AC-38). A delivery that failed the inspection is kept as evidence for the supplier's evaluation. *@
+<LeaveGuard Dirty="@(() => RowsDirty)" />
 <PageTitle>แก้ไขและลบการรับวัตถุดิบ — LOCKTE</PageTitle>
 <h1 class="mb-4">แก้ไขและลบการรับวัตถุดิบ</h1>
 
@@ -18,7 +19,7 @@
 
 <MudPaper Class="pa-4" Outlined="true">
     @* พิมพ์ค้นเลขที่ใบสั่งซื้อหรือชื่อผู้ขายได้เลย (ส่วนที่ตรงเป็นสีแดง) หรือกดปุ่มท้ายช่องเพื่อดูทั้งหมด *@
-    <MudAutocomplete T="ReceivableOrder" Value="chosen" ValueChanged="ChooseAsync" @bind-Text="orderText" SearchFunc="SearchOrdersAsync" ToStringFunc="@(o => o is null ? "" : OrderLabel(o))"
+    <MudAutocomplete T="ReceivableOrder" @key="@($"pick0-{redraw}")" Value="chosen" ValueChanged="PickOrderAsync" @bind-Text="orderText" SearchFunc="SearchOrdersAsync" ToStringFunc="@(o => o is null ? "" : OrderLabel(o))"
                      Label="เลือกเลขที่ใบสั่งซื้อที่ต้องการแก้ไข" Clearable="true" ResetValueOnEmptyText="true" OpenOnFocus="true" MaxItems="30" Style="max-width:30rem"
                      AdornmentIcon="@PickDialogs.Icon" AdornmentAriaLabel="แสดงทั้งหมด" OnAdornmentClick="PickAllAsync">
         <ItemTemplate Context="o"><HighlightText Text="@OrderLabel(o)" Term="@orderText" /></ItemTemplate>
@@ -54,6 +55,7 @@
 <MudButton Href="@PurchMenu.HrefOf(5)" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mt-4">กลับเมนูเดิม</MudButton>
 
 @code {
+    private int redraw; // a picker is drawn again when its change is turned down, so it shows what the form holds
     private IReadOnlyList<ReceivableOrder> orders = [];
     private int? orderId;
     private ReceivableOrder? chosen;
@@ -68,16 +70,26 @@
         return Task.FromResult(orders.Where(o => words.All(w => OrderLabel(o).Contains(w, StringComparison.OrdinalIgnoreCase))).Take(30));
     }
 
+    private bool RowsDirty => rows.Any(r => r.Changes.Dirty);
+
+    private async Task PickOrderAsync(ReceivableOrder? order)
+    {
+        if (!await Dialogs.DiscardAsync(RowsDirty)) { orderText = chosen is null ? null : OrderLabel(chosen); redraw++; return; }
+        await ChooseAsync(order);
+    }
+
     private async Task ChooseAsync(ReceivableOrder? order)
     {
         chosen = order;
         orderId = order?.OrderId;
+        rows = [];
         await LoadAsync();
     }
 
     private async Task PickAllAsync()
     {
         if (await Picks.PurchaseOrderAsync(orders) is not { } order) return;
+        if (!await Dialogs.DiscardAsync(RowsDirty)) return;
         orderText = OrderLabel(order);
         await ChooseAsync(order);
     }
@@ -87,8 +99,10 @@
     protected override async Task OnInitializedAsync()
         => orders = await Services.RunAsync<GoodsReceiptDirectory, IReadOnlyList<ReceivableOrder>>(d => d.GetHistoryOrdersAsync());
 
-    private async Task LoadAsync()
+    /// <summary>Reads the order's receipts. A row still being edited stays as typed, unless it is <paramref name="done"/>.</summary>
+    private async Task LoadAsync(int? done = null)
     {
+        var typed = rows.Where(r => r.Changes.Dirty && r.Source.Id != done).ToDictionary(r => r.Source.Id);
         rows = [];
         if (orderId is not { } id) return;
         var receipts = await Services.RunAsync<GoodsReceiptDirectory, IReadOnlyList<GoodsReceiptDto>>(d => d.GetOrderReceiptsAsync(id));
@@ -96,11 +110,13 @@
         {
             var material = await Services.RunAsync<MaterialDirectory, MaterialDto?>(d => d.GetAsync(r.MaterialId));
             var supplier = await Services.RunAsync<SupplierDirectory, SupplierDto?>(d => d.GetAsync(r.SupplierId));
-            rows.Add(new Row
+            var row = new Row
             {
                 Source = r, Date = r.ReceiveDate.ToDateTime(TimeOnly.MinValue), Desired = r.DesiredDate?.ToDateTime(TimeOnly.MinValue), Quantity = r.Quantity, InvoiceNo = r.InvoiceNo, InvoiceLineNo = r.InvoiceLineNo, Price = r.UnitPrice, Material = material,
                 MaterialName = r.MaterialName, Unit = r.Unit, Supplier = supplier, ReturnNote = r.ReturnNote, Failed = r.Failed,
-            });
+            };
+            row.Changes.Mark();
+            rows.Add(typed.GetValueOrDefault(r.Id) ?? row);
         }
     }
 
@@ -115,6 +131,7 @@
     {
         if (row.Material is null || row.Supplier is null) { Snackbar.Add("กรุณาเลือกวัตถุดิบและผู้ขาย", Severity.Error); return; }
         busy = true;
+        int? done = null;
         try
         {
             var input = new GoodsReceiptUpdate(row.Source.Id, row.Source.RowVersion, DateOnly.FromDateTime(row.Date ?? DateTime.Today), row.Quantity, row.InvoiceNo, row.InvoiceLineNo, row.Price,
@@ -122,16 +139,17 @@
                 row.Desired is { } desired ? DateOnly.FromDateTime(desired) : null);
             var result = await Services.RunAsync<GoodsReceiptRegistry, ServiceResult>(r => r.UpdateAsync(input));
             foreach (var e in result.Errors) Snackbar.Add(e, Severity.Error);
-            if (result.Succeeded) Snackbar.Add("บันทึกแล้ว — สต็อกไม่ถูกปรับ ไปปรับที่แก้ไข STOCK", Severity.Success);
+            if (result.Succeeded) { done = row.Source.Id; Snackbar.Add("บันทึกแล้ว — สต็อกไม่ถูกปรับ ไปปรับที่แก้ไข STOCK", Severity.Success); }
         }
         catch (ConcurrencyConflictException ex)
         {
+            done = row.Source.Id;
             Snackbar.Add(ex.Message, Severity.Warning);
         }
         finally
         {
             busy = false;
-            await LoadAsync();
+            await LoadAsync(done);
         }
     }
 
@@ -155,12 +173,15 @@
         finally
         {
             busy = false;
-            await LoadAsync();
+            await LoadAsync(row.Source.Id);
         }
     }
 
     private sealed class Row
     {
+        private Unsaved? changes;
+        public Unsaved Changes => changes ??= new(() => new { Date, Desired, Quantity, InvoiceNo, InvoiceLineNo, Price, Material = Material?.Id, MaterialName, Unit, Supplier = Supplier?.Id, ReturnNote, Failed });
+
         public required GoodsReceiptDto Source { get; init; }
         public DateTime? Date { get; set; }
         public DateTime? Desired { get; set; }

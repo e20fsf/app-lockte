@@ -6,14 +6,16 @@
 @using Lockte.SharedKernel.Persistence
 @inject ScopedServices Services
 @inject ISnackbar Snackbar
+@inject IDialogService Dialogs
 
 @* SCR-03 แก้ไขข้อมูลพนักงาน (ฟอร์ม EMPLO1): ค้นหาพนักงาน → ข้อมูลพนักงาน (all fields of SCR-02 + วันลาออก, หมายเหตุ;
    ค่าแรง/วัน not rounded ⚠ BR-052) → สถิติ (BR-054), recomputed when the page opens and after each save.
    The legacy "ลบพนักงานที่ลาออก" button (BR-043) is not built: history is kept (#41). *@
+<LeaveGuard Dirty="@(() => Changes.Dirty)" />
 <PageTitle>แก้ไขข้อมูลพนักงาน — LOCKTE</PageTitle>
 <h1 class="mb-4">แก้ไขข้อมูลพนักงาน</h1>
 
-<MudAutocomplete T="EmployeeListItem" Value="selected" ValueChanged="OpenAsync" Label="ค้นหาพนักงาน (รหัส หรือ ชื่อ)"
+<MudAutocomplete T="EmployeeListItem" @key="@($"pick0-{redraw}")" Value="selected" ValueChanged="PickAsync" Label="ค้นหาพนักงาน (รหัส หรือ ชื่อ)"
                  SearchFunc="SearchAsync" ToStringFunc="@(e => e is null ? "" : $"{e.Code}  {e.Name}")"
                  Clearable="true" ResetValueOnEmptyText="true" MaxItems="50" Class="mb-4" Style="max-width:32rem">
     <ItemTemplate>
@@ -85,6 +87,7 @@
 <MudButton Href="@EmployeeMenu.HrefOf(2)" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mt-4">กลับเมนูเดิม</MudButton>
 
 @code {
+    private int redraw; // a picker is drawn again when its change is turned down, so it shows what the form holds
     private static readonly System.Globalization.CultureInfo ThaiCulture = new("th-TH");
 
     private EmployeeListItem? selected;
@@ -107,11 +110,21 @@
     private Task<IEnumerable<EmployeeListItem>> SearchAsync(string? text, CancellationToken _)
         => Services.RunAsync<EmployeeDirectory, IEnumerable<EmployeeListItem>>(async d => await d.SearchAsync(text));
 
+    private Unsaved? changes;
+    private Unsaved Changes => changes ??= new(() => form);
+
+    private async Task PickAsync(EmployeeListItem? item)
+    {
+        if (!await Dialogs.DiscardAsync(Changes.Dirty)) { redraw++; return; }
+        await OpenAsync(item);
+    }
+
     private async Task OpenAsync(EmployeeListItem? item)
     {
         selected = item;
         loaded = item is null ? null : await Services.RunAsync<EmployeeDirectory, EmployeeDto?>(d => d.GetAsync(item.Id));
         form = loaded is null ? null : EmployeeFormModel.From(loaded);
+        Changes.Mark();
     }
 
     private async Task SaveAsync()
@@ -144,6 +157,7 @@
         loaded = await Services.RunAsync<EmployeeDirectory, EmployeeDto?>(d => d.GetAsync(id));
         form = loaded is null ? null : EmployeeFormModel.From(loaded);
         selected = loaded is null ? null : new EmployeeListItem(loaded.Id, loaded.Code, loaded.Name, loaded.DepartmentName, loaded.IsWorking);
+        Changes.Mark();
     }
 
     private async Task ReloadSideDataAsync()
