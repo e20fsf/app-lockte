@@ -11,6 +11,9 @@ namespace Lockte.Web.Menus;
 /// </summary>
 public static class OrderMenu
 {
+    /// <summary>Under the buttons that find an order to edit: the ones that were delivered in full are not listed there (24/12/2569).</summary>
+    private const string OutstandingOnly = "แสดงเฉพาะใบที่ยังมียอดค้างส่ง*";
+
     public static string HrefOf(int number) => Menu.HrefOf(number);
 
     public static ProgramMenu Menu { get; } = new("order", "ผลผลิตและ ORDER", Icons.Material.Filled.Factory, "order", "order/menu", "order",
@@ -55,10 +58,10 @@ public static class OrderMenu
         ]),
         new(9, "แก้ไขและลบ ORDER", 2,
         [
-            new("เลือกตามเลขที่ ORDER", Code: "SCR-06-1", Page: "order/orders/edit/number"),
-            new("เลือกตามวันที่ ORDER", Code: "SCR-06-2", Page: "order/orders/edit/date"),
-            new("เลือกตามรหัสลูกค้า", Code: "SCR-06-3", Page: "order/orders/edit/customer"),
-            new("แก้ไข ORDER ที่เขตการขายรับมาทั้งหมด", Code: "SCR-06-4", Page: "order/orders/edit/history"), // แก้ไข ORDER ที่เซลรับมาทั้งหมด
+            new("เลือกตามเลขที่ ORDER", Code: "SCR-06-1", Page: "order/orders/edit/number", Note: OutstandingOnly),
+            new("เลือกตามวันที่ ORDER", Code: "SCR-06-2", Page: "order/orders/edit/date", Note: OutstandingOnly),
+            new("เลือกตามรหัสลูกค้า", Code: "SCR-06-3", Page: "order/orders/edit/customer", Note: OutstandingOnly),
+            new("แก้ไข ORDER ที่เขตการขายรับมาทั้งหมด", Code: "SCR-06-4", Page: "order/orders/edit/history", Note: "แสดงทุกใบที่รับเข้ามา รวมใบที่ส่งครบแล้ว"), // แก้ไข ORDER ที่เซลรับมาทั้งหมด
             new("เพิ่มเขตการขาย", Code: "SCR-07-1", Page: "order/territories/new"), // เพิ่มรายชื่อเซล
             new("แก้ไขและลบเขตการขาย", Code: "SCR-07-2", Page: "order/territories"), // แก้ไขและลบรายชื่อเซล
         ]),

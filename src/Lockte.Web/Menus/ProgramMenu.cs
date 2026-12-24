@@ -6,7 +6,8 @@ namespace Lockte.Web.Menus;
 /// menu (a PDF in a new tab, as Access opened its preview). <see cref="Code"/> is unique within its program (a suffix
 /// tells apart items that share one SCR/RPT), because the placeholder is found by it.
 /// </summary>
-public sealed record MenuItem(string Text, int? SubMenu = null, string? Code = null, string? Page = null, bool NewTab = false);
+/// <param name="Note">A line in smaller type under the text of the button (24/12/2569), e.g. what the page lists.</param>
+public sealed record MenuItem(string Text, int? SubMenu = null, string? Code = null, string? Page = null, bool NewTab = false, string? Note = null);
 
 /// <summary>A menu page; <see cref="Back"/> is where its "กลับเมนูเดิม" goes (null on the main menu).</summary>
 public sealed record MenuPage(int Number, string Title, int? Back, IReadOnlyList<MenuItem> Items);
