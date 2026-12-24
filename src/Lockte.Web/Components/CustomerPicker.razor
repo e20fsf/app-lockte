@@ -8,7 +8,7 @@
 <MudAutocomplete T="CustomerDto" Value="Value" ValueChanged="ValueChanged" Label="@Label" SearchFunc="SearchAsync" Clearable="@Clearable"
                  TextChanged="@(t => text = t)" OnBlur="OnBlurAsync"
                  ToStringFunc="@(c => c is null ? "" : $"{c.Code}  {c.Name}")" ResetValueOnEmptyText="true" MaxItems="@null" Style="@Style"
-                 CoerceText="false" Dense="true" ShowProgressIndicator="true" RelativeWidth="DropdownWidth.Adaptive" PopoverClass="customer-pick-popover"
+                 CoerceText="false" Dense="true" ShowProgressIndicator="true" Error="Error" ErrorText="@ErrorText" RelativeWidth="DropdownWidth.Adaptive" PopoverClass="customer-pick-popover"
                  AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" AdornmentIcon="@PickDialogs.Icon" OnAdornmentClick="OpenWindowAsync"
                  AdornmentAriaLabel="เปิดหน้าต่างเลือกลูกค้า">
     <ItemTemplate Context="c"><CustomerPickerRow Customer="c" Term="@searched" /></ItemTemplate>
@@ -23,6 +23,8 @@
     [Parameter] public string Label { get; set; } = "รหัสลูกค้า (รหัส หรือ ชื่อ)";
     [Parameter] public bool Clearable { get; set; }
     [Parameter] public string? Style { get; set; }
+    [Parameter] public bool Error { get; set; }
+    [Parameter] public string? ErrorText { get; set; }
     /// <summary>Pick from this list (same search rule) instead of the whole register.</summary>
     [Parameter] public IReadOnlyList<CustomerDto>? Candidates { get; set; }
 
