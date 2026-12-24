@@ -35,7 +35,7 @@ public sealed class ReleaseNotesTests
     {
         var releases = ReleaseNotes.Parse(Sample);
 
-        Assert.Equal(["v1.1.0", "v1.0.0"], releases.Select(r => r.Version));
+        Assert.Equal(["1.1.0", "1.0.0"], releases.Select(r => r.Version));
         Assert.Equal(["ข้อแรก", "ข้อสอง"], releases[0].Changes);
         Assert.Empty(releases[0].Notes);
         Assert.Equal(["รุ่นแรก"], releases[1].Notes);
@@ -61,7 +61,7 @@ public sealed class ReleaseNotesTests
         Assert.Equal(expected, ReleaseNotes.ThaiDate(text));
 
     [Theory]
-    [InlineData("v1.4.0-20261212-1657-01234", "v1.4.0")]
+    [InlineData("v1.4.0-20261212-1657-01234", "1.4.0")]
     [InlineData("1.0.0", null)]
     public void Running_is_the_release_number_of_the_package(string informational, string? expected) =>
         Assert.Equal(expected, ReleaseNotes.Running(new AppVersion(informational)));
@@ -73,7 +73,7 @@ public sealed class ReleaseNotesTests
         var file = ReleaseNotes.Parse(File.ReadAllText(Path.Combine(Repo().FullName, "CHANGELOG.md")));
 
         Assert.Equal(file.Select(r => r.Version), all.Select(r => r.Version));
-        Assert.Contains(all, r => r.Version == "v1.0.0");
+        Assert.Contains(all, r => r.Version == "1.0.0");
         Assert.All(all, r => Assert.NotEmpty(r.Date));
     }
 
@@ -125,7 +125,7 @@ public sealed class ReleaseNotesTests
         Assert.DoesNotContain(Encoded(ReleaseNotes.OverviewTitle), staff);
         Assert.Contains($">{Encoded(ReleaseNotes.BeforeFirstTitle)}</h2>", admin);
         Assert.Contains($">{Encoded(ReleaseNotes.OverviewTitle)}</h2>", admin);
-        Assert.Contains(">v1.0.0</h2>", staff);
+        Assert.Contains(">1.0.0</h2>", staff);
     }
 
     [Fact]

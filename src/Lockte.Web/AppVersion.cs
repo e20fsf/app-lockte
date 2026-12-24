@@ -5,8 +5,8 @@ namespace Lockte.Web;
 
 /// <summary>
 /// The version of the deployed package (#453). deploy/Build-Package.ps1 passes the same string as version.txt —
-/// vX.Y.Z-yyyyMMdd-HHmm-ssfff, the number from CHANGELOG.md and when it was built — as the assembly's InformationalVersion,
-/// and the page shows it as "vX.Y.Z (yyyyMMdd-HHmmssfff)". A build that did not come from the script (dev PC, tests) has only the
+/// X.Y.Z-yyyyMMdd-HHmm-ssfff, the number from CHANGELOG.md and when it was built — as the assembly's InformationalVersion,
+/// and the page shows it as "X.Y.Z (yyyyMMdd-HHmmssfff)" (a leading "v", as older builds had, is dropped). A build that did not come from the script (dev PC, tests) has only the
 /// SDK default (1.0.0, maybe +commit) and shows "dev". Anything else is shown as it is.
 /// </summary>
 public sealed partial class AppVersion(string? informationalVersion)
@@ -32,6 +32,6 @@ public sealed partial class AppVersion(string? informationalVersion)
         return release.Success ? $"{release.Groups[1].Value} ({release.Groups[2].Value}-{release.Groups[3].Value}{release.Groups[4].Value})" : v;
     }
 
-    [GeneratedRegex(@"^(v\d+\.\d+\.\d+)-(\d{8})-(\d{4})-(\d{5})$")]
+    [GeneratedRegex(@"^v?(\d+\.\d+\.\d+)-(\d{8})-(\d{4})-(\d{5})$")]
     private static partial Regex Release();
 }
