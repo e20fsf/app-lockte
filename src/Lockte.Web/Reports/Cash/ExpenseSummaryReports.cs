@@ -40,7 +40,7 @@ public static class ExpenseSummaryReports
         {
             var last = decimal.TryParse(lastPay, NumberStyles.Number, CultureInfo.InvariantCulture, out var typed) ? typed : 0m;
             var report = await BuildAsync(lines, from, to, last);
-            var pdf = await printer.PrintAsync<ExpenseSummaryView>(Title, Paper.LetterPortrait, new() { ["Report"] = report }, AccountClaims.DisplayNameOf(http.User), cancellationToken: cancellationToken);
+            var pdf = await printer.PrintAsync<ExpenseSummaryView>(Title, Paper.LetterPortrait, new() { ["Report"] = report }, AccountClaims.DisplayNameOf(http.User), cancellationToken: cancellationToken, header: false);
             return ReportsRegistration.Pdf(http, pdf, $"สรุปค่าใช้จ่ายเงินสดย่อย {from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)} ถึง {to.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
         });
         return reports;
