@@ -126,6 +126,15 @@ public sealed class ProgramMenuTests
         Assert.Same(PurchMenu.Menu, ProgramMenus.Of("purch/settings"));
     }
 
+    [Theory] // the two shortcuts of menu 8 open report pages of menu 2 without taking over their breadcrumb
+    [InlineData("SCR-20-1", "RPT-20", "purch/reports/receipts/summary")]
+    [InlineData("SCR-20-2", "RPT-25", "purch/reports/receipts/resale")]
+    public void Receipt_shortcuts_open_the_existing_report_pages(string shortcut, string report, string path)
+    {
+        Assert.Equal(path + "?from=8", PurchMenu.Menu.HrefOf(PurchMenu.Menu.FindItem(shortcut)!.Value.Item));
+        Assert.Equal(PurchMenu.Menu.FindItem(report)!.Value.Item.Text, PurchMenu.Menu.Trail(path + "?from=8")[^1].Text);
+    }
+
     [Fact]
     public void Calib_menus_are_the_eight_legacy_switchboard_pages_without_จบโปรแกรม()
     {

@@ -48,8 +48,9 @@ public static class PurchMenu
         [
             new("รับวัตถุดิบ", SubMenu: 5),
             new("รายงานการรับวัตถุดิบ", SubMenu: 2),
-            new("รับวัตถุดิบหลัก", Code: "SCR-20-1"),
-            new("รับสินค้าซื้อมาขาย", Code: "SCR-20-2"), // รับสินค้าซื้อมาขายไป
+            // ?from=8: the report pages of menu 2, the query keeps their breadcrumb on the report's own item (ProgramMenu.Trail)
+            new("รับวัตถุดิบหลัก", Code: "SCR-20-1", Page: "purch/reports/receipts/summary?from=8"),
+            new("รับสินค้าซื้อมาขาย", Code: "SCR-20-2", Page: "purch/reports/receipts/resale?from=8"), // รับสินค้าซื้อมาขายไป
         ]),
         new(5, "รับวัตถุดิบ", 8,
         [
