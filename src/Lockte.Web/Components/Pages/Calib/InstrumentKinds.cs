@@ -30,7 +30,7 @@ public sealed record InstrumentKindInfo(
     public static IReadOnlyList<InstrumentKindInfo> All { get; } =
     [
         new(InstrumentKind.External, "ext", CalibMenu.External, "เพิ่มเครื่องมือวัดสอบเทียบภายนอก", "แก้ไขและลบเครื่องมือวัดสอบเทียบภายนอก", "ชื่อเครื่องมือวัด",
-            ShowStandard: false, Internal: false),
+            ShowManual: true, ShowStandard: false, Internal: false),
         new(InstrumentKind.Caliper, "caliper", CalibMenu.Caliper, "เพิ่มรายชื่อเครื่องมือวัดสอบเทียบภายใน", "แก้ไขและลบเครื่องมือวัด (เวอร์เนีย, ไฮเกจ, ไมโครมิเตอร์)", "ชื่อเครื่องมือวัด", ShowManual: true),
         new(InstrumentKind.PressureGauge, "pg", CalibMenu.PressureGauge, "เพิ่มรายชื่อเครื่องมือวัดสอบเทียบภายใน", "แก้ไขและลบเครื่องมือวัด (เพรสเซอร์เกจ)", "ชื่อเครื่องมือวัด", ShowManual: true),
         new(InstrumentKind.Scale, "scale", CalibMenu.Scale, "เพิ่มรายชื่อเครื่องมือวัดสอบเทียบภายใน", "แก้ไขและลบเครื่องมือวัด (เครื่องชั่ง)", "ชื่อเครื่องมือวัด", ShowManual: true),

@@ -22,8 +22,8 @@ public sealed class JigScreenTests
     {
         var others = InstrumentKindInfo.All.Where(k => k.Kind != InstrumentKind.Jig).ToList();
         Assert.All(others, k => Assert.False(k.ShowAxis));
-        // #476: the manual number is typed per instrument for every kind calibrated in house; an external one has none
-        Assert.Equal([InstrumentKind.Caliper, InstrumentKind.PressureGauge, InstrumentKind.Scale, InstrumentKind.TempControl], others.Where(k => k.ShowManual).Select(k => k.Kind));
+        // #476: the manual number is typed per instrument for every kind, external calibration included
+        Assert.Equal([InstrumentKind.External, InstrumentKind.Caliper, InstrumentKind.PressureGauge, InstrumentKind.Scale, InstrumentKind.TempControl], others.Where(k => k.ShowManual).Select(k => k.Kind));
     }
 }
 
