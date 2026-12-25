@@ -3,13 +3,16 @@
 @using Lockte.Sales
 @using Lockte.SharedKernel
 @using Lockte.SharedKernel.Persistence
+@using Lockte.Prod
 @inject ScopedServices Services
+@inject PickDialogs Picks
 @inject ISnackbar Snackbar
 @inject IDialogService Dialogs
 
 @* คีย์รายการส่งของเอง (เมนู 10 ข้อ 4, แก้ไข 25/12/2569): many deliveries on one screen, everything typed — the user knows the numbers, so
    there is no list to pick from. เลขที่ ORDER + ลำดับ find the backorder line of a row (a blank เลขที่ ORDER = the row above); "บันทึก" cuts
-   every row together, all or none (SalesDeliveryEditor.AddManyAsync). *@
+   every row together, all or none (SalesDeliveryEditor.AddKeyedAsync). A ลำดับ with no backorder line (แก้ไข 25/12/2569) opens fields to
+   key the goods and shop by hand: that row is added as typed and cuts nothing. *@
 <LeaveGuard Dirty="@(() => rows.Any(r => !r.Blank))" />
 <PageTitle>คีย์รายการส่งของเอง — LOCKTE</PageTitle>
 <h1 class="mb-4">คีย์รายการส่งของเอง</h1>
@@ -17,11 +20,11 @@
 <MudPaper Class="pa-4" Outlined="true">
     <MudGrid Spacing="2">
         <MudItem xs="6" sm="3"><MudDatePicker Editable="true" @bind-Date="deliveryDate" Label="วันที่ส่ง *" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" /></MudItem>
-        <MudItem xs="6" sm="3"><MudTextField @bind-Value="invoiceNo" Label="เลขที่บิล *" MaxLength="SalesDeliveryRegistry.InvoiceNoLength" /></MudItem>
+        <MudItem xs="6" sm="3"><MudTextField T="string" Value="invoiceNo" ValueChanged="InvoiceNoChanged" Label="เลขที่บิล *" MaxLength="SalesDeliveryRegistry.InvoiceNoLength" /></MudItem>
     </MudGrid>
 
     <div class="mt-3 delivery-key">
-        <style>.delivery-key th, .delivery-key td { padding: 4px 6px !important; } .delivery-key table { min-width: 60rem; }</style>
+        <style>.delivery-key th, .delivery-key td { padding: 4px 6px !important; } .delivery-key table { min-width: 56rem; }</style>
         <MudSimpleTable Dense="true">
             <thead>
                 <tr>
@@ -45,7 +48,8 @@
                             }
                             else if (row.Problem is not null)
                             {
-                                <MudText Typo="Typo.body2" Color="Color.Error">@row.Problem</MudText>
+                                <MudText Typo="Typo.body2" Color="Color.Warning">@row.Problem</MudText>
+                                <MudText Typo="Typo.caption">คีย์เป็นรายการใหม่ได้ในแถวล่าง (ไม่ตัดยอดค้างส่ง)</MudText>
                             }
                         </td>
                         <td style="text-align:right">@(row.Line is { } a ? $"{Plain(a.OutstandingQuantity)} {a.Unit}" : "")</td>
@@ -62,6 +66,26 @@
                         </td>
                         <td><MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" aria-label="ลบแถว" OnClick="@(() => RemoveAsync(row))" /></td>
                     </tr>
+                    @if (row.IsNew)
+                    {
+                        <tr @key="row.NewKey">
+                            <td></td>
+                            <td colspan="10">
+                                <MudGrid Spacing="2" Class="pb-2">
+                                    <MudItem xs="12" sm="3">
+                                        <MudAutocomplete T="ProductListItem" Value="row.Product" ValueChanged="@(v => ProductChosenAsync(row, v))" Label="รหัสสินค้า (ค้นหา)" SearchFunc="SearchProductAsync" AdornmentIcon="@PickDialogs.Icon" AdornmentAriaLabel="เปิดหน้าต่างเลือกสินค้า"
+                                                         OnAdornmentClick="@(async () => { if (await Picks.ProductAsync() is { } p) await ProductChosenAsync(row, p); })"
+                                                         ToStringFunc="@(p => p is null ? "" : p.Code)" ResetValueOnEmptyText="true" MaxItems="30" />
+                                    </MudItem>
+                                    <MudItem xs="12" sm="5"><MudTextField @bind-Value="row.ProductName" Label="ชื่อสินค้า" /></MudItem>
+                                    <MudItem xs="6" sm="2"><MudTextField @bind-Value="row.Unit" Label="หน่วย" /></MudItem>
+                                    <MudItem xs="6" sm="2"><MudNumericField T="decimal?" @bind-Value="row.UnitPrice" Label="ราคา" HideSpinButtons="true" Min="0m" /></MudItem>
+                                    <MudItem xs="12" sm="6"><CustomerPicker Value="row.Customer" ValueChanged="@(v => CustomerChosen(row, v))" Label="ร้านค้า (ค้นหาด้วยรหัสหรือชื่อ)" /></MudItem>
+                                    <MudItem xs="12" sm="6"><MudTextField @bind-Value="row.CustomerName" Label="ชื่อร้านค้า (แก้เองได้)" MaxLength="CustomerRegistry.NameLength" /></MudItem>
+                                </MudGrid>
+                            </td>
+                        </tr>
+                    }
                 }
             </tbody>
         </MudSimpleTable>
@@ -74,7 +98,7 @@
     <MudText Typo="Typo.caption">เว้นเลขที่ ORDER ว่าง = ORDER เดียวกับแถวบน</MudText>
 
     <div class="mt-3">
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="busy">บันทึกและตัดยอดทั้งหมด</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="busy">บันทึกทั้งหมด</MudButton>
     </div>
 </MudPaper>
 
@@ -92,7 +116,7 @@
 
     private static string Plain(decimal value) => (value / 1.0000000000000000000000000000m).ToString("#,0.####");
 
-    private static decimal? Amount(Row row) => row.Line is { } l && row.Quantity is { } q ? SalesOrderRules.Amount(q, l.UnitPrice) : null;
+    private static decimal? Amount(Row row) => row.Quantity is { } q && (row.Line is not null || row.IsNew) ? SalesOrderRules.Amount(q, row.Line is { } l ? l.UnitPrice : row.UnitPrice) : null;
 
     /// <summary>ค้าง − ส่ง, counting the rows above that are on the same ORDER line.</summary>
     private decimal Remaining(Row row) => row.Line!.OutstandingQuantity - rows.TakeWhile(r => r != row).Append(row).Where(r => r.Line?.LineId == row.Line.LineId).Sum(r => r.Quantity ?? 0);
@@ -108,6 +132,45 @@
     private void Grow()
     {
         if (rows.Count == 0 || !rows[^1].Blank) rows.Add(NextRow());
+    }
+
+    /// <summary>ลำดับในบิล goes on from what the bill already has (แก้ไข 25/12/2569).</summary>
+    private async Task InvoiceNoChanged(string? value)
+    {
+        invoiceNo = value?.Trim();
+        var last = 0;
+        if (!string.IsNullOrEmpty(invoiceNo))
+        {
+            var search = new DeliverySearch(InvoiceNo: invoiceNo);
+            var sent = await Services.RunAsync<SalesDeliveryDirectory, IReadOnlyList<DeliveryDto>>(d => d.SearchAsync(search));
+            if (search.InvoiceNo != invoiceNo) return; // something else was typed meanwhile
+            last = sent.Max(d => d.InvoiceLine) ?? 0;
+        }
+        foreach (var row in rows) row.InvoiceLine = ++last;
+    }
+
+    private async Task<IEnumerable<ProductListItem>> SearchProductAsync(string? text, CancellationToken _)
+        => await Services.RunAsync<ProductDirectory, IReadOnlyList<ProductListItem>>(d => d.SearchAsync(text, null, 30));
+
+    private static void CustomerChosen(Row row, CustomerDto? customer)
+    {
+        if (customer?.Id == row.Customer?.Id) return; // the same shop again: keep a name typed over
+        row.Customer = customer;
+        row.CustomerName = customer?.Name;
+    }
+
+    /// <summary>ชื่อ, หน่วย and ราคา follow the chosen สินค้า from the register; all can be typed over.</summary>
+    private async Task ProductChosenAsync(Row row, ProductListItem? product)
+    {
+        if (product?.Id == row.Product?.Id) return;
+        row.Product = product;
+        row.ProductName = product?.Name;
+        row.Unit = product?.Unit;
+        row.UnitPrice = null;
+        Grow();
+        if (product is null) return;
+        var full = await Services.RunAsync<ProductDirectory, ProductDto?>(p => p.GetAsync(product.Id));
+        if (row.Product?.Id == product.Id) row.UnitPrice = full?.SellingPrice / 1.0000000000000000000000000000m;
     }
 
     private async Task OrderNoChanged(Row row, string? value)
@@ -143,7 +206,16 @@
         row.Problem = null;
         if (row.Line is not null) return;
         var reason = await Services.RunAsync<SalesDeliveryDirectory, string>(d => d.NoBackorderReasonAsync(number, no.Value));
-        if (number == OrderOf(row) && no == row.LineNo) row.Problem = reason;
+        if (number != OrderOf(row) || no != row.LineNo) return;
+        row.Problem = reason;
+        // a row keyed whole starts with the shop of its ORDER; one the user chose is kept
+        if (row.Customer is not null && row.ShopOf != row.Customer.Id) return;
+        var shop = await Services.RunAsync<SalesDeliveryDirectory, (int CustomerId, string? CustomerName)?>(d => d.OrderShopAsync(number));
+        var customer = shop is { } s ? await Services.RunAsync<CustomerDirectory, CustomerDto?>(c => c.GetAsync(s.CustomerId)) : null;
+        if (number != OrderOf(row) || no != row.LineNo) return;
+        row.Customer = customer;
+        row.CustomerName = shop?.CustomerName;
+        row.ShopOf = customer?.Id;
     }
 
     private async Task SaveAsync()
@@ -156,7 +228,8 @@
         var errors = filled.SelectMany(r =>
         {
             var at = $"แถว {rows.IndexOf(r) + 1}: ";
-            if (r.Line is null) return [at + (r.Problem ?? "กรุณากรอกเลขที่ ORDER และลำดับ")];
+            if (r.Line is null && !r.IsNew) return [at + "กรุณากรอกเลขที่ ORDER และลำดับ"];
+            if (r.IsNew && (r.Product is null || r.Customer is null)) return [at + "กรุณาเลือกสินค้าและร้านค้า"];
             return r.Quantity is > 0 ? Array.Empty<string>() : [at + "กรุณากรอกจำนวนส่ง"];
         }).ToList();
         if (errors.Count > 0) { foreach (var error in errors) Snackbar.Add(error, Severity.Error); return; }
@@ -164,11 +237,15 @@
         busy = true;
         try
         {
-            var over = filled.Where(r => Remaining(r) < 0).Select(r => $"แถว {rows.IndexOf(r) + 1} เกิน {Plain(-Remaining(r))} {r.Line!.Unit}").ToList();
+            var over = filled.Where(r => r.Line is not null && Remaining(r) < 0).Select(r => $"แถว {rows.IndexOf(r) + 1} เกิน {Plain(-Remaining(r))} {r.Line!.Unit}").ToList();
             if (over.Count > 0 && !await Dialogs.ConfirmAsync("ส่งเกินยอดค้าง", $"จำนวนส่งเกินยอดค้างส่ง: {string.Join(", ", over)} — บันทึกหรือไม่?", "บันทึก", "กลับไปแก้"))
                 return;
-            var input = filled.Select(r => new DeliveryAdd(r.Line!.LineId, r.Line.RowVersion, DateOnly.FromDateTime(date), invoiceNo, r.InvoiceLine, r.Lot, r.Quantity!.Value, r.Boxes)).ToList();
-            var result = await Services.RunAsync<SalesDeliveryEditor, ServiceResult>(e => e.AddManyAsync(input));
+            var day = DateOnly.FromDateTime(date);
+            var input = filled.Select(r => r.Line is { } l
+                ? new KeyedDelivery(new DeliveryAdd(l.LineId, l.RowVersion, day, invoiceNo, r.InvoiceLine, r.Lot, r.Quantity!.Value, r.Boxes))
+                : new KeyedDelivery(null, new FreeDelivery(day, invoiceNo, r.InvoiceLine, OrderOf(r), r.Customer!.Id, r.CustomerName, r.Product!.Id, r.ProductName, r.Unit,
+                    r.UnitPrice, r.Quantity!.Value, r.Boxes, r.Lot, r.LineNo))).ToList();
+            var result = await Services.RunAsync<SalesDeliveryEditor, ServiceResult>(e => e.AddKeyedAsync(input));
             foreach (var error in result.Errors) Snackbar.Add(error, Severity.Error); // "แถว n" counts the filled rows
             if (!result.Succeeded) return;
             Snackbar.Add($"บันทึกแล้ว {input.Count} รายการ บิล {invoiceNo}", Severity.Success);
@@ -198,7 +275,19 @@
         public DeliveryLineDto? Line { get; set; }
         public string? Problem { get; set; }
 
+        // a row keyed whole: its ORDER and ลำดับ have no backorder line
+        public bool IsNew => Line is null && Problem is not null;
+        public object NewKey { get; } = new();
+        public CustomerDto? Customer { get; set; }
+        /// <summary>The shop filled in from the ORDER, to tell it from one the user chose.</summary>
+        public int? ShopOf { get; set; }
+        public string? CustomerName { get; set; }
+        public ProductListItem? Product { get; set; }
+        public string? ProductName { get; set; }
+        public string? Unit { get; set; }
+        public decimal? UnitPrice { get; set; }
+
         /// <summary>Nothing typed on it (ลำดับในบิล is filled in for the user).</summary>
-        public bool Blank => string.IsNullOrEmpty(OrderNo) && LineNo is null && Quantity is null && Boxes is null && string.IsNullOrWhiteSpace(Lot);
+        public bool Blank => string.IsNullOrEmpty(OrderNo) && LineNo is null && Quantity is null && Boxes is null && string.IsNullOrWhiteSpace(Lot) && Product is null;
     }
 }
