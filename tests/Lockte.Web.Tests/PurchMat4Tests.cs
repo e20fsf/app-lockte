@@ -44,6 +44,11 @@ public sealed class PurchMat4Tests
     }
 
     [Fact]
+    public void The_group_choices_add_the_longer_letter_prefixes_under_each_saved_group()
+        => Assert.Equal(["B", "C", "CA", "CH", "W"],
+            Materials.GroupChoices(["B", "C", "W"], ["CH001", "ca341", "CA342", "C001", "B01", "XY1"]));
+
+    [Fact]
     public void The_print_in_code_order_prints_the_group_chosen_or_every_group()
     {
         Assert.Equal("reports/purch/lists/materials?group=W", Materials.PrintByCodeHref("W"));
