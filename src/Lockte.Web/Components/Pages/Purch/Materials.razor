@@ -61,7 +61,7 @@
     <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Class="mb-2">
         <MudText Typo="Typo.h6">รายชื่อวัตถุดิบ</MudText>
         <MudSelect T="string" @bind-Value="group" Label="กลุ่มรหัส" Clearable="true" Margin="Margin.Dense" Style="max-width:12rem">
-            @foreach (var g in groups)
+            @foreach (var g in GroupChoices(groups, (materials ?? []).Select(m => m.Code)))
             {
                 <MudSelectItem T="string" Value="g">@g*</MudSelectItem>
             }
@@ -94,6 +94,15 @@
 
     public static string PrintByCodeLabel(string? group)
         => "พิมพ์รายชื่อตามรหัส " + (string.IsNullOrEmpty(group) ? "(ทุกกลุ่ม)" : group + "*");
+
+    /// <summary>The กลุ่มรหัส to choose from: the saved groups, each followed by the longer letter prefixes its codes have (C → CA, CH).</summary>
+    public static IReadOnlyList<string> GroupChoices(IReadOnlyList<string> groups, IEnumerable<string> codes)
+        => groups.Concat(codes
+                .Select(c => new string(c.TakeWhile(char.IsLetter).ToArray()).ToUpperInvariant())
+                .Where(p => groups.Any(g => p.Length > g.Length && p.StartsWith(g, StringComparison.OrdinalIgnoreCase))))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
     private IReadOnlyList<MaterialDto>? materials;
     private IReadOnlyList<string> groups = [];
