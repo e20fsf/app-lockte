@@ -151,6 +151,7 @@ h1:focus { outline: none; }
 .menu-item.mud-button-root { justify-content: flex-start; text-align: left; font-size: 1.1rem; font-weight: 500; padding: 1rem 1.25rem; min-height: 64px; color: var(--lk-ink); background: #fff; border: 1px solid var(--lk-line); border-radius: var(--lk-radius); box-shadow: var(--lk-shadow); transition: box-shadow .15s, border-color .15s, transform .15s; }
 .menu-item.mud-button-root .mud-button-label { width: 100%; justify-content: space-between; }
 .menu-item .menu-text { display: flex; align-items: center; gap: .75rem; }
+.menu-item .menu-new { flex: none; font-size: .7rem; font-weight: 600; line-height: 1; padding: .25rem .55rem; border-radius: 999px; text-transform: none; color: var(--mud-palette-info); background: color-mix(in srgb, var(--mud-palette-info) 12%, transparent); }
 .menu-item .menu-label { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.25; text-align: left; }
 .menu-item .menu-note { font-size: .74rem; font-weight: 400; color: var(--lk-muted); text-transform: none; margin-top: .1rem; }
 .menu-item .menu-no { flex: none; min-width: 2rem; height: 2rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; background: var(--lk-primary-tint); color: var(--lk-primary-dark); font-weight: 700; }

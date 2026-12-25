@@ -325,4 +325,17 @@ public sealed class ProgramMenuTests
         Assert.Equal("cash/ranges/scrap", CashMenu.Menu.HrefOf(CashMenu.Menu.FindItem("SCR-05-scrap")!.Value.Item)); // built (#244)
         Assert.Equal("cash/SCR-06", CashMenu.Menu.HrefOf(CashMenu.Menu.FindItem("SCR-06")!.Value.Item)); // not built yet (Q-09): the placeholder
     }
+
+    [Fact] // แก้ไข 25/12/2569: the buttons tagged "ใหม่" are the menus the Access programs did not have
+    public void Only_the_menus_new_in_the_web_app_are_tagged()
+    {
+        static IEnumerable<string> Tagged(Lockte.Web.Menus.ProgramMenu menu)
+            => Enumerable.Range(1, 40).Select(menu.Find).Where(p => p is not null).SelectMany(p => p!.Items).Where(i => i.IsNew).Select(i => i.Code!).Order(StringComparer.Ordinal);
+
+        Assert.Equal(["ORDER-BOARD", "ORDER-HISTORY", "QA-1", "QA-2", "SCR-09-4"], Tagged(Lockte.Web.Menus.OrderMenu.Menu));
+        Assert.Equal(["SCR-10-SCAN", "SCR-43-WELFARE", "SETTINGS-LEAVE"], Tagged(Lockte.Web.Menus.EmployeeMenu.Menu));
+        Assert.Equal(["REQ-MONTHLY", "SETTINGS"], Tagged(Lockte.Web.Menus.PurchMenu.Menu));
+        Assert.Equal(["JIG-SHEETS", "SETTINGS"], Tagged(Lockte.Web.Menus.CalibMenu.Menu));
+        Assert.Empty(Tagged(Lockte.Web.Menus.CashMenu.Menu));
+    }
 }
