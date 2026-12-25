@@ -140,9 +140,10 @@
         var lines = await Services.RunAsync<SalesDeliveryDirectory, IReadOnlyList<DeliveryLineDto>>(d => d.GetLinesAsync(number));
         if (number != OrderOf(row) || no != row.LineNo) return; // something else was typed meanwhile
         row.Line = lines.FirstOrDefault(l => l.LineNo == no);
-        row.Problem = row.Line is not null ? null
-            : lines.Count == 0 ? $"ไม่พบ ORDER {number} ที่ยังค้างส่ง"
-            : $"ORDER {number} ไม่มีลำดับ {no} ค้างส่ง (ที่ค้าง: {string.Join(", ", lines.Select(l => l.LineNo).Order())})";
+        row.Problem = null;
+        if (row.Line is not null) return;
+        var reason = await Services.RunAsync<SalesDeliveryDirectory, string>(d => d.NoBackorderReasonAsync(number, no.Value));
+        if (number == OrderOf(row) && no == row.LineNo) row.Problem = reason;
     }
 
     private async Task SaveAsync()

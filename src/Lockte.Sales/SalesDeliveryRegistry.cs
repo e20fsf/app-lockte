@@ -366,6 +366,31 @@ public sealed class SalesDeliveryDirectory(SalesDbContext db, IProductLookup? pr
                 l.PendingInvoiceLine, l.PendingQuantity, l.PendingAmount, l.PendingLot, l.PendingBoxes, l.RowVersion)).ToList();
     }
 
+    /// <summary>
+    /// คีย์รายการส่งของเอง: why the typed เลขที่ ORDER (and ลำดับ) has no backorder line — already sent (with the bills and days it went
+    /// on), a ลำดับ that is not among those still owed, or no such ORDER.
+    /// </summary>
+    public async Task<string> NoBackorderReasonAsync(string orderNo, int lineNo)
+    {
+        var number = orderNo.Trim();
+        var open = await db.SalesOrderLines.Where(l => l.OutstandingQuantity != 0 && db.SalesOrders.Any(o => o.Id == l.SalesOrderId && o.OrderNo == number))
+            .Select(l => l.LineNo).OrderBy(n => n).ToListAsync();
+        var sent = db.Deliveries.AsNoTracking().Where(d => d.OrderNo == number);
+        if (open.Count > 0) sent = sent.Where(d => d.LineNo == lineNo); // only that line: the others are still owed
+        var bills = (await sent.Select(d => new { d.InvoiceNo, d.DeliveryDate }).Distinct().ToListAsync())
+            .OrderBy(b => b.DeliveryDate).ThenBy(b => b.InvoiceNo)
+            .Select(b => string.Join(" ", new[]
+            {
+                string.IsNullOrEmpty(b.InvoiceNo) ? "ไม่มีเลขที่บิล" : $"บิล {b.InvoiceNo}",
+                b.DeliveryDate is { } day ? $"วันที่ {ThaiDate.Format(day)}" : "",
+            }).TrimEnd())
+            .ToList();
+        var owed = open.Count > 0 ? $" (ลำดับที่ค้างส่ง: {string.Join(", ", open)})" : "";
+        if (bills.Count == 0) return open.Count > 0 ? $"ORDER {number} ไม่มีลำดับ {lineNo} ค้างส่ง{owed}" : $"ไม่พบ ORDER {number} ที่ยังค้างส่ง";
+        var what = open.Count > 0 ? $"ORDER {number} ลำดับ {lineNo}" : $"ORDER {number}";
+        return $"{what} ส่งครบแล้ว — {string.Join(", ", bills)}{owed}";
+    }
+
     /// <summary>How many lines have a quantity typed — what "บันทึก" will process, in every order.</summary>
     public Task<int> CountPendingAsync() => db.SalesOrderLines.CountAsync(l => l.PendingQuantity != null);
 
