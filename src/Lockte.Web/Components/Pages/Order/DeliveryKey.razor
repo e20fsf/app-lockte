@@ -1,0 +1,203 @@
+@page "/order/deliveries/key"
+@attribute [Authorize]
+@using Lockte.Sales
+@using Lockte.SharedKernel
+@using Lockte.SharedKernel.Persistence
+@inject ScopedServices Services
+@inject ISnackbar Snackbar
+@inject IDialogService Dialogs
+
+@* คีย์รายการส่งของเอง (เมนู 10 ข้อ 4, แก้ไข 25/12/2569): many deliveries on one screen, everything typed — the user knows the numbers, so
+   there is no list to pick from. เลขที่ ORDER + ลำดับ find the backorder line of a row (a blank เลขที่ ORDER = the row above); "บันทึก" cuts
+   every row together, all or none (SalesDeliveryEditor.AddManyAsync). *@
+<LeaveGuard Dirty="@(() => rows.Any(r => !r.Blank))" />
+<PageTitle>คีย์รายการส่งของเอง — LOCKTE</PageTitle>
+<h1 class="mb-4">คีย์รายการส่งของเอง</h1>
+
+<MudPaper Class="pa-4" Outlined="true">
+    <MudGrid Spacing="2">
+        <MudItem xs="6" sm="3"><MudDatePicker Editable="true" @bind-Date="deliveryDate" Label="วันที่ส่ง *" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" /></MudItem>
+        <MudItem xs="6" sm="3"><MudTextField @bind-Value="invoiceNo" Label="เลขที่บิล *" MaxLength="SalesDeliveryRegistry.InvoiceNoLength" /></MudItem>
+    </MudGrid>
+
+    <div class="mt-3 delivery-key">
+        <style>.delivery-key th, .delivery-key td { padding: 4px 6px !important; } .delivery-key table { min-width: 60rem; }</style>
+        <MudSimpleTable Dense="true">
+            <thead>
+                <tr>
+                    <th style="width:4rem">ในบิล</th><th style="width:8rem">เลขที่ ORDER</th><th style="width:4rem">ลำดับ</th><th>สินค้า / ลูกค้า</th>
+                    <th style="text-align:right">ค้างส่ง</th><th style="width:6rem">จำนวนส่ง</th><th style="width:4rem">กล่อง</th><th style="width:6rem">Lot</th>
+                    <th style="text-align:right">มูลค่า</th><th style="text-align:right">เหลือค้าง</th><th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in rows)
+                {
+                    <tr @key="row">
+                        <td><MudNumericField T="int?" @bind-Value="row.InvoiceLine" HideSpinButtons="true" aria-label="ลำดับในบิล" /></td>
+                        <td><MudTextField T="string" Value="row.OrderNo" ValueChanged="@(v => OrderNoChanged(row, v))" Placeholder="@OrderAbove(row)" MaxLength="SalesOrderRegistry.OrderNoLength" aria-label="เลขที่ ORDER" /></td>
+                        <td><MudNumericField T="int?" Value="row.LineNo" ValueChanged="@(v => LineNoChanged(row, v))" HideSpinButtons="true" aria-label="ลำดับใน ORDER" /></td>
+                        <td>
+                            @if (row.Line is { } l)
+                            {
+                                <div><b>@l.ProductCode</b> @l.ProductName · @l.UnitPrice?.ToString("N2") บาท</div>
+                                <MudText Typo="Typo.caption">@l.CustomerCode @l.CustomerName · ORDER @ThaiDate.Format(l.OrderDate)@(l.DueDate is { } due ? $" · กำหนดส่ง {ThaiDate.Format(due)}" : "")</MudText>
+                            }
+                            else if (row.Problem is not null)
+                            {
+                                <MudText Typo="Typo.body2" Color="Color.Error">@row.Problem</MudText>
+                            }
+                        </td>
+                        <td style="text-align:right">@(row.Line is { } a ? $"{Plain(a.OutstandingQuantity)} {a.Unit}" : "")</td>
+                        <td><MudNumericField T="decimal?" Value="row.Quantity" ValueChanged="@(v => { row.Quantity = v; Grow(); })" HideSpinButtons="true" Min="0m" aria-label="จำนวนส่ง" /></td>
+                        <td><MudNumericField T="decimal?" @bind-Value="row.Boxes" HideSpinButtons="true" Min="0m" aria-label="จำนวนกล่อง" /></td>
+                        <td><MudTextField @bind-Value="row.Lot" MaxLength="SalesDeliveryRegistry.LotLength" aria-label="Lot" /></td>
+                        <td style="text-align:right">@Amount(row)?.ToString("N2")</td>
+                        <td style="text-align:right">
+                            @if (row.Line is not null && row.Quantity is not null)
+                            {
+                                var left = Remaining(row);
+                                <MudText Typo="Typo.body2" Color="@(left < 0 ? Color.Error : Color.Default)">@(left < 0 ? $"เกิน {Plain(-left)}" : Plain(left))</MudText>
+                            }
+                        </td>
+                        <td><MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" aria-label="ลบแถว" OnClick="@(() => RemoveAsync(row))" /></td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    </div>
+
+    <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mt-3" Wrap="Wrap.Wrap">
+        <MudButton StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => rows.Add(NextRow()))">เพิ่มแถว</MudButton>
+        <MudText Typo="Typo.body2">@Filled.Count() รายการ · มูลค่ารวม <b>@Filled.Sum(r => Amount(r) ?? 0).ToString("N2")</b></MudText>
+    </MudStack>
+    <MudText Typo="Typo.caption">เว้นเลขที่ ORDER ว่าง = ORDER เดียวกับแถวบน</MudText>
+
+    <div class="mt-3">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="busy">บันทึกและตัดยอดทั้งหมด</MudButton>
+    </div>
+</MudPaper>
+
+<MudButton Href="@OrderMenu.HrefOf(10)" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mt-4">กลับเมนูเดิม</MudButton>
+
+@code {
+    private const int StartRows = 5;
+
+    private DateTime? deliveryDate = DateTime.Today;
+    private string? invoiceNo;
+    private readonly List<Row> rows = Enumerable.Range(1, StartRows).Select(i => new Row { InvoiceLine = i }).ToList();
+    private bool busy;
+
+    private IEnumerable<Row> Filled => rows.Where(r => !r.Blank);
+
+    private static string Plain(decimal value) => (value / 1.0000000000000000000000000000m).ToString("#,0.####");
+
+    private static decimal? Amount(Row row) => row.Line is { } l && row.Quantity is { } q ? SalesOrderRules.Amount(q, l.UnitPrice) : null;
+
+    /// <summary>ค้าง − ส่ง, counting the rows above that are on the same ORDER line.</summary>
+    private decimal Remaining(Row row) => row.Line!.OutstandingQuantity - rows.TakeWhile(r => r != row).Append(row).Where(r => r.Line?.LineId == row.Line.LineId).Sum(r => r.Quantity ?? 0);
+
+    /// <summary>The เลขที่ ORDER a row with none of its own takes: the nearest typed above it.</summary>
+    private string? OrderAbove(Row row) => rows.TakeWhile(r => r != row).LastOrDefault(r => !string.IsNullOrEmpty(r.OrderNo))?.OrderNo;
+
+    private string? OrderOf(Row row) => string.IsNullOrEmpty(row.OrderNo) ? OrderAbove(row) : row.OrderNo;
+
+    private Row NextRow() => new() { InvoiceLine = (rows.Max(r => r.InvoiceLine) ?? 0) + 1 };
+
+    /// <summary>There is always a blank row to go on to.</summary>
+    private void Grow()
+    {
+        if (rows.Count == 0 || !rows[^1].Blank) rows.Add(NextRow());
+    }
+
+    private async Task OrderNoChanged(Row row, string? value)
+    {
+        row.OrderNo = value?.Trim();
+        Grow();
+        // the rows below that take this เลขที่ ORDER follow it
+        foreach (var r in rows.SkipWhile(r => r != row).TakeWhile(r => r == row || string.IsNullOrEmpty(r.OrderNo)).ToList()) await FindLineAsync(r);
+    }
+
+    private async Task LineNoChanged(Row row, int? value)
+    {
+        row.LineNo = value;
+        Grow();
+        await FindLineAsync(row);
+    }
+
+    private async Task RemoveAsync(Row row)
+    {
+        rows.Remove(row);
+        Grow();
+        foreach (var r in rows.ToList()) await FindLineAsync(r); // a row may have taken its เลขที่ ORDER from the removed one
+    }
+
+    /// <summary>The backorder line of the row's เลขที่ ORDER and ลำดับ, or why there is none.</summary>
+    private async Task FindLineAsync(Row row)
+    {
+        var (number, no) = (OrderOf(row), row.LineNo);
+        if (string.IsNullOrEmpty(number) || no is null) { row.Line = null; row.Problem = null; return; }
+        var lines = await Services.RunAsync<SalesDeliveryDirectory, IReadOnlyList<DeliveryLineDto>>(d => d.GetLinesAsync(number));
+        if (number != OrderOf(row) || no != row.LineNo) return; // something else was typed meanwhile
+        row.Line = lines.FirstOrDefault(l => l.LineNo == no);
+        row.Problem = row.Line is not null ? null
+            : lines.Count == 0 ? $"ไม่พบ ORDER {number} ที่ยังค้างส่ง"
+            : $"ORDER {number} ไม่มีลำดับ {no} ค้างส่ง (ที่ค้าง: {string.Join(", ", lines.Select(l => l.LineNo).Order())})";
+    }
+
+    private async Task SaveAsync()
+    {
+        if (busy) return;
+        if (deliveryDate is not { } date) { Snackbar.Add("กรุณากรอกวันที่ส่ง", Severity.Error); return; }
+        if (string.IsNullOrWhiteSpace(invoiceNo)) { Snackbar.Add("กรุณากรอกเลขที่บิล", Severity.Error); return; }
+        var filled = Filled.ToList();
+        if (filled.Count == 0) { Snackbar.Add("ยังไม่ได้กรอกรายการ", Severity.Error); return; }
+        var errors = filled.SelectMany(r =>
+        {
+            var at = $"แถว {rows.IndexOf(r) + 1}: ";
+            if (r.Line is null) return [at + (r.Problem ?? "กรุณากรอกเลขที่ ORDER และลำดับ")];
+            return r.Quantity is > 0 ? Array.Empty<string>() : [at + "กรุณากรอกจำนวนส่ง"];
+        }).ToList();
+        if (errors.Count > 0) { foreach (var error in errors) Snackbar.Add(error, Severity.Error); return; }
+
+        busy = true;
+        try
+        {
+            var over = filled.Where(r => Remaining(r) < 0).Select(r => $"แถว {rows.IndexOf(r) + 1} เกิน {Plain(-Remaining(r))} {r.Line!.Unit}").ToList();
+            if (over.Count > 0 && !await Dialogs.ConfirmAsync("ส่งเกินยอดค้าง", $"จำนวนส่งเกินยอดค้างส่ง: {string.Join(", ", over)} — บันทึกหรือไม่?", "บันทึก", "กลับไปแก้"))
+                return;
+            var input = filled.Select(r => new DeliveryAdd(r.Line!.LineId, r.Line.RowVersion, DateOnly.FromDateTime(date), invoiceNo, r.InvoiceLine, r.Lot, r.Quantity!.Value, r.Boxes)).ToList();
+            var result = await Services.RunAsync<SalesDeliveryEditor, ServiceResult>(e => e.AddManyAsync(input));
+            foreach (var error in result.Errors) Snackbar.Add(error, Severity.Error); // "แถว n" counts the filled rows
+            if (!result.Succeeded) return;
+            Snackbar.Add($"บันทึกแล้ว {input.Count} รายการ บิล {invoiceNo}", Severity.Success);
+            rows.Clear();
+            for (var i = 1; i <= StartRows; i++) rows.Add(new Row { InvoiceLine = i });
+            invoiceNo = null; // the next bill; วันที่ส่ง stays
+        }
+        catch (ConcurrencyConflictException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+            foreach (var r in filled) await FindLineAsync(r);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private sealed class Row
+    {
+        public int? InvoiceLine { get; set; }
+        public string? OrderNo { get; set; }
+        public int? LineNo { get; set; }
+        public decimal? Quantity { get; set; }
+        public decimal? Boxes { get; set; }
+        public string? Lot { get; set; }
+        public DeliveryLineDto? Line { get; set; }
+        public string? Problem { get; set; }
+
+        /// <summary>Nothing typed on it (ลำดับในบิล is filled in for the user).</summary>
+        public bool Blank => string.IsNullOrEmpty(OrderNo) && LineNo is null && Quantity is null && Boxes is null && string.IsNullOrWhiteSpace(Lot);
+    }
+}

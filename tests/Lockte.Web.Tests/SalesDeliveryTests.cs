@@ -369,4 +369,47 @@ public sealed class SalesDeliveryTests(LocalDbFixture db)
 
         Assert.Equal(70m, (await LinesAsync(f.Number)).Single().OutstandingQuantity);
     }
+
+    // ---------- คีย์รายการส่งของเอง (แก้ไข 25/12/2569) ----------
+
+    private Task<Lockte.SharedKernel.ServiceResult> AddManyAsync(params DeliveryAdd[] rows) => AsAsync(s => s.Get<SalesDeliveryEditor>().AddManyAsync(rows));
+
+    private static DeliveryAdd Row(DeliveryLineDto line, decimal quantity, int invoiceLine = 1, string? lot = null)
+        => new(line.LineId, line.RowVersion, new DateOnly(2026, 12, 25), "0118557", invoiceLine, lot, quantity, null);
+
+    [Fact] // two orders, and the same line on two rows (two lots): every row is a delivery and each cuts the backorder
+    public async Task Several_deliveries_keyed_together_are_all_recorded()
+    {
+        var first = await NewSetupAsync();
+        var second = await NewSetupAsync();
+        await NewOrderAsync(first, 100, 10m);
+        await NewOrderAsync(second, 50, 10m);
+        var a = (await LinesAsync(first.Number)).Single();
+        var b = (await LinesAsync(second.Number)).Single();
+
+        var result = await AddManyAsync(Row(a, 30, 1, "l1"), Row(a, 20, 2, "l2"), Row(b, 50, 3));
+
+        Assert.True(result.Succeeded, string.Join(" ", result.Errors));
+        Assert.Equal(50m, (await LinesAsync(first.Number)).Single().OutstandingQuantity);
+        Assert.Empty(await LinesAsync(second.Number));
+        Assert.Equal(2, (await AsAsync(s => s.Get<SalesDeliveryDirectory>().SearchAsync(new DeliverySearch(OrderNo: first.Number)))).Count);
+    }
+
+    [Fact] // all or none: a refused row, or a line someone else cut meanwhile, leaves nothing recorded
+    public async Task One_bad_row_records_none_of_them()
+    {
+        var f = await NewSetupAsync();
+        await NewOrderAsync(f, 100, 10m);
+        var line = (await LinesAsync(f.Number)).Single();
+
+        var refused = await AddManyAsync(Row(line, 30), Row(line, 0, 2));
+
+        Assert.False(refused.Succeeded);
+        Assert.StartsWith("แถว 2:", refused.Errors.Single());
+        Assert.Equal(100m, (await LinesAsync(f.Number)).Single().OutstandingQuantity);
+
+        Assert.True((await AddManyAsync(Row(line, 10))).Succeeded);
+        await Assert.ThrowsAsync<ConcurrencyConflictException>(() => AddManyAsync(Row(line, 10)));
+        Assert.Equal(90m, (await LinesAsync(f.Number)).Single().OutstandingQuantity);
+    }
 }
