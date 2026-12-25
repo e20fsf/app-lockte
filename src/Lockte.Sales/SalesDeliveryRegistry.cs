@@ -304,6 +304,29 @@ public sealed class SalesDeliveryEditor(SalesDbContext db, IProductLookup? produ
         return ServiceResult.Ok(delivery.Id);
     }
 
+    /// <summary>
+    /// คีย์รายการส่งของเอง (แก้ไข 25/12/2569): several deliveries keyed on one screen, each as <see cref="AddAsync"/>, all or none. The same
+    /// backorder line may be on two rows (two lots of one product). An error names its row (1 = the first of <paramref name="rows"/>).
+    /// </summary>
+    public async Task<ServiceResult> AddManyAsync(IReadOnlyList<DeliveryAdd> rows)
+    {
+        if (rows.Count == 0) return ServiceResult.Fail("ไม่มีรายการให้บันทึก");
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var saved = new Dictionary<int, byte[]>(); // the row version of a line this batch has already cut
+        var lastId = 0;
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            if (saved.TryGetValue(row.LineId, out var version)) row = row with { LineRowVersion = version };
+            var result = await AddAsync(row);
+            if (!result.Succeeded) return new ServiceResult(false, result.Errors.Select(e => $"แถว {i + 1}: {e}").ToList());
+            lastId = result.Id!.Value;
+            if (db.SalesOrderLines.Local.FirstOrDefault(l => l.Id == row.LineId) is { } line) saved[row.LineId] = line.RowVersion;
+        }
+        await transaction.CommitAsync();
+        return ServiceResult.Ok(lastId);
+    }
+
     /// <summary>ลบรายการส่ง (the delete button with a confirmation, instead of clearing a field, BR-021). Already gone succeeds.</summary>
     public async Task<ServiceResult> DeleteAsync(int id, byte[] rowVersion)
     {

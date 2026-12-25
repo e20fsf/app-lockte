@@ -92,6 +92,7 @@ public static class OrderMenu
             new("แก้ไขตามเลขที่บิล", Code: "SCR-09-1", Page: "order/deliveries/edit/invoice"),
             new("แก้ไขตามเลขที่ใบ ORDER", Code: "SCR-09-2", Page: "order/deliveries/edit/order"),
             new("แก้ไขตามวันที่", Code: "SCR-09-3", Page: "order/deliveries/edit/date"),
+            new("คีย์รายการส่งของเอง", Code: "SCR-09-4", Page: "order/deliveries/key"), // new (แก้ไข 25/12/2569)
         ]),
         new(3, "ผลผลิต", 1,
         [
