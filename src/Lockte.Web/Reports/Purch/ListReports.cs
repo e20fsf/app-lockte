@@ -1,6 +1,7 @@
 using Lockte.Purch;
 using Lockte.SharedKernel;
 using Lockte.Web.Accounts;
+using Lockte.Web.Reports.Order;
 
 namespace Lockte.Web.Reports.Purch;
 
@@ -29,6 +30,14 @@ public static class ListReports
         return new MaterialListReport(prefix, byName, (byName ? NameOrder.ByName(rows, m => m.Name, m => m.Code) : rows.OrderBy(m => m.Code, StringComparer.Ordinal)).ToList());
     }
 
+    /// <summary>"ส่งออก Excel" of the material screen, laid out as the legacy list the user showed: every material by รหัส; ที่, รหัส, ชื่อ, หน่วย, ราคา under the company and report names.</summary>
+    public static SummaryTable MaterialsTable(IReadOnlyList<MaterialDto> all)
+        => new(ReportHtml.Company, MaterialByCodeTitle,
+            [new("ที่", SummaryFormat.Integer), new("รหัส"), new("ชื่อวัตถุดิบ"), new("หน่วย"), new("ราคา", SummaryFormat.Money)],
+            Materials(all, null, byName: false).Rows
+                .Select((m, i) => new object?[] { i + 1, m.Code, m.Name, m.Unit, m.Cost })
+                .ToList());
+
     public static SupplierListReport Suppliers(IReadOnlyList<SupplierDto> all, bool byName)
         => new(byName, (byName ? NameOrder.ByName(all, s => s.Name, s => s.Code) : all.OrderBy(s => s.Code, StringComparer.Ordinal)).ToList());
 
@@ -43,6 +52,9 @@ public static class ListReports
                 AccountClaims.DisplayNameOf(http.User), cancellationToken: cancellationToken);
             return ReportsRegistration.Pdf(http, pdf, report.ByName ? "รายชื่อวัตถุดิบตามชื่อ" : "รายชื่อวัตถุดิบตามรหัส");
         });
+
+        group.MapGet("/materials/excel", async (MaterialDirectory materials) =>
+            Results.File(XlsxWriter.Write(MaterialsTable(await materials.GetAllAsync())), XlsxWriter.ContentType, "รายชื่อวัตถุดิบ.xlsx"));
 
         group.MapGet("/suppliers", async (bool? byName, SupplierDirectory suppliers, HttpContext http, ReportPrinter printer, CancellationToken cancellationToken) =>
         {
