@@ -426,4 +426,28 @@ public sealed class SalesDeliveryTests(LocalDbFixture db)
         Assert.Equal($"ORDER {f.Number} ส่งครบแล้ว — บิล 0118557 วันที่ 25/12/2569", await Why(1));
         Assert.Equal("ไม่พบ ORDER 00-00-0000 ที่ยังค้างส่ง", await AsAsync(s => s.Get<SalesDeliveryDirectory>().NoBackorderReasonAsync("00-00-0000", 1)));
     }
+
+    [Fact] // แก้ไข 25/12/2569: typed whole on the edit screen — no backorder is looked at or cut; ลำดับ goes on from the ORDER's last
+    public async Task A_delivery_keyed_whole_is_added_after_the_bill_and_leaves_the_order_alone()
+    {
+        var f = await NewSetupAsync();
+        await NewOrderAsync(f, 100, 10m);
+        Assert.True((await AddManyAsync(Row((await LinesAsync(f.Number)).Single(), 40))).Succeeded);
+        FreeDelivery Typed(decimal quantity, int invoiceLine) => new(new DateOnly(2026, 12, 26), "0118557", invoiceLine, f.Number, f.Customer, "ชื่อที่พิมพ์เอง",
+            f.Product, null, null, 23m, quantity, null, "x1");
+
+        var result = await AsAsync(s => s.Get<SalesDeliveryEditor>().AddFreeAsync([Typed(20, 2), Typed(500, 3)]));
+
+        Assert.True(result.Succeeded, string.Join(" ", result.Errors));
+        var added = (await AsAsync(s => s.Get<SalesDeliveryDirectory>().SearchAsync(new DeliverySearch(OrderNo: f.Number)))).Where(d => d.Lot == "X1").OrderBy(d => d.LineNo).ToList();
+        Assert.Equal([2, 3], added.Select(d => d.LineNo));
+        Assert.Equal((20m, 460m, "ชื่อที่พิมพ์เอง", "สินค้าส่งของ", "คู่", new DateOnly(2026, 10, 17)),
+            (added[0].Quantity, added[0].Amount, added[0].CustomerName, added[0].ProductName, added[0].Unit, added[0].OrderDate));
+        Assert.Equal(60m, (await LinesAsync(f.Number)).Single().OutstandingQuantity);
+
+        var refused = await AsAsync(s => s.Get<SalesDeliveryEditor>().AddFreeAsync([Typed(1, 4), Typed(0, 5)]));
+        Assert.False(refused.Succeeded);
+        Assert.StartsWith("แถว 2:", refused.Errors.Single());
+        Assert.Equal(3, (await AsAsync(s => s.Get<SalesDeliveryDirectory>().SearchAsync(new DeliverySearch(OrderNo: f.Number)))).Count);
+    }
 }

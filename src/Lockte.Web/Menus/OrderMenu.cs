@@ -45,7 +45,7 @@ public static class OrderMenu
             new("กำหนดส่ง (พิมพ์รายงานให้สโตร์)", Code: "RPT-05", Page: "order/delivery-reports/schedule"),
             new("บันทึกการส่งของ", Code: "SCR-08", Page: "order/deliveries/record"), // บันทึกการส่งออก
             new("รายงานการส่งของ", SubMenu: 5), // รายงานการส่งออก
-            new("แก้ไขรายการส่งของ", SubMenu: 10), // แก้ไขรายการส่งออก
+            new("เพิ่มและแก้ไขรายการส่งของ", SubMenu: 10), // แก้ไขรายการส่งออก
             new("ประวัติใบ ORDER (ใครสร้าง ใครแก้)", Code: "ORDER-HISTORY", Page: "order/orders/history-log"), // ใหม่ UAT 2026-11-24
         ]),
         new(17, "รับ ORDER", 2, // แยก SALE ORDER
@@ -87,7 +87,7 @@ public static class OrderMenu
             new("สรุปการส่งของตามเขตการขายรายเดือน", Code: "RPT-08-7", Page: "order/export-reports/territory-months"), // สรุปส่งออกตามเซล1..12
             new("ยอดขายของพนักงานขายแต่ละคน", Code: "RPT-09-1", Page: "order/export-reports/sales-person"), // ยอดขายSALEแต่ละคน
         ]),
-        new(10, "แก้ไขรายการส่งของ", 2, // แก้ไขรายการส่งออก
+        new(10, "เพิ่มและแก้ไขรายการส่งของ", 2, // แก้ไขรายการส่งออก
         [
             new("แก้ไขตามเลขที่บิล", Code: "SCR-09-1", Page: "order/deliveries/edit/invoice"),
             new("แก้ไขตามเลขที่ใบ ORDER", Code: "SCR-09-2", Page: "order/deliveries/edit/order"),
