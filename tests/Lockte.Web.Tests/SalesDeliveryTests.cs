@@ -476,4 +476,24 @@ public sealed class SalesDeliveryTests(LocalDbFixture db)
         var shop = await AsAsync(s => s.Get<SalesDeliveryDirectory>().OrderShopAsync(f.Number));
         Assert.Equal(f.Customer, shop!.Value.CustomerId);
     }
+
+    [Fact] // ใหม่ 25/12/2569: ORDER แยกตามเขต — by the first part of the number, with the latest of the year and the progress
+    public async Task The_board_shows_each_territory_with_its_latest_number()
+    {
+        var setup = await NewSetupAsync();
+        var f = setup with { Number = $"{Random.Shared.Next(20, 99)}-69-{Random.Shared.Next(1, 9999):0000}" }; // the board only reads SS-YY-NNNN
+        await NewOrderAsync(f, 100, 10m);
+        Task<OrderBoard> Board() => AsAsync(s => s.Get<SalesOrderBoard>().GetAsync(new DateOnly(2026, 10, 17)));
+
+        var row = (await Board()).Orders.Single(o => o.OrderNo == f.Number);
+        Assert.Equal((OrderProgress.Waiting, 1000m, 1000m, 1), (row.Progress, row.Amount, row.OutstandingAmount, row.Lines));
+
+        Assert.True((await AddManyAsync(Row((await LinesAsync(f.Number)).Single(), 40))).Succeeded);
+        var board = await Board();
+        row = board.Orders.Single(o => o.OrderNo == f.Number);
+        Assert.Equal((OrderProgress.Partial, 600m), (row.Progress, row.OutstandingAmount));
+        var territory = board.Territories.Single(t => t.Code == row.TerritoryCode);
+        Assert.Equal(board.Orders.Where(o => o.TerritoryCode == row.TerritoryCode).Max(o => o.OrderNo), territory.LatestNumber);
+        Assert.Equal(board.Year, f.Number.Split('-')[1]);
+    }
 }

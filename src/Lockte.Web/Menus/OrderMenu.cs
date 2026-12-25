@@ -47,6 +47,7 @@ public static class OrderMenu
             new("รายงานการส่งของ", SubMenu: 5), // รายงานการส่งออก
             new("เพิ่มและแก้ไขรายการส่งของ", SubMenu: 10), // แก้ไขรายการส่งออก
             new("ประวัติใบ ORDER (ใครสร้าง ใครแก้)", Code: "ORDER-HISTORY", Page: "order/orders/history-log"), // ใหม่ UAT 2026-11-24
+            new("ORDER แยกตามเขต และเลขล่าสุด", Code: "ORDER-BOARD", Page: "order/orders/by-territory"), // ใหม่ 25/12/2569
         ]),
         new(17, "รับ ORDER", 2, // แยก SALE ORDER
         [
