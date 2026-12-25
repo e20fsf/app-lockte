@@ -1,3 +1,4 @@
+using Lockte.SharedKernel;
 using Lockte.Prod;
 using Lockte.Sales;
 using Lockte.SharedKernel.Persistence;
@@ -449,5 +450,30 @@ public sealed class SalesDeliveryTests(LocalDbFixture db)
         Assert.False(refused.Succeeded);
         Assert.StartsWith("แถว 2:", refused.Errors.Single());
         Assert.Equal(3, (await AsAsync(s => s.Get<SalesDeliveryDirectory>().SearchAsync(new DeliverySearch(OrderNo: f.Number)))).Count);
+    }
+
+    [Fact] // แก้ไข 25/12/2569: on คีย์รายการส่งของเอง a row with no backorder line is keyed whole, saved with the cut rows — all or none
+    public async Task Cut_rows_and_rows_keyed_whole_are_saved_together()
+    {
+        var f = await NewSetupAsync();
+        await NewOrderAsync(f, 100, 10m);
+        var line = (await LinesAsync(f.Number)).Single();
+        KeyedDelivery Free(decimal quantity, int lineNo) => new(null, new FreeDelivery(new DateOnly(2026, 12, 25), "0118557", 2, f.Number, f.Customer, null,
+            f.Product, null, null, 23m, quantity, null, null, lineNo));
+        Task<ServiceResult> Save(params KeyedDelivery[] rows) => AsAsync(s => s.Get<SalesDeliveryEditor>().AddKeyedAsync(rows));
+
+        var refused = await Save(new KeyedDelivery(Row(line, 40)), Free(0, 3));
+        Assert.False(refused.Succeeded);
+        Assert.StartsWith("แถว 2: จำนวนส่ง", refused.Errors.Single());
+        Assert.Equal(100m, (await LinesAsync(f.Number)).Single().OutstandingQuantity);
+
+        var saved = await Save(new KeyedDelivery(Row(line, 40)), Free(5, 3), Free(6, 3));
+
+        Assert.True(saved.Succeeded, string.Join(" ", saved.Errors));
+        var all = await AsAsync(s => s.Get<SalesDeliveryDirectory>().SearchAsync(new DeliverySearch(OrderNo: f.Number)));
+        Assert.Equal([1, 3, 4], all.Select(d => d.LineNo).OrderBy(n => n)); // the typed ลำดับ is kept while free
+        Assert.Equal(60m, (await LinesAsync(f.Number)).Single().OutstandingQuantity);
+        var shop = await AsAsync(s => s.Get<SalesDeliveryDirectory>().OrderShopAsync(f.Number));
+        Assert.Equal(f.Customer, shop!.Value.CustomerId);
     }
 }
