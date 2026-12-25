@@ -30,6 +30,15 @@ public sealed class ListReportTests
     }
 
     [Fact]
+    public void The_excel_table_of_materials_is_the_legacy_list_by_code()
+    {
+        var table = ListReports.MaterialsTable([Material("C01", "กล่อง"), Material("B01", "ลวด", 12.5m)]);
+        Assert.Equal("บริษัท ล็อคเต้ จำกัด", table.Title);
+        Assert.Equal(["ที่", "รหัส", "ชื่อวัตถุดิบ", "หน่วย", "ราคา"], table.Columns.Select(c => c.Header));
+        Assert.Equal([[1, "B01", "ลวด", "กก.", 12.5m], [2, "C01", "กล่อง", "กก.", 1m]], table.Rows);
+    }
+
+    [Fact]
     public void Suppliers_are_listed_by_code_or_by_name()
     {
         var all = new[] { Supplier("S2", "บริษัท ข"), Supplier("S1", "บริษัท ค"), Supplier("S3", "บริษัท ก") };
