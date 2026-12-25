@@ -100,6 +100,13 @@ public sealed record DeliveryEdit(
 /// </summary>
 public sealed record DeliveryAdd(int LineId, byte[] LineRowVersion, DateOnly? DeliveryDate, string? InvoiceNo, int? InvoiceLine, string? Lot, decimal Quantity, decimal? Boxes);
 
+/// <summary>
+/// A delivery keyed whole on the edit screen (แก้ไข 25/12/2569): no backorder line behind it — the user types the ORDER, the shop and the goods.
+/// </summary>
+public sealed record FreeDelivery(
+    DateOnly? DeliveryDate, string? InvoiceNo, int? InvoiceLine, string? OrderNo, int CustomerId, string? CustomerName,
+    int ProductId, string? ProductName, string? Unit, decimal? UnitPrice, decimal Quantity, decimal? Boxes, string? Lot);
+
 /// <summary>How a delivery is found on SCR-09: by เลขที่บิล, เลขที่ ORDER or วันที่ส่ง.</summary>
 public sealed record DeliverySearch(string? InvoiceNo = null, string? OrderNo = null, DateOnly? Date = null);
 
@@ -325,6 +332,59 @@ public sealed class SalesDeliveryEditor(SalesDbContext db, IProductLookup? produ
         }
         await transaction.CommitAsync();
         return ServiceResult.Ok(lastId);
+    }
+
+    /// <summary>
+    /// เพิ่มรายการส่งต่อท้ายบิล (แก้ไข 25/12/2569): records what was typed, all or none. It does not look at, or cut, any backorder and
+    /// leaves the ORDER as it is. ลำดับ is the next one of the เลขที่ ORDER; วันที่ ORDER and กำหนดส่ง are copied when the ORDER is known.
+    /// </summary>
+    public async Task<ServiceResult> AddFreeAsync(IReadOnlyList<FreeDelivery> rows)
+    {
+        if (rows.Count == 0) return ServiceResult.Fail("ไม่มีรายการให้บันทึก");
+        var errors = new List<string>();
+        var deliveries = new List<Delivery>();
+        var lastLine = new Dictionary<string, int>();
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            var at = $"แถว {i + 1}: ";
+            var before = errors.Count;
+            var orderNo = Clean(row.OrderNo);
+            var invoiceNo = Clean(row.InvoiceNo);
+            var lot = Clean(row.Lot)?.ToUpperInvariant();
+            if (orderNo is null) errors.Add(at + "กรุณากรอกเลขที่ ORDER");
+            else if (orderNo.Length > SalesOrderRegistry.OrderNoLength) errors.Add(at + $"เลขที่ ORDER ยาวได้ไม่เกิน {SalesOrderRegistry.OrderNoLength} ตัว");
+            if (invoiceNo is null) errors.Add(at + "กรุณากรอกเลขที่บิล");
+            else if (invoiceNo.Length > SalesDeliveryRegistry.InvoiceNoLength) errors.Add(at + $"เลขที่บิลยาวได้ไม่เกิน {SalesDeliveryRegistry.InvoiceNoLength} ตัว");
+            if (lot?.Length > SalesDeliveryRegistry.LotLength) errors.Add(at + $"Lot ยาวได้ไม่เกิน {SalesDeliveryRegistry.LotLength} ตัว");
+            if (row.Quantity <= 0) errors.Add(at + "จำนวนส่งต้องมากกว่า 0");
+            if (row.UnitPrice < 0 || row.Boxes < 0) errors.Add(at + "ราคาและจำนวนกล่องต้องไม่ติดลบ");
+            var customer = await db.Customers.FirstOrDefaultAsync(c => c.Id == row.CustomerId);
+            if (customer is null) errors.Add(at + "กรุณาเลือกร้านค้าที่มีในทะเบียนลูกค้า");
+            var product = products is null ? null : await products.FindAsync(row.ProductId);
+            if (product is null) errors.Add(at + "กรุณาเลือกสินค้าที่มีในทะเบียนสินค้า");
+            if (errors.Count > before) continue;
+
+            var order = await db.SalesOrders.AsNoTracking().Include(o => o.Lines).FirstOrDefaultAsync(o => o.OrderNo == orderNo);
+            var sent = await db.Deliveries.AsNoTracking().Where(d => d.OrderNo == orderNo).ToListAsync();
+            var same = sent.Where(d => d.CustomerId == customer!.Id).OrderByDescending(d => d.Id).FirstOrDefault();
+            if (!lastLine.TryGetValue(orderNo!, out var lineNo))
+                lineNo = Math.Max(sent.Select(d => d.LineNo).DefaultIfEmpty().Max(), order?.Lines.Select(l => l.LineNo).DefaultIfEmpty().Max() ?? 0);
+            lastLine[orderNo!] = ++lineNo;
+            deliveries.Add(new Delivery
+            {
+                OrderNo = orderNo!, OrderDate = same?.OrderDate ?? order?.OrderDate, DueDate = same?.DueDate ?? order?.DeliveryDate, LineNo = lineNo,
+                Customer = customer!, CustomerName = Clean(row.CustomerName) ?? customer!.Name,
+                SalesTerritoryId = same?.SalesTerritoryId ?? customer!.SalesTerritoryId,
+                ProductId = product!.Id, ProductName = Clean(row.ProductName) ?? product.Name, Unit = Clean(row.Unit) ?? product.Unit, UnitPrice = row.UnitPrice,
+                DeliveryDate = row.DeliveryDate, InvoiceNo = invoiceNo, InvoiceLine = row.InvoiceLine, Lot = lot, Quantity = row.Quantity,
+                Amount = SalesOrderRules.Amount(row.Quantity, row.UnitPrice), Boxes = row.Boxes, Complete = true,
+            });
+        }
+        if (errors.Count > 0) return new ServiceResult(false, errors);
+        db.Deliveries.AddRange(deliveries);
+        await db.SaveChangesAsync();
+        return ServiceResult.Ok(deliveries[^1].Id);
     }
 
     /// <summary>ลบรายการส่ง (the delete button with a confirmation, instead of clearing a field, BR-021). Already gone succeeds.</summary>

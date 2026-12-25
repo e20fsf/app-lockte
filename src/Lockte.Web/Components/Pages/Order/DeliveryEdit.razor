@@ -131,48 +131,45 @@
 
 @if (adding)
 {
-    <MudPaper id="delivery-add-form" Class="pa-4 mt-4" Outlined="true">
-        <MudText Typo="Typo.h6" Class="mb-1">เพิ่มรายการส่งใหม่@(string.IsNullOrWhiteSpace(addForm.InvoiceNo) ? "" : $" ในบิล {addForm.InvoiceNo}")</MudText>
-        <MudText Typo="Typo.caption" Class="mb-2">วันที่ส่ง เลขที่บิล และลำดับในบิล ดึงมาจากบิลนี้ให้แล้ว (แก้ได้) — เลือก ORDER ที่ค้างส่งและลำดับ สินค้า ราคา และลูกค้ามาจาก ORDER บันทึกแล้วยอดค้างส่งของ ORDER ลดลงเท่าจำนวนส่ง เหมือนหน้าบันทึกการส่งของ</MudText>
-        <MudGrid Spacing="2">
-            <MudItem xs="6" sm="3"><MudDatePicker Editable="true" @bind-Date="addForm.DeliveryDate" Label="วันที่ส่ง" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Clearable="true" /></MudItem>
-            <MudItem xs="6" sm="3"><MudTextField @bind-Value="addForm.InvoiceNo" Label="เลขที่บิล" MaxLength="SalesDeliveryRegistry.InvoiceNoLength" /></MudItem>
-            <MudItem xs="6" sm="2"><MudNumericField T="int?" @bind-Value="addForm.InvoiceLine" Label="ลำดับในบิล" HideSpinButtons="true" /></MudItem>
-            <MudItem xs="6" sm="4"><MudTextField @bind-Value="addForm.Lot" Label="Lot" MaxLength="SalesDeliveryRegistry.LotLength" /></MudItem>
-            <MudItem xs="12">
-                <OrderNumberFinder @ref="addFinder" Side="OrderSide.Outstanding" Label="เลขที่ ORDER ที่ค้างส่ง (บางส่วนก็ได้)" SelectedId="addOrderId"
-                                   Picked="@(o => { addOrderId = o.Id; return LoadAddLinesAsync(o.OrderNo); })" />
-            </MudItem>
-            @if (addOrderNo is not null)
-            {
-                <MudItem xs="12" sm="6">
-                    <MudSelect T="int?" Value="addLine?.LineId" ValueChanged="AddLineChosen" Label="@($"ลำดับใน ORDER {addOrderNo}")" Dense="true"
-                               HelperText="@(addLines.Count == 0 ? "ORDER นี้ไม่มีรายการค้างส่งแล้ว" : null)">
-                        @foreach (var l in addLines)
-                        {
-                            <MudSelectItem T="int?" Value="@((int?)l.LineId)">@l.LineNo · @l.ProductCode @l.ProductName · ค้าง @Plain(l.OutstandingQuantity)</MudSelectItem>
-                        }
-                    </MudSelect>
-                </MudItem>
-            }
-            @if (addLine is not null)
-            {
-                <MudItem xs="12" sm="6"><MudText Class="mt-2">ลูกค้า <b>@addLine.CustomerCode @addLine.CustomerName</b></MudText></MudItem>
-                <MudItem xs="6" sm="4"><MudText Class="mt-2">สินค้า <b>@addLine.ProductCode</b> @addLine.ProductName (@addLine.Unit)</MudText></MudItem>
-                <MudItem xs="6" sm="2"><MudText Class="mt-2">ราคา <b>@addLine.UnitPrice?.ToString("N2")</b></MudText></MudItem>
-                <MudItem xs="6" sm="2"><MudText Class="mt-2">ค้างส่ง <b>@Plain(addLine.OutstandingQuantity)</b></MudText></MudItem>
-                <MudItem xs="6" sm="4"><MudText Class="mt-2">มูลค่า <b>@(SalesOrderRules.Amount(addForm.Quantity, addLine.UnitPrice)?.ToString("N2"))</b></MudText></MudItem>
-                <MudItem xs="6" sm="3"><MudNumericField T="decimal" @bind-Value="addForm.Quantity" Label="จำนวนส่ง" HideSpinButtons="true" Min="0m" /></MudItem>
-                <MudItem xs="6" sm="3"><MudNumericField T="decimal?" @bind-Value="addForm.Boxes" Label="จำนวนกล่อง" HideSpinButtons="true" Min="0m" /></MudItem>
-            }
-        </MudGrid>
+    <div id="delivery-add-form">
+        <MudText Typo="Typo.h6" Class="mt-4">เพิ่มรายการส่งใหม่</MudText>
+        <MudText Typo="Typo.caption">คีย์ได้เองทุกช่อง ไม่เช็กและไม่ตัดยอดค้างส่งของ ORDER — บันทึกแล้วต่อท้ายบิลและ ORDER ที่ใส่ไว้</MudText>
+        @foreach (var row in addRows)
+        {
+            <MudPaper @key="row" Class="pa-4 mt-2" Outlined="true">
+                <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                    <MudText Typo="Typo.subtitle2">รายการใหม่ที่ @(addRows.IndexOf(row) + 1)</MudText>
+                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" aria-label="เอารายการนี้ออก" OnClick="@(() => RemoveRow(row))" />
+                </MudStack>
+                <MudGrid Spacing="2">
+                    <MudItem xs="6" sm="3"><MudDatePicker Editable="true" @bind-Date="row.DeliveryDate" Label="วันที่ส่ง" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" Clearable="true" /></MudItem>
+                    <MudItem xs="6" sm="3"><MudTextField @bind-Value="row.InvoiceNo" Label="เลขที่บิล" MaxLength="SalesDeliveryRegistry.InvoiceNoLength" /></MudItem>
+                    <MudItem xs="6" sm="3"><MudNumericField T="int?" @bind-Value="row.InvoiceLine" Label="ลำดับในบิล" HideSpinButtons="true" /></MudItem>
+                    <MudItem xs="6" sm="3"><MudTextField @bind-Value="row.OrderNo" Label="เลขที่ ORDER" MaxLength="SalesOrderRegistry.OrderNoLength" /></MudItem>
+                    <MudItem xs="12" sm="6"><CustomerPicker Value="row.Customer" ValueChanged="@(v => CustomerChosen(row, v))" Label="ร้านค้า (ค้นหาด้วยรหัสหรือชื่อ)" /></MudItem>
+                    <MudItem xs="12" sm="6"><MudTextField @bind-Value="row.CustomerName" Label="ชื่อร้านค้า (แก้เองได้)" MaxLength="CustomerRegistry.NameLength" /></MudItem>
+                    <MudItem xs="12" sm="4">
+                        <MudAutocomplete T="ProductListItem" Value="row.Product" ValueChanged="@(v => ProductChosenAsync(row, v))" Label="รหัสสินค้า (ค้นหา)" SearchFunc="SearchProductAsync" AdornmentIcon="@PickDialogs.Icon" AdornmentAriaLabel="เปิดหน้าต่างเลือกสินค้า"
+                                         OnAdornmentClick="@(async () => { if (await Picks.ProductAsync() is { } p) await ProductChosenAsync(row, p); })"
+                                         ToStringFunc="@(p => p is null ? "" : p.Code)" ResetValueOnEmptyText="true" MaxItems="30" />
+                    </MudItem>
+                    <MudItem xs="12" sm="8"><MudTextField @bind-Value="row.ProductName" Label="ชื่อสินค้า" /></MudItem>
+                    <MudItem xs="6" sm="2"><MudNumericField T="decimal?" @bind-Value="row.Quantity" Label="จำนวนส่ง" HideSpinButtons="true" Min="0m" /></MudItem>
+                    <MudItem xs="6" sm="2"><MudTextField @bind-Value="row.Unit" Label="หน่วย" /></MudItem>
+                    <MudItem xs="6" sm="2"><MudNumericField T="decimal?" @bind-Value="row.UnitPrice" Label="ราคา" HideSpinButtons="true" Min="0m" /></MudItem>
+                    <MudItem xs="6" sm="2"><MudNumericField T="decimal?" @bind-Value="row.Boxes" Label="จำนวนกล่อง" HideSpinButtons="true" Min="0m" /></MudItem>
+                    <MudItem xs="6" sm="2"><MudTextField @bind-Value="row.Lot" Label="Lot" MaxLength="SalesDeliveryRegistry.LotLength" /></MudItem>
+                    <MudItem xs="6" sm="2"><MudText Class="mt-4">มูลค่า <b>@(SalesOrderRules.Amount(row.Quantity ?? 0, row.UnitPrice)?.ToString("N2"))</b></MudText></MudItem>
+                </MudGrid>
+            </MudPaper>
+        }
         <MudStack Row="true" Spacing="2" Class="mt-3" Wrap="Wrap.Wrap">
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => AddSaveAsync(false))" Disabled="busy || addLine is null">บันทึกรายการใหม่</MudButton>
-            <MudButton Variant="Variant.Outlined" OnClick="@(() => AddSaveAsync(true))" Disabled="busy || addLine is null">บันทึกและเพิ่มรายการต่อไป</MudButton>
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => addRows.Add(NextRow()))">เพิ่มรายการ</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="AddSaveAsync" Disabled="busy">บันทึกรายการที่เพิ่ม</MudButton>
             <MudSpacer />
             <MudButton OnClick="@(() => adding = false)">ยกเลิก</MudButton>
         </MudStack>
-    </MudPaper>
+    </div>
 }
 
 <MudButton Href="@OrderMenu.HrefOf(10)" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mt-4">กลับเมนูเดิม</MudButton>
@@ -202,9 +199,9 @@
 
     private string Title => Mode switch
     {
-        "order" => "แก้ไขรายการส่งของตามเลขที่ใบ ORDER",
+        "order" => "เพิ่มและแก้ไขรายการส่งของตามเลขที่ใบ ORDER",
         "date" => "แก้ไขรายการส่งของตามวันที่ส่ง",
-        _ => "แก้ไขรายการส่งของตามเลขที่บิล",
+        _ => "เพิ่มและแก้ไขรายการส่งของตามเลขที่บิล",
     };
 
     private static string Plain(decimal value) => (value / 1.0000000000000000000000000000m).ToString("0.####");
@@ -223,17 +220,12 @@
 
     private int? pickedOrderId;
 
-    // เพิ่มรายการส่ง (แก้ไข 21/12/2569)
+    // เพิ่มรายการส่ง (แก้ไข 25/12/2569)
     private bool adding;
-    private AddFormState addForm = new();
-    private OrderNumberFinder? addFinder;
-    private int? addOrderId;
-    private string? addOrderNo;
-    private IReadOnlyList<DeliveryLineDto> addLines = [];
-    private DeliveryLineDto? addLine;
+    private List<AddRow> addRows = [];
 
     private Unsaved? changes;
-    private Unsaved Changes => changes ??= new(() => editing is not null ? form : adding ? (object)addForm : null);
+    private Unsaved Changes => changes ??= new(() => editing is not null ? form : adding ? (object)addRows : null);
 
     private async Task SearchClickedAsync(Action? choose = null)
     {
@@ -259,65 +251,76 @@
     private async Task StartAddAsync()
     {
         editing = null;
-        adding = true;
-        var latest = found?.Where(d => d.DeliveryDate is not null).OrderByDescending(d => d.DeliveryDate).FirstOrDefault();
-        addForm = new AddFormState
+        // the date, bill, ORDER and shop come from what is on screen (all can be typed over)
+        var latest = found?.OrderByDescending(d => d.DeliveryDate).ThenByDescending(d => d.InvoiceLine).FirstOrDefault();
+        var invoiceNo = Mode == "order" ? latest?.InvoiceNo : searchInvoice;
+        var row = new AddRow
         {
-            DeliveryDate = (latest?.DeliveryDate is { } day ? day.ToDateTime(TimeOnly.MinValue) : DateTime.Today),
-            InvoiceNo = Mode == "order" ? latest?.InvoiceNo : searchInvoice,
-            InvoiceLine = (found?.Where(d => d.InvoiceNo == (Mode == "order" ? latest?.InvoiceNo : searchInvoice)).Max(d => d.InvoiceLine) ?? 0) + 1,
+            DeliveryDate = latest?.DeliveryDate is { } day ? day.ToDateTime(TimeOnly.MinValue) : DateTime.Today,
+            InvoiceNo = invoiceNo,
+            InvoiceLine = (found?.Where(d => d.InvoiceNo == invoiceNo).Max(d => d.InvoiceLine) ?? 0) + 1,
+            OrderNo = Mode == "order" ? searchOrder : latest?.OrderNo,
         };
-        addOrderId = null;
-        addOrderNo = null;
-        addLines = [];
-        addLine = null;
-        if (Mode == "order" && !string.IsNullOrWhiteSpace(searchOrder)) await LoadAddLinesAsync(searchOrder);
+        if (latest is not null)
+        {
+            row.Customer = await Services.RunAsync<CustomerDirectory, CustomerDto?>(c => c.GetAsync(latest.CustomerId));
+            row.CustomerName = latest.CustomerName;
+        }
+        addRows = [row];
+        adding = true;
         Changes.Mark();
     }
 
-    private async Task LoadAddLinesAsync(string orderNo)
+    /// <summary>The next item of the same bill: date, bill, ORDER and shop as the row above.</summary>
+    private AddRow NextRow() => addRows.LastOrDefault() is { } last
+        ? new AddRow
+        {
+            DeliveryDate = last.DeliveryDate, InvoiceNo = last.InvoiceNo, InvoiceLine = (last.InvoiceLine ?? 0) + 1,
+            OrderNo = last.OrderNo, Customer = last.Customer, CustomerName = last.CustomerName,
+        }
+        : new AddRow { DeliveryDate = DateTime.Today };
+
+    private void RemoveRow(AddRow row)
     {
-        addOrderNo = orderNo.Trim();
-        addLines = await Services.RunAsync<SalesDeliveryDirectory, IReadOnlyList<DeliveryLineDto>>(d => d.GetLinesAsync(orderNo));
-        addLine = null;
-        if (addLines.Count == 1) AddLineChosen(addLines[0].LineId);
+        addRows.Remove(row);
+        if (addRows.Count == 0) adding = false;
     }
 
-    private void AddLineChosen(int? lineId)
+    private static void CustomerChosen(AddRow row, CustomerDto? customer)
     {
-        addLine = addLines.FirstOrDefault(l => l.LineId == lineId);
-        addForm.Quantity = 0; // typed by the user — never pre-filled with the whole backorder
+        if (customer?.Id == row.Customer?.Id) return; // the same shop again: keep a name typed over
+        row.Customer = customer;
+        row.CustomerName = customer?.Name;
     }
 
-    private async Task AddSaveAsync(bool another)
+    /// <summary>ชื่อ, หน่วย and ราคา follow the chosen สินค้า from the register; all can be typed over.</summary>
+    private async Task ProductChosenAsync(AddRow row, ProductListItem? product)
     {
-        if (addLine is null) { Snackbar.Add("กรุณาเลือก ORDER และลำดับ", Severity.Error); return; }
+        if (product?.Id == row.Product?.Id) return;
+        row.Product = product;
+        row.ProductName = product?.Name;
+        row.Unit = product?.Unit;
+        row.UnitPrice = null;
+        if (product is null) return;
+        var full = await Services.RunAsync<ProductDirectory, ProductDto?>(p => p.GetAsync(product.Id));
+        if (row.Product?.Id == product.Id) row.UnitPrice = full?.SellingPrice / 1.0000000000000000000000000000m;
+    }
+
+    private async Task AddSaveAsync()
+    {
+        var missing = addRows.Select((r, i) => r.Customer is null || r.Product is null ? $"แถว {i + 1}: กรุณาเลือกร้านค้าและสินค้า" : null).OfType<string>().ToList();
+        if (missing.Count > 0) { foreach (var error in missing) Snackbar.Add(error, Severity.Error); return; }
         busy = true;
         try
         {
-            var input = new DeliveryAdd(addLine.LineId, addLine.RowVersion, addForm.DeliveryDate is { } dd ? DateOnly.FromDateTime(dd) : null,
-                addForm.InvoiceNo, addForm.InvoiceLine, addForm.Lot, addForm.Quantity, addForm.Boxes);
-            var result = await Services.RunAsync<SalesDeliveryEditor, ServiceResult>(r => r.AddAsync(input));
+            var input = addRows.Select(r => new FreeDelivery(r.DeliveryDate is { } dd ? DateOnly.FromDateTime(dd) : null, r.InvoiceNo, r.InvoiceLine, r.OrderNo,
+                r.Customer!.Id, r.CustomerName, r.Product!.Id, r.ProductName, r.Unit, r.UnitPrice, r.Quantity ?? 0, r.Boxes, r.Lot)).ToList();
+            var result = await Services.RunAsync<SalesDeliveryEditor, ServiceResult>(e => e.AddFreeAsync(input));
             foreach (var error in result.Errors) Snackbar.Add(error, Severity.Error);
             if (!result.Succeeded) return;
-            Snackbar.Add($"เพิ่มรายการส่งแล้ว (ORDER {addOrderNo} ลำดับ {addLine.LineNo})", Severity.Success);
-            var sameOrder = addOrderNo;
+            Snackbar.Add($"เพิ่มรายการส่งแล้ว {input.Count} รายการ", Severity.Success);
+            adding = false;
             await FindAsync();
-            if (another)
-            {
-                addForm.InvoiceLine = (addForm.InvoiceLine ?? 0) + 1;
-                addForm.Lot = null;
-                addForm.Boxes = null;
-                Changes.Mark();
-                if (sameOrder is not null) await LoadAddLinesAsync(sameOrder); // the next line of the same ORDER, or pick another
-                if (addFinder is not null) await addFinder.RefreshAsync();
-            }
-            else adding = false;
-        }
-        catch (ConcurrencyConflictException ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Warning);
-            if (addOrderNo is not null) await LoadAddLinesAsync(addOrderNo);
         }
         finally
         {
@@ -325,14 +328,21 @@
         }
     }
 
-    private sealed class AddFormState
+    private sealed class AddRow
     {
         public DateTime? DeliveryDate { get; set; }
         public string? InvoiceNo { get; set; }
         public int? InvoiceLine { get; set; }
-        public string? Lot { get; set; }
-        public decimal Quantity { get; set; }
+        public string? OrderNo { get; set; }
+        public CustomerDto? Customer { get; set; }
+        public string? CustomerName { get; set; }
+        public ProductListItem? Product { get; set; }
+        public string? ProductName { get; set; }
+        public string? Unit { get; set; }
+        public decimal? UnitPrice { get; set; }
+        public decimal? Quantity { get; set; }
         public decimal? Boxes { get; set; }
+        public string? Lot { get; set; }
     }
 
     private Task<PagedResult<InvoiceSuggestion>> SearchInvoicesAsync(string? text, bool all, int take)
