@@ -22,7 +22,7 @@ public static class PurchMenu
             new("พิมพ์ใบขออนุมัติสั่งซื้อและใบสั่งซื้อ", SubMenu: 3),
             new("รับวัตถุดิบและรายงาน", SubMenu: 8),
             new("สต็อกวัตถุดิบ", SubMenu: 11), // STOCK วัตถุดิบ
-            new("ตั้งค่าจัดซื้อ", Code: "SETTINGS", Page: "purch/settings"), // not in the legacy: the values it hard-coded (#212)
+            new("ตั้งค่าจัดซื้อ", Code: "SETTINGS", Page: "purch/settings", IsNew: true), // not in the legacy: the values it hard-coded (#212)
         ]),
         new(9, "ข้อมูลผู้ขาย", 1,
         [
@@ -80,7 +80,7 @@ public static class PurchMenu
             new("พิมพ์สรุปการประเมินผู้ขาย", Code: "RPT-09", Page: "purch/reports/evaluation-summary"),
             new("พิมพ์บันทึกการส่งอลูมิเนียมไปหลอม", Code: "RPT-10"),
             new("พิมพ์ใบสั่งซื้อต่ำกว่า 5,000 บาท", Code: "RPT-11", Page: "purch/reports/receipts/small-orders"),
-            new("พิมพ์สรุปจำนวนใบขออนุมัติสั่งซื้อรายเดือนแยกตามแผนก", Code: "REQ-MONTHLY", Page: "purch/reports/requests-monthly"), // not in the legacy: #420
+            new("พิมพ์สรุปจำนวนใบขออนุมัติสั่งซื้อรายเดือนแยกตามแผนก", Code: "REQ-MONTHLY", Page: "purch/reports/requests-monthly", IsNew: true), // not in the legacy: #420
         ]),
         new(11, "สต็อกวัตถุดิบ", 1, // STOCK วัตถุดิบ
         [

@@ -46,8 +46,8 @@ public static class OrderMenu
             new("บันทึกการส่งของ", Code: "SCR-08", Page: "order/deliveries/record"), // บันทึกการส่งออก
             new("รายงานการส่งของ", SubMenu: 5), // รายงานการส่งออก
             new("เพิ่มและแก้ไขรายการส่งของ", SubMenu: 10), // แก้ไขรายการส่งออก
-            new("ประวัติใบ ORDER (ใครสร้าง ใครแก้)", Code: "ORDER-HISTORY", Page: "order/orders/history-log"), // ใหม่ UAT 2026-11-24
-            new("ORDER แยกตามเขต และเลขล่าสุด", Code: "ORDER-BOARD", Page: "order/orders/by-territory"), // ใหม่ 25/12/2569
+            new("ประวัติใบ ORDER (ใครสร้าง ใครแก้)", Code: "ORDER-HISTORY", Page: "order/orders/history-log", IsNew: true), // ใหม่ UAT 2026-11-24
+            new("ORDER แยกตามเขต และเลขล่าสุด", Code: "ORDER-BOARD", Page: "order/orders/by-territory", IsNew: true), // ใหม่ 25/12/2569
         ]),
         new(17, "รับ ORDER", 2, // แยก SALE ORDER
         [
@@ -93,7 +93,7 @@ public static class OrderMenu
             new("แก้ไขตามเลขที่บิล", Code: "SCR-09-1", Page: "order/deliveries/edit/invoice"),
             new("แก้ไขตามเลขที่ใบ ORDER", Code: "SCR-09-2", Page: "order/deliveries/edit/order"),
             new("แก้ไขตามวันที่", Code: "SCR-09-3", Page: "order/deliveries/edit/date"),
-            new("คีย์รายการส่งของเอง", Code: "SCR-09-4", Page: "order/deliveries/key"), // new (แก้ไข 25/12/2569)
+            new("คีย์รายการส่งของเอง", Code: "SCR-09-4", Page: "order/deliveries/key", IsNew: true), // new (แก้ไข 25/12/2569)
         ]),
         new(3, "ผลผลิต", 1,
         [
@@ -148,8 +148,8 @@ public static class OrderMenu
         [
             new("ผลผลิต", SubMenu: 14),
             new("แม่พิมพ์", Code: "RPT-20", Page: "order/qa/mold"),
-            new("ชนิดเอกสารใบตรวจ QA และจำนวนสุ่ม", Code: "QA-1", Page: "order/qa/document-types"), // new: the templates of the sheets (#128)
-            new("สเปคตรวจรายรุ่น QA", Code: "QA-2", Page: "order/qa/specs"), // new: the specs of each model (#128)
+            new("ชนิดเอกสารใบตรวจ QA และจำนวนสุ่ม", Code: "QA-1", Page: "order/qa/document-types", IsNew: true), // new: the templates of the sheets (#128)
+            new("สเปคตรวจรายรุ่น QA", Code: "QA-2", Page: "order/qa/specs", IsNew: true), // new: the specs of each model (#128)
             new("สินค้าที่ส่งของ", Code: "RPT-07-1", Page: "order/delivery-reports/deliveries"), // สินค้าส่งออก (the same form as เมนู 5 "ส่งออกตามวันที่กำหนด")
         ]),
         new(14, "QA ผลผลิต", 15, // QA

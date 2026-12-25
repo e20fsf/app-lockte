@@ -24,7 +24,7 @@ else
             {
                 <MudButton Href="@Program.HrefOf(item)" Target="@(item.NewTab ? "_blank" : null)" Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true"
                            EndIcon="@(item.SubMenu is null ? null : Icons.Material.Filled.ChevronRight)" Class="menu-item">
-                    <span class="menu-text"><span class="menu-no">@number</span><span class="menu-label"><span>@item.Text</span>@if (item.Note is { } note) { <span class="menu-note">@note</span> }</span></span>
+                    <span class="menu-text"><span class="menu-no">@number</span><span class="menu-label"><span>@item.Text</span>@if (item.Note is { } note) { <span class="menu-note">@note</span> }</span>@if (item.IsNew) { <span class="menu-new">ใหม่</span> }</span>
                 </MudButton>
             }
             @if (menu.Back is { } back)

@@ -29,7 +29,7 @@ public static class CalibMenu
             new("แผนการสอบเทียบ", Code: "RPT-01", Page: "reports/calib/plan", NewTab: true),
             new("สอบเทียบภายนอก", SubMenu: External), // สอบเทียบภานนอก (สะกดตามต้นฉบับ)
             new("สอบเทียบภายใน", SubMenu: Internal), // สอบเทียบภานใน (สะกดตามต้นฉบับ)
-            new("ตั้งค่าสอบเทียบ", Code: "SETTINGS", Page: "calib/settings"), // not in the legacy: the fixed texts, months and sticker size it had in its reports (#202)
+            new("ตั้งค่าสอบเทียบ", Code: "SETTINGS", Page: "calib/settings", IsNew: true), // not in the legacy: the fixed texts, months and sticker size it had in its reports (#202)
         ]),
         new(External, "สอบเทียบภายนอก", 1,
         [
@@ -78,7 +78,7 @@ public static class CalibMenu
             new("บัญชีรายชื่อ JIG", Code: "RPT-02-jig", Page: "reports/calib/register/jig", NewTab: true),
             new("พิมพ์บันทึกการตรวจสอบ JIG", Code: "SCR-05", Page: "calib/jig-print"),
             new("พิมพ์สติกเกอร์", Code: "SCR-04-jig", Page: "calib/stickers/jig"),
-            new("แก้ไขแบบตรวจ JIG", Code: "JIG-SHEETS", Page: "calib/jig-sheets"), // not in the legacy: the values its 42 reports had typed in (#199)
+            new("แก้ไขแบบตรวจ JIG", Code: "JIG-SHEETS", Page: "calib/jig-sheets", IsNew: true), // not in the legacy: the values its 42 reports had typed in (#199)
         ]),
         new(TempControl, "ตัวควบคุมอุณหภูมิ (TEMP CONTROL)", Internal,
         [

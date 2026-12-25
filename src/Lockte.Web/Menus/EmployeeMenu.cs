@@ -60,7 +60,7 @@ public static class EmployeeMenu
             new("แก้ไขและลบเวลาทำงาน", Code: "SCR-13", Page: "hr/time/edit"),
             new("รายงานพนักงานที่มาทำงานสาย", Code: "RPT-12", Page: "hr/reports/late"),
             new("รายงานสรุปชั่วโมงทำงาน", Code: "RPT-13", Page: "hr/reports/work-hours"),
-            new("บันทึกและพิมพ์รายงานพนักงานสแกนนิ้วไม่ติดหรือไม่ได้สแกนนิ้ว", Code: "SCR-10-SCAN", Page: "hr/time/missed-scans"), // แก้ครั้งที่ 18, not in the legacy
+            new("บันทึกและพิมพ์รายงานพนักงานสแกนนิ้วไม่ติดหรือไม่ได้สแกนนิ้ว", Code: "SCR-10-SCAN", Page: "hr/time/missed-scans", IsNew: true), // แก้ครั้งที่ 18, not in the legacy
         ]),
         new(4, "การลางานและใบเตือน", 1,
         [
@@ -71,7 +71,7 @@ public static class EmployeeMenu
             new("บันทึกและแก้ไขใบเตือน", Code: "SCR-32", Page: "hr/warnings"),
             new("พิมพ์รายงานใบเตือน", Code: "RPT-30", Page: "hr/reports/warnings"),
             new("ย้ายข้อมูลใบเตือน", Code: "SCR-60-warnings", Page: "hr/warnings/move"),
-            new("ตั้งค่าสิทธิ์วันลา", Code: "SETTINGS-LEAVE", Page: "hr/leave-entitlements"),
+            new("ตั้งค่าสิทธิ์วันลา", Code: "SETTINGS-LEAVE", Page: "hr/leave-entitlements", IsNew: true),
         ]),
         new(17, "พิมพ์รายงานการลางาน", 4,
         [
@@ -96,7 +96,7 @@ public static class EmployeeMenu
             new("พิมพ์ SLIP", Code: "RPT-04", Page: "hr/pay-periods?step=6"),
             new("พิมพ์ค่าแรงสิ้นเดือนและสรุป", Code: "SCR-43", Page: "hr/reports/pay/month-end"),
             new("คำนวณโบนัสและปรับค่าแรง", SubMenu: 10),
-            new("กองทุนสงเคราะห์ลูกจ้าง", Code: "SCR-43-WELFARE", Page: "hr/welfare-fund"), // not in the legacy: UAT 8, moved out of SCR-43; sits where the user drew it, after คำนวณโบนัส
+            new("กองทุนสงเคราะห์ลูกจ้าง", Code: "SCR-43-WELFARE", Page: "hr/welfare-fund", IsNew: true), // not in the legacy: UAT 8, moved out of SCR-43; sits where the user drew it, after คำนวณโบนัส
         ]),
         new(9, "พิมพ์สรุปค่าแรง", 6,
         [
