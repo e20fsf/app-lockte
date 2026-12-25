@@ -35,7 +35,7 @@ internal sealed class Instrument : IAudited
     public int? ProviderSupplierId { get; set; }
     /// <summary>แกน (mm) — JIG only (Q-06).</summary>
     public string? Axis { get; set; }
-    /// <summary>คู่มือวิธีการที่ใช้เลขที่ — JIG only.</summary>
+    /// <summary>คู่มือวิธีการที่ใช้เลขที่ — every kind (#476; external added later).</summary>
     public string? ManualNo { get; set; }
     public string? Note { get; set; }
     public List<InstrumentMachine> Machines { get; set; } = [];
