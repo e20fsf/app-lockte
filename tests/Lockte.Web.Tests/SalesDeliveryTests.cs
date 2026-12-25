@@ -412,4 +412,18 @@ public sealed class SalesDeliveryTests(LocalDbFixture db)
         await Assert.ThrowsAsync<ConcurrencyConflictException>(() => AddManyAsync(Row(line, 10)));
         Assert.Equal(90m, (await LinesAsync(f.Number)).Single().OutstandingQuantity);
     }
+
+    [Fact] // แก้ไข 25/12/2569: an ORDER sent in full says so, with the bill and the day — not just "ไม่พบ"
+    public async Task An_order_already_sent_says_which_bill_it_went_on()
+    {
+        var f = await NewSetupAsync();
+        await NewOrderAsync(f, 100, 10m);
+        Task<string> Why(int line) => AsAsync(s => s.Get<SalesDeliveryDirectory>().NoBackorderReasonAsync(f.Number, line));
+        Assert.Equal($"ORDER {f.Number} ไม่มีลำดับ 9 ค้างส่ง (ลำดับที่ค้างส่ง: 1)", await Why(9));
+
+        Assert.True((await AddManyAsync(Row((await LinesAsync(f.Number)).Single(), 100))).Succeeded);
+
+        Assert.Equal($"ORDER {f.Number} ส่งครบแล้ว — บิล 0118557 วันที่ 25/12/2569", await Why(1));
+        Assert.Equal("ไม่พบ ORDER 00-00-0000 ที่ยังค้างส่ง", await AsAsync(s => s.Get<SalesDeliveryDirectory>().NoBackorderReasonAsync("00-00-0000", 1)));
+    }
 }
