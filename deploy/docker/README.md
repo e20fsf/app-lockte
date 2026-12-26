@@ -9,7 +9,7 @@
 | `db` | PostgreSQL 17 ข้อมูลอยู่ใน volume `lockte_pgdata` ไม่เปิดพอร์ตออกนอกเครื่อง |
 | `app` | เว็บแอป (image `lockte-web:<รุ่น>`) มี Chromium สำหรับพิมพ์ PDF และฟอนต์ TH Sarabun New อยู่ใน image แล้ว key ของ cookie login อยู่ใน volume `lockte_keys` อัปเดตแล้ว user ไม่หลุด |
 | `proxy` | Caddy รับพอร์ต 80 (และ 443 ถ้าเปิด HTTPS) ส่งต่อให้แอป |
-| `backup` | `pg_dump` ทุกคืนตาม `BACKUP_AT` (ค่าตั้งต้น 02:00) ลงโฟลเดอร์ `backups/` เก็บ `BACKUP_KEEP_DAYS` วัน (ค่าตั้งต้น 30) |
+| `backup` | `pg_dump` ทุกคืนตาม `BACKUP_AT` (ค่าตั้งต้น 02:00) ลงโฟลเดอร์ `backups/` เก็บ `BACKUP_KEEP_DAYS` วัน (ค่าตั้งต้น 7) |
 
 ## เครื่องที่ต้องมี
 
@@ -103,7 +103,7 @@ deploy/docker/install.sh
 ## สำรองและกู้ข้อมูล
 
 - backup อัตโนมัติทุกคืนอยู่ที่ `~/lockte/backups/` **ต้องคัดลอกออกนอก VM ด้วย** — ดูหัวข้อ [สำรองขึ้น Google Drive](#สำรองขึ้น-google-drive)
-- เก็บทุกไฟล์ของ `BACKUP_KEEP_DAYS` วันล่าสุด (ค่าตั้งต้น 7) จากนั้นเก็บสัปดาห์ละ 1 ไฟล์ (ไฟล์ล่าสุดของสัปดาห์) อีก `BACKUP_KEEP_WEEKS` สัปดาห์ (ค่าตั้งต้น 4) รวมย้อนหลังประมาณ 35 วัน ที่เหลือลบทันทีหลัง backup ทุกครั้ง (ทั้งรอบ 02:00 และที่สั่งเอง/ก่อนอัปเดต)
+- เก็บทุกไฟล์ของ `BACKUP_KEEP_DAYS` วันล่าสุด (ค่าตั้งต้น 7) ถ้าต้องการเก็บสัปดาห์ละ 1 ไฟล์ต่อจากนั้นให้ตั้ง `BACKUP_KEEP_WEEKS` (ค่าตั้งต้น 0) ไฟล์ล่าสุดไม่ถูกลบแม้เก่าเกินกำหนด ที่เกินลบทันทีหลัง backup ทุกครั้ง (ทั้งรอบ 02:00 และที่สั่งเอง/ก่อนอัปเดต)
 - backup ทันที: `cd ~/lockte && docker compose exec backup sh /backup.sh now`
 - ทดสอบกู้คืนทุกสัปดาห์เอง (`RESTORE_TEST_DAY` ค่าตั้งต้น 7 = วันอาทิตย์ หลัง backup): กู้ไฟล์ล่าสุดลงฐานข้อมูลชั่วคราว `lockte_restore_test` เทียบจำนวนแถวทุกตารางกับของจริง แล้วลบทิ้ง ผลแสดงที่ `/admin/monitor` แท็บ Backup — สั่งเองได้: `docker compose exec backup sh /backup.sh restore-test`
 - กู้คืน (ทับข้อมูลทั้งหมด หยุดแอปก่อน):
@@ -139,7 +139,7 @@ cat ~/lockte/backups/status/offsite.json                     # ผลครั�
 docker compose exec offsite sh /offsite.sh now               # ส่งทันที
 ```
 
-หน้า `/admin/monitor` ยังไม่แสดงและไม่แจ้งเตือนเรื่องนี้ — สำรองทั้ง VM: [../hyperv/README.md](../hyperv/README.md)
+หน้า `/admin/monitor` (แท็บ Backup) แสดงและแจ้งเตือนเมื่อสำเนา Google Drive, NAS หรือ VM ล้มเหลวหรือไม่มีผลใหม่ (26 ชั่วโมง, VM 8 วัน) — สำรองทั้ง VM: [../hyperv/README.md](../hyperv/README.md)
 
 ### กู้ขึ้นเครื่องใหม่
 
@@ -168,7 +168,7 @@ service `nas` ส่งไป `\\172.31.255.99\home\lockte-data` เมื่อ
 
 | โฟลเดอร์ | เนื้อหา |
 |---|---|
-| `db/` | dump ฐานข้อมูล เก็บ 90 วัน (`NAS_KEEP_DAYS`) |
+| `db/` | dump ฐานข้อมูล เก็บ 7 วัน (`NAS_KEEP_DAYS`) ไฟล์ล่าสุดไม่ถูกลบ |
 | `config/` | `.env`, `appsettings.Production.json`, `Caddyfile`, `compose.override.yaml`, `fonts/`, `caddy-pki/` |
 | `web/` | `source-<รุ่น>.tar.gz` และ `image-<รุ่น>.tar.gz` ของรุ่นที่ใช้อยู่ |
 
@@ -191,7 +191,7 @@ cd ~/lockte && docker compose cp caddy-pki/. proxy:/data/caddy/pki/ && docker co
 
 ## ประวัติการแก้ไข (audit)
 
-ประวัติการแก้ไข การ login และงานต่าง ๆ (ตาราง `audit.History`) เก็บไว้ `AUDIT_RETENTION_DAYS` วัน (ค่าตั้งต้น 60) แอปลบแถวที่เก่ากว่านั้นวันละครั้งหลัง 03:00 (หลัง backup 02:00 ของที่ลบจึงยังอยู่ใน backup อีก 30 วัน) ใส่ `AUDIT_RETENTION_DAYS=0` ใน `.env` = เก็บตลอด
+ประวัติการแก้ไข การ login และงานต่าง ๆ (ตาราง `audit.History`) เก็บไว้ `AUDIT_RETENTION_DAYS` วัน (ค่าตั้งต้น 60) แอปลบแถวที่เก่ากว่านั้นวันละครั้งหลัง 03:00 (หลัง backup 02:00 ของที่ลบจึงยังอยู่ใน backup อีก 7 วัน) ใส่ `AUDIT_RETENTION_DAYS=0` ใน `.env` = เก็บตลอด
 
 ## สถานะเซิร์ฟเวอร์ (`/admin/monitor`)
 

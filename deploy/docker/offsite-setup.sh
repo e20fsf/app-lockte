@@ -62,7 +62,7 @@ enable() { # profile = service name
     case ",$profiles," in *",$1,"*) ;; *) profiles="${profiles:+$profiles,}$1" ;; esac
     if grep -q '^COMPOSE_PROFILES=' .env; then sed -i "s/^COMPOSE_PROFILES=.*/COMPOSE_PROFILES=$profiles/" .env
     else printf 'COMPOSE_PROFILES=%s\n' "$profiles" >> .env; fi
-    docker compose up -d --no-deps "$1"
+    docker compose up -d --no-deps "$1" app   # the app too: /admin/monitor then expects this copy
     docker compose exec -T "$1" sh /offsite.sh now
 }
 

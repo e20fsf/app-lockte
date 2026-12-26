@@ -22,6 +22,12 @@
             {
                 <dt>@Tx["ทดสอบกู้คืน", "Restore test"]</dt><dd class="@(test.Ok ? "" : "monitor-bad")">@(test.Ok ? Tx["ผ่าน", "passed"] : Tx["ไม่ผ่าน", "failed"]) — @Tx.When(test.At)</dd>
             }
+            @foreach (var copy in Backup.Copies.Where(c => c.Expected))
+            {
+                var ok = copy.State(Now) == CopyState.Ok;
+                <dt>@(copy.Key switch { "nas" => "NAS", "vm" => "VM", _ => "Google Drive" })</dt>
+                <dd class="@(ok ? "" : "monitor-bad")">@(ok ? Tx["ผ่าน", "ok"] : Tx["มีปัญหา", "problem"])@(copy.At is { } at ? $" — {Tx.When(at)}" : "")</dd>
+            }
         </dl>
         break;
 }
