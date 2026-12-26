@@ -162,6 +162,33 @@ docker compose exec -T db pg_restore -U lockte -d lockte --no-owner < ~/restore/
 docker compose up -d
 ```
 
+## สำรองไป NAS
+
+service `nas` ส่งไป `\\172.31.255.99\home\lockte-data` เมื่อมี dump ใหม่หรือเว็บเปลี่ยนรุ่น (ตรวจทุก 15 นาที) **ไม่เข้ารหัส** เปิดอ่านจาก Windows ได้เลย จึงต้องจำกัดคนเข้าบัญชี NAS นี้
+
+| โฟลเดอร์ | เนื้อหา |
+|---|---|
+| `db/` | dump ฐานข้อมูล เก็บ 90 วัน (`NAS_KEEP_DAYS`) |
+| `config/` | `.env`, `appsettings.Production.json`, `Caddyfile`, `compose.override.yaml`, `fonts/`, `caddy-pki/` |
+| `web/` | `source-<รุ่น>.tar.gz` และ `image-<รุ่น>.tar.gz` ของรุ่นที่ใช้อยู่ |
+
+ตั้งครั้งแรก (บนเซิร์ฟเวอร์ ถามบัญชีและรหัสของ NAS): `~/lockte/offsite-setup.sh nas` — สำเร็จจะขึ้น `offsite ok: lockte-….dump`
+
+ตรวจ: `cd ~/lockte && docker compose ps nas` (healthy = ส่งสำเร็จภายใน 26 ชั่วโมง) · ผลล่าสุด `backups/status/nas/offsite.json` · ส่งทันที `docker compose exec nas sh /offsite.sh now`
+
+**กู้จาก NAS:** คัดลอกโฟลเดอร์ `lockte-data` ไปที่เครื่องใหม่ (เช่น `scp -r` เป็น `~/restore`) แล้ว
+
+```bash
+mkdir -p ~/lockte ~/src/app-lockte && cp -r ~/restore/config/. ~/lockte/
+tar -xzf ~/restore/web/source-*.tar.gz -C ~/src/app-lockte
+gunzip -c ~/restore/web/image-*.tar.gz | docker load
+grep LOCKTE_VERSION ~/lockte/.env                   # ต้องตรงกับชื่อไฟล์ image
+~/src/app-lockte/deploy/docker/install.sh --no-build
+cd ~/lockte && docker compose cp caddy-pki/. proxy:/data/caddy/pki/ && docker compose restart proxy   # ใบรับรอง https ใน LAN ชุดเดิม
+```
+
+แล้วกู้ dump ล่าสุดจาก `~/restore/db/` ด้วยคำสั่ง restore ในหัวข้อ "สำรองและกู้ข้อมูล" (การซ้อม: ปิด `COMPOSE_PROFILES` ใน `~/lockte/.env` ก่อนรัน `install.sh`)
+
 ## ประวัติการแก้ไข (audit)
 
 ประวัติการแก้ไข การ login และงานต่าง ๆ (ตาราง `audit.History`) เก็บไว้ `AUDIT_RETENTION_DAYS` วัน (ค่าตั้งต้น 60) แอปลบแถวที่เก่ากว่านั้นวันละครั้งหลัง 03:00 (หลัง backup 02:00 ของที่ลบจึงยังอยู่ใน backup อีก 30 วัน) ใส่ `AUDIT_RETENTION_DAYS=0` ใน `.env` = เก็บตลอด
