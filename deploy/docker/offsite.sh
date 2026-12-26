@@ -9,6 +9,7 @@
 set -u
 remote="${OFFSITE_REMOTE:-secret:}"
 keep="${OFFSITE_KEEP_DAYS:-90}"
+vm_status="${OFFSITE_VM_STATUS:-}"   # NAS only: the result Backup-LockteVm.ps1 writes beside the VM copies
 every="${OFFSITE_EVERY_MIN:-15}"
 src="${OFFSITE_SRC:-/lockte}"
 dumps="${OFFSITE_DUMPS:-/backups}"
@@ -61,7 +62,7 @@ send() {
     rclone $check "$dumps" "${remote}db" --one-way --include "/$name" > "$log" 2>&1 || { fail "verify $name"; return 1; }
     # old copies go only while new dumps still arrive, so a stopped backup job never empties the remote
     if [ -n "$(find "$dumps" -maxdepth 1 -name 'lockte-*.dump' -mtime -2)" ]; then
-        rclone delete "${remote}db" --min-age "${keep}d" > "$log" 2>&1 || { fail "prune"; return 1; }
+        rclone delete "${remote}db" --min-age "${keep}d" --exclude "/$name" > "$log" 2>&1 || { fail "prune"; return 1; }
         rclone delete "${remote}config-old" --min-age "${keep}d" > "$log" 2>&1 || true   # not there until a setting changes
     fi
     report true "$name" ""
@@ -69,12 +70,18 @@ send() {
     echo "$(date '+%F %T') offsite ok: $name"
 }
 
+vm_result() { # for /admin/monitor; nothing there yet, or the NAS away: the last one stays and grows old
+    [ -n "$vm_status" ] && rclone copyto "$vm_status" "$status/vm.json" > /dev/null 2>&1
+    return 0
+}
+
 case "${1:-}" in
-    now) send; exit $? ;;
+    now) vm_result; send; exit $? ;;
 esac
 echo "off-site copy every new dump (checked every $every min), kept $keep days"
 done_signature=""
 while true; do
+    vm_result
     current="$(signature)"
     # send on any change, and once a day anyway: that shows the Google sign-in still works
     if [ "$current" != "$done_signature" ] || [ -z "$(find "$status" -name offsite-ok -mmin -1440 2>/dev/null)" ]; then

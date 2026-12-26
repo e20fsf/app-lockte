@@ -160,6 +160,18 @@ public sealed class MonitorAlerts(AlertSender sender, ILogger<MonitorAlerts> log
             if (!test.Ok) p["restore-test"] = $"ทดสอบกู้คืน backup ไม่ผ่าน: {test.Error ?? test.Mismatches}";
             else if (now - test.At > BackupStatus.RestoreTestStaleAfter) p["restore-test"] = "ไม่ได้ทดสอบกู้คืน backup เกิน 8 วัน";
         }
+        foreach (var copy in s.Backup.Copies)
+        {
+            var name = copy.Key switch { "nas" => "สำรองไป NAS", "vm" => "สำรอง VM", _ => "สำรองไป Google Drive" };
+            var problem = copy.State(now) switch
+            {
+                CopyState.NoResult => $"{name}: ยังไม่เคยมีผลการสำรอง",
+                CopyState.Failed => $"{name}ล้มเหลว: {copy.Error}",
+                CopyState.Stale => $"{name}: ไม่มีผลสำเร็จใหม่เกิน {(copy.StaleAfter.TotalDays >= 2 ? $"{copy.StaleAfter.TotalDays:0} วัน" : $"{copy.StaleAfter.TotalHours:0} ชั่วโมง")}",
+                _ => null,
+            };
+            if (problem is not null) p["copy-" + copy.Key] = problem;
+        }
         if (failedLoginsLastHour >= o.FailedLoginsPerHour) p["logins"] = $"login ไม่สำเร็จ {failedLoginsLastHour} ครั้งใน 1 ชั่วโมง";
         if (clock?.Offset is { } offset && Math.Abs(offset.TotalSeconds) > o.ClockSeconds) p["clock"] = $"นาฬิกาเครื่องคลาดไป {offset.TotalSeconds:0.0} วินาที";
         return p;

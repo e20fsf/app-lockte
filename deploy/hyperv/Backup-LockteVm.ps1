@@ -9,7 +9,7 @@ param(
     [string]$Nas = '\\172.31.255.99\home\lockte-vm',
     [string]$VMName = 'lockte-webapp',
     [string]$Work = 'C:\LockteVmBackup',       # local staging: needs free space of about the VM's disk file
-    [ValidateRange(1, 52)][int]$Keep = 4,      # copies kept on the NAS
+    [ValidateRange(1, 52)][int]$Keep = 2,      # copies kept on the NAS; the newest complete one is never removed
     [switch]$Register
 )
 $ErrorActionPreference = 'Stop'
@@ -33,6 +33,12 @@ Start-Transcript -Path (Join-Path $Work 'last-run.log') | Out-Null
 $stamp = Get-Date -Format 'yyyyMMdd-HHmm'
 $export = Join-Path $Work "export-$stamp"
 $partial = Join-Path $Nas "$stamp.partial"     # renamed when complete: a folder named by date alone is a whole copy
+function Write-Status([bool]$Ok, [string]$File, [string]$Message) {
+    # /admin/monitor reads this through the server's "nas" service. A NAS that is away gets nothing: the old result grows old.
+    $json = @{ at = (Get-Date).ToString('yyyy-MM-ddTHH:mm:sszzz'); ok = $Ok; file = $File; error = $Message } | ConvertTo-Json -Compress
+    try { [IO.File]::WriteAllText((Join-Path $Nas 'status.json'), $json) } catch { Write-Warning "status not written: $_" }
+}
+
 try {
     New-Item -ItemType Directory -Force $Nas | Out-Null   # stops here, before the export, when the NAS is not reachable
     Write-Host "exporting $VMName"
@@ -50,7 +56,12 @@ try {
     Get-ChildItem $Nas -Directory | Where-Object Name -Match '^\d{8}-\d{4}$' |
         Sort-Object Name -Descending | Select-Object -Skip $Keep | Remove-Item -Recurse -Force
     Get-ChildItem $Nas -Directory | Where-Object Name -Match '^\d{8}-\d{4}\.partial$' | Remove-Item -Recurse -Force
+    Write-Status $true $stamp ''
     Write-Host "OK $(Join-Path $Nas $stamp)"
+}
+catch {
+    Write-Status $false '' "$_"
+    throw
 }
 finally {
     if (Test-Path $export) { Remove-Item $export -Recurse -Force }
