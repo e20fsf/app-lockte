@@ -22,7 +22,8 @@ mkdir -p "$dir/fonts" "$dir/backups"
 cd "$dir"
 
 # Stack files: always the repository's; settings and secrets are never overwritten.
-cp "$repo/deploy/docker/compose.yaml" "$repo/deploy/docker/backup.sh" .
+cp "$repo/deploy/docker/compose.yaml" "$repo/deploy/docker/backup.sh" "$repo/deploy/docker/offsite.sh" "$repo/deploy/docker/offsite-setup.sh" .
+chmod +x offsite-setup.sh
 cp "$repo/deploy/docker/README.md" . 2>/dev/null || true
 [ -f Caddyfile ] || cp "$repo/deploy/docker/Caddyfile" .
 [ -f appsettings.Production.json ] || cp "$repo/deploy/docker/appsettings.Production.example.json" appsettings.Production.json
