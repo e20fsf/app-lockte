@@ -59,6 +59,18 @@ public static class QaSheetForm
         var inStrip = (double y) => y >= strip.Top && y < strip.FooterTop;
         var inFooter = (double y) => y >= strip.FooterTop;
         var count = 0;
+        if (strip.FooterEveryPage)
+        {
+            foreach (var chunk in records.Chunk(strip.PerPage))
+            {
+                var page = new FormPage(Paper.A4Landscape);
+                Draw(page, t, content, null, -strip.Lift, inHeader);
+                for (var i = 0; i < chunk.Length; i++) Draw(page, t, content, chunk[i], i * strip.Pitch - strip.Lift, inStrip);
+                Draw(page, t, content, chunk[^1], 0, inFooter); // the date boxes show the date of the last sheet of the page
+                pages.Add(page);
+            }
+            return pages;
+        }
         for (var first = 0; first < records.Count; first += strip.PerPage)
         {
             var page = new FormPage(Paper.A4Landscape);
@@ -94,11 +106,31 @@ public static class QaSheetForm
         }
         if (inZone(t.Title.Base)) Slot(page, t.Title, content.Title, dy);
         if (inZone(t.DocumentNumber.Base)) Slot(page, t.DocumentNumber, content.DocumentNumber, dy);
-        if (t.Models is { } models && inZone(models.Base)) Slot(page, models, content.Models, dy);
+        if (t.Models is { } models && inZone(models.Base))
+        {
+            var rows = t.ModelsWrap > 0 ? Wrap(content.Models, t.ModelsWrap) : [content.Models ?? ""];
+            for (var i = 0; i < rows.Count; i++) Slot(page, models, rows[i], dy + (i - (rows.Count - 1) / 2.0) * ModelLine);
+        }
         for (var i = 0; i < t.Points.Count && i < content.Points.Count; i++) if (inZone(t.Points[i].Base)) Slot(page, t.Points[i], content.Points[i], dy);
         for (var i = 0; i < t.Defects.Count && i < content.Defects.Count; i++) if (inZone(t.Defects[i].Base)) Slot(page, t.Defects[i], content.Defects[i], dy);
         if (t.Picture is { } box && inZone(box.Y) && content.Image is { Length: > 0 } image) page.Image(box.X, box.Y + dy, box.Width, box.Height, content.ImageContentType ?? "image/png", image);
         if (line is not null) Fill(page, t, line, dy, inZone);
+    }
+
+    /// <summary>The space between the lines of a list of models, mm.</summary>
+    private const double ModelLine = 7.4;
+
+    /// <summary>A list of models over several lines, broken after a comma so that no line is longer than <paramref name="width"/> characters (a single longer model keeps its line).</summary>
+    public static IReadOnlyList<string> Wrap(string? models, int width)
+    {
+        var rows = new List<string>();
+        foreach (var part in (models ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (rows.Count > 0 && rows[^1].Length + part.Length + 1 <= width) rows[^1] += part + ",";
+            else rows.Add(part + ",");
+        }
+        if (rows.Count > 0) rows[^1] = rows[^1][..^1];
+        return rows;
     }
 
     private static void Slot(FormPage page, QaTextSlot slot, string? text, double dy = 0)
