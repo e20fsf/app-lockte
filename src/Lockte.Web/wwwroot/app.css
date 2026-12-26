@@ -80,7 +80,7 @@ h1:focus { outline: none; }
     .app-bar .user-menu-button .mud-button-icon-start, .app-bar .user-menu-button .mud-button-icon-end { font-size: 1.25rem; }
 }
 
-/* หน้าประวัติโปรแกรม */
+/* หน้า Version */
 .program-history-lead { color: var(--lk-muted); }
 .program-release-version { font-size: 1.15rem; font-weight: 600; margin: 0; }
 .program-release-date { color: var(--lk-muted); font-size: .9rem; }

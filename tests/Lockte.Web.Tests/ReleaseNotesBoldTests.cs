@@ -1,6 +1,6 @@
 namespace Lockte.Web.Tests;
 
-/// <summary>หน้าประวัติโปรแกรมแสดง ** เป็นตัวหนา (26/12/2569).</summary>
+/// <summary>หน้า Version แสดง ** เป็นตัวหนา (26/12/2569).</summary>
 public sealed class ReleaseNotesBoldTests
 {
     [Fact] // the pairs become bold; the rest is text, markup included
