@@ -24,7 +24,8 @@ else
             {
                 <MudButton Href="@Program.HrefOf(item)" Target="@(item.NewTab ? "_blank" : null)" Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true"
                            EndIcon="@(item.SubMenu is null ? null : Icons.Material.Filled.ChevronRight)" Class="menu-item">
-                    <span class="menu-text"><span class="menu-no">@number</span><span class="menu-label"><span>@item.Text</span>@if (item.Note is { } note) { <span class="menu-note">@note</span> }</span>@if (item.IsNew) { <span class="menu-new">ใหม่</span> }</span>
+                    <span class="menu-text"><span class="menu-no">@number</span><span class="menu-label"><span>@item.Text</span></span>@if (item.IsNew) { <span class="menu-new">ใหม่</span> }</span>
+                    @if (item.Hint is { } hint) { <span class="menu-hint">@hint</span> }
                 </MudButton>
             }
             @if (menu.Back is { } back)
@@ -34,6 +35,18 @@ else
                 </MudButton>
             }
         </MudStack>
+        @if (menu.Remarks is { } remarks)
+        {
+            <div class="menu-remarks">
+                <div>ข้อสังเกต</div>
+                <ul>
+                    @foreach (var remark in remarks)
+                    {
+                        <li>@remark</li>
+                    }
+                </ul>
+            </div>
+        }
         @* js/menu-keys.js: กดตัวเลขเข้าเมนู (แก้ไข 12/12/2569) *@
         <div class="menu-key-hint">กดตัวเลขบนคีย์บอร์ดเพื่อเข้าเมนูได้ทันที@(menu.Back is null ? "" : " · Backspace = กลับเมนูเดิม")</div>
     </div>
