@@ -10,14 +10,25 @@
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr));gap:4px">
         @foreach (var button in block)
         {
-            <MudButton Variant="Variant.Outlined" Size="Size.Small" Href="@SheetUrl(button.Spec.Id)" Target="_blank" Disabled="Disabled" title="@button.Spec.Name">@button.Caption</MudButton>
+            @if (OnPick.HasDelegate)
+            {
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="@(() => OnPick.InvokeAsync(button.Spec.Id))" Disabled="Disabled" title="@button.Spec.Name">@button.Caption</MudButton>
+            }
+            else
+            {
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" Href="@SheetUrl(button.Spec.Id)" Target="_blank" Disabled="Disabled" title="@button.Spec.Name">@button.Caption</MudButton>
+            }
         }
     </div>
 }
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<QaSheetButtonView> Buttons { get; set; } = [];
-    [Parameter, EditorRequired] public Func<int, string> SheetUrl { get; set; } = _ => "";
+    /// <summary>The address a button links to; not used when <see cref="OnPick"/> is given.</summary>
+    [Parameter] public Func<int, string> SheetUrl { get; set; } = _ => "";
+
+    /// <summary>For a page that has work to do before the sheet opens: the button hands it the spec instead of linking.</summary>
+    [Parameter] public EventCallback<int> OnPick { get; set; }
     [Parameter] public bool Disabled { get; set; }
 
     // the blocks in the order they first come, each with its buttons in the order given
