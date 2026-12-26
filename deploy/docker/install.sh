@@ -22,8 +22,8 @@ mkdir -p "$dir/fonts" "$dir/backups"
 cd "$dir"
 
 # Stack files: always the repository's; settings and secrets are never overwritten.
-cp "$repo/deploy/docker/compose.yaml" "$repo/deploy/docker/backup.sh" "$repo/deploy/docker/offsite.sh" "$repo/deploy/docker/offsite-setup.sh" .
-chmod +x offsite-setup.sh
+cp "$repo/deploy/docker/compose.yaml" "$repo/deploy/docker/backup.sh" "$repo/deploy/docker/offsite.sh" "$repo/deploy/docker/offsite-setup.sh" "$repo/deploy/docker/save-web.sh" .
+chmod +x offsite-setup.sh save-web.sh
 cp "$repo/deploy/docker/README.md" . 2>/dev/null || true
 [ -f Caddyfile ] || cp "$repo/deploy/docker/Caddyfile" .
 [ -f appsettings.Production.json ] || cp "$repo/deploy/docker/appsettings.Production.example.json" appsettings.Production.json
@@ -80,6 +80,12 @@ for image in $(docker image ls lockte-web --format '{{.Repository}}:{{.Tag}}'); 
     docker rmi "$image" >/dev/null 2>&1 && echo "  removed $image" || true
 done
 docker image prune -f >/dev/null || true
+
+# The NAS copy also holds the web app that runs now.
+if grep -q '^COMPOSE_PROFILES=.*nas' .env; then
+    say "saving the web app for the NAS copy"
+    LOCKTE_DIR="$dir" ./save-web.sh "$repo" || echo "WARNING: the web app was not saved for the NAS"
+fi
 
 # /admin/monitor's slowest queries (needs shared_preload_libraries, set in compose.yaml)
 docker compose exec -T db psql -q -U lockte -d lockte -c 'create extension if not exists pg_stat_statements' || true

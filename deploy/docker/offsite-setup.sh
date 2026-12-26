@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Connects this server to Google Drive for the encrypted off-site backup, or fetches the copies back.
 #   ./offsite-setup.sh                 connect (asks for the Google client id/secret and the encryption password)
+#   ./offsite-setup.sh nas             copy to the NAS as well (asks for the NAS account; NAS_HOST, default 172.31.255.99)
 #   ./offsite-setup.sh fetch <folder>  download the settings and the newest dump into <folder>
 # Steps in the Google console and how to restore: README.md, "สำรองขึ้น Google Drive".
 set -euo pipefail
@@ -36,16 +37,33 @@ connect() {
     echo "connected"
 }
 
-enable() {
+connect_nas() {
+    local host="${NAS_HOST:-172.31.255.99}" user pw obscured
+    echo "Account on the NAS $host (the same one that sees its \"home\" folder):"
+    read -rp "  user: " user
+    read -rsp "  password (not shown): " pw; echo
+    obscured="$(printf '%s' "$pw" | rc "$image" obscure -)"
+    printf '[nas]\ntype = smb\nhost = %s\nuser = %s\npass = %s\n' "$host" "$user" "$obscured" |
+        rc --entrypoint sh "$image" -c 'cat >> /config/rclone/rclone.conf'
+    if ! rc "$image" mkdir nas:home/lockte-data/db; then
+        rc "$image" config delete nas
+        echo "cannot write to the NAS: check the user and password, then run this again" >&2; exit 1
+    fi
+    echo "connected"
+}
+
+configured() { docker run --rm -v "$conf:/c" --entrypoint grep "$image" -qs "^\[$1\]" /c/rclone.conf; }
+
+enable() { # profile = service name
     cd "$dir"
-    [ -f .env ] && grep -q '^  offsite:' compose.yaml 2>/dev/null || return 0
+    [ -f .env ] && grep -q "^  $1:" compose.yaml 2>/dev/null || return 0
     local profiles
     profiles="$(grep '^COMPOSE_PROFILES=' .env | cut -d= -f2- | tr -d '"' || true)"
-    case ",$profiles," in *,offsite,*) ;; *) profiles="${profiles:+$profiles,}offsite" ;; esac
+    case ",$profiles," in *",$1,"*) ;; *) profiles="${profiles:+$profiles,}$1" ;; esac
     if grep -q '^COMPOSE_PROFILES=' .env; then sed -i "s/^COMPOSE_PROFILES=.*/COMPOSE_PROFILES=$profiles/" .env
     else printf 'COMPOSE_PROFILES=%s\n' "$profiles" >> .env; fi
-    docker compose up -d --no-deps offsite
-    docker compose exec -T offsite sh /offsite.sh now
+    docker compose up -d --no-deps "$1"
+    docker compose exec -T "$1" sh /offsite.sh now
 }
 
 fetch() {
@@ -59,10 +77,17 @@ fetch() {
 }
 
 case "${1:-}" in
-    "") if docker run --rm -v "$conf:/c" --entrypoint grep "$image" -qs '^\[secret\]' /c/rclone.conf; then
+    "") if configured secret; then
             echo "already connected ($conf/rclone.conf): delete that file to start again"
         else connect; fi
-        enable ;;
+        enable offsite ;;
+    nas) if configured nas; then
+            echo "the NAS account is already set ($conf/rclone.conf)"
+        else connect_nas; fi
+        if [ -f "$dir/.env" ]; then
+            "$(dirname "$0")/save-web.sh"
+            enable nas
+        fi ;;
     fetch) [ $# -eq 2 ] || { echo "usage: $0 fetch <folder>" >&2; exit 2; }; fetch "$2" ;;
-    *) echo "usage: $0 [fetch <folder>]" >&2; exit 2 ;;
+    *) echo "usage: $0 [nas | fetch <folder>]" >&2; exit 2 ;;
 esac

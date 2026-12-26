@@ -38,7 +38,7 @@ try {
     Write-Host "exporting $VMName"
     Export-VM -Name $VMName -Path $export
     Write-Host "copying to $partial"
-    robocopy.exe $export $partial /E /J /R:3 /W:30 /NP /NDL
+    robocopy.exe $export $partial /E /Z /R:30 /W:60 /NDL   # /Z: after a network drop it goes on where it stopped
     if ($LASTEXITCODE -ge 8) { throw "robocopy failed (exit $LASTEXITCODE)" }
     foreach ($file in Get-ChildItem $export -Recurse -File) {
         $copy = Join-Path $partial $file.FullName.Substring((Get-Item $export).FullName.Length + 1)

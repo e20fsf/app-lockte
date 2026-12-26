@@ -121,6 +121,32 @@ services:
       timeout: 10s
       retries: 1
 
+  # The same copy towards the NAS, plus the web app (save-web.sh), readable as it is (README "สำรองไป NAS"):
+  # only started with the profile "nas" in COMPOSE_PROFILES, which "offsite-setup.sh nas" adds.
+  nas:
+    image: rclone/rclone:1
+    profiles: [nas]
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Bangkok
+      OFFSITE_REMOTE: ${NAS_PATH:-nas:home/lockte-data/}   # nas:<share>/<folder>/
+      OFFSITE_KEEP_DAYS: ${NAS_KEEP_DAYS:-90}
+      OFFSITE_CHECK: check --download
+      OFFSITE_WEB: '1'
+    volumes:
+      - .:/lockte:ro
+      - ./backups:/backups:ro
+      - ./backups/status/nas:/status
+      - ./rclone:/config/rclone
+      - ./offsite.sh:/offsite.sh:ro
+      - caddy-data:/caddy-data:ro
+    entrypoint: ['sh', '/offsite.sh']
+    healthcheck:
+      test: ['CMD-SHELL', 'find /status -name offsite-ok -mmin -1560 | grep -q .']
+      interval: 10m
+      timeout: 10s
+      retries: 1
+
 volumes:
   pgdata:
   keys:
