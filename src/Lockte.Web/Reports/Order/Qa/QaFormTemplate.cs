@@ -26,7 +26,7 @@ public sealed record QaField(QaFieldKind Kind, double X, double Base, double Siz
 /// every <paramref name="Pitch"/> mm — <paramref name="PerPage"/> to a page — and what is below is the footer (the signatures), printed after the last strip on its page, or on a page of its own
 /// when four strips have filled the page (as the legacy blank form did). A <paramref name="Blank"/> form prints its strips empty.
 /// </summary>
-public sealed record QaStrip(double Top, double FooterTop, double Pitch, int PerPage, bool Blank);
+public sealed record QaStrip(double Top, double FooterTop, double Pitch, int PerPage, bool Blank, double Lift = 0, bool FooterEveryPage = false);
 
 /// <summary>
 /// The frame of an inspection sheet of one family (#130): what is on every sheet — rules, tick boxes, labels — the places the model's own text goes, and the data fields. Made by
@@ -43,12 +43,25 @@ public sealed record QaFormTemplate(
     QaTextSlot? Models,
     QaPicture? Picture,
     IReadOnlyList<QaField> Fields,
-    QaStrip? Strip = null);
+    QaStrip? Strip = null,
+    int ModelsWrap = 0);
 
 /// <summary>The templates by the group of the sheet (the start of the name of its spec, see <c>QaSpecGroups</c>).</summary>
 public static partial class QaFormTemplates
 {
-    private static readonly Lazy<IReadOnlyList<QaFormTemplate>> All = new(Build);
+    private static readonly Lazy<IReadOnlyList<QaFormTemplate>> All = new(() => Build().Select(t => t.Key == "A" ? Assembly(t) : t).ToList());
+
+    /// <summary>
+    /// ประกอบ as QA's print of 26/12/2569 (ฟอร์ม QA.pdf): two sheets to a page, each page with its own signatures, and the models of the spec where the reference report
+    /// had typed its own model ("052"). Set here and not in the generated file, which is made from the blank prints of one sheet each.
+    /// </summary>
+    private static QaFormTemplate Assembly(QaFormTemplate t) => t with
+    {
+        Texts = t.Texts.Where(x => x.Text != "052").ToList(),
+        Models = new(45.99, 85.6, 14, false, 1),
+        ModelsWrap = 37,
+        Strip = new(19, 120, 74.3, 2, false, Lift: 3.7, FooterEveryPage: true),
+    };
 
     /// <summary>
     /// The template of the sheet whose spec is named <paramref name="specName"/>; null when its group has none yet. A group can have several shapes of sheet (with measure points or
