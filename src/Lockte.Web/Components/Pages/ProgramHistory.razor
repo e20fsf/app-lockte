@@ -30,14 +30,14 @@
         </div>
         @foreach (var note in release.Notes)
         {
-            <p class="mt-1 mb-0">@note</p>
+            <p class="mt-1 mb-0">@ReleaseNotes.Bold(note)</p>
         }
         @if (release.Changes.Count > 0)
         {
             <ul class="program-release-changes">
                 @foreach (var change in release.Changes)
                 {
-                    <li>@change</li>
+                    <li>@ReleaseNotes.Bold(change)</li>
                 }
             </ul>
         }
