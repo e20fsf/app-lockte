@@ -2,12 +2,12 @@ using Lockte.Web.Menus;
 
 namespace Lockte.Web.Tests;
 
-/// <summary>คำอธิบายปุ่มและกล่องข้อสังเกตของเมนูผลผลิตและ ORDER (26/12/2569).</summary>
+/// <summary>คำอธิบายปุ่มของเมนูทุกโปรแกรม และกล่องข้อสังเกตของผลผลิตและ ORDER (26/12/2569).</summary>
 public sealed class MenuHintTests
 {
-    [Fact] // every button says what it does
-    public void Every_order_button_has_a_hint()
-        => Assert.All(OrderMenu.Menu.Pages.SelectMany(p => p.Items), i => Assert.False(string.IsNullOrWhiteSpace(i.Hint), i.Text));
+    [Fact] // every button of every program says what it does
+    public void Every_menu_button_has_a_hint()
+        => Assert.All(ProgramMenus.All.SelectMany(m => m.Pages).SelectMany(p => p.Items), i => Assert.False(string.IsNullOrWhiteSpace(i.Hint), i.Text));
 
     [Fact] // the pages with something to watch out for: แก้ไขและลบ ORDER, รายการส่งของ, สต็อก, ตัดสต็อก
     public void The_pages_that_change_data_in_surprising_ways_have_remarks()
