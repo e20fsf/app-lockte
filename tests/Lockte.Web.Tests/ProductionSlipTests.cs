@@ -56,8 +56,8 @@ public sealed class ProductionSlipTests(LocalDbFixture db)
         Assert.Contains("ไม่ผ่าน ไม่เกิน 1.2", html); // spaced, unlike the legacy
         Assert.Contains("ไม่ผ่าน ไม่เกิน 0.16", html);
         Assert.Equal(6, System.Text.RegularExpressions.Regex.Matches(html, "page-break-after:always").Count); // one page per report
-        Assert.Contains("หัวหน้าแผนกรับโอน", html);
-        Assert.Contains("หัวหน้าแผนกประกันคุณภาพ", html);
+        Assert.Contains("หัวหน้าแผนกรับโอน", ProductionSlipReports.SignLine);
+        Assert.Contains("หัวหน้าแผนกประกันคุณภาพ", ProductionSlipReports.SignLine);
         Assert.Equal(7, System.Text.RegularExpressions.Regex.Matches(html, "<table class=\"grid\">").Count); // a line round every cell, every department
         Assert.Equal(7, System.Text.RegularExpressions.Regex.Matches(html, "<th>เครื่อง</th>").Count);        // the machine column first, on every department's page
     }
@@ -85,6 +85,8 @@ public sealed class ProductionSlipTests(LocalDbFixture db)
         Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(html, "<td>D02</td>").Count);
         Assert.DoesNotContain("เครื่อง D01", html); // not in the head either
         Assert.DoesNotContain("รวม D0", html);      // no subtotal of a machine
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(html, "<b>รวม</b>").Count); // one unit, one "รวม" row
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(html, "<td>X1</td>").Count); // the code is blank while it repeats on a machine
         Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(html, "รวมทั้งหมด").Count);
     }
 

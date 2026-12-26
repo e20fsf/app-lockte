@@ -25,6 +25,21 @@ public sealed class QaSheetButtonsTests
         Assert.Equal(27, QaSheetButtons.OfMold.Select(b => b.SpecName).Distinct().Count());
     }
 
+    [Fact] // ประกอบ and ผ้าคลัทช์ have every button of the legacy form; many print the sheet of another model
+    public void The_assembly_and_clutch_buttons_are_all_there()
+    {
+        var assembly = QaSheetButtons.OfDepartment("A");
+        Assert.Equal(27, assembly.Count);
+        Assert.Equal(11, assembly.Select(b => b.SpecName).Distinct().Count());
+        Assert.Equal("ประกอบAR125", assembly.Single(b => b.Caption == "CLICK").SpecName);
+
+        var clutch = QaSheetButtons.OfDepartment("K");
+        Assert.Equal(115, clutch.Count);
+        Assert.Equal(4, clutch.Select(b => b.Section).Distinct().Count());
+        Assert.All(clutch, b => Assert.StartsWith(b.Section!, b.SpecName, StringComparison.Ordinal));
+        Assert.Contains("ดิสเบรคหลังผ่าร่อง", QaSpecGroups.ByDepartment["K"]);
+    }
+
     [Fact] // the press form has its two blocks: ผ้าเบรค 18 buttons, ดิสเบรค 39; both have a CLICK and a WAVE of their own
     public void The_press_buttons_are_in_two_blocks()
     {
