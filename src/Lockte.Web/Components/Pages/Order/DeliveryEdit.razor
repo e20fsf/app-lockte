@@ -146,8 +146,7 @@
                     <MudItem xs="6" sm="3"><MudTextField @bind-Value="row.InvoiceNo" Label="เลขที่บิล" MaxLength="SalesDeliveryRegistry.InvoiceNoLength" /></MudItem>
                     <MudItem xs="6" sm="3"><MudNumericField T="int?" @bind-Value="row.InvoiceLine" Label="ลำดับในบิล" HideSpinButtons="true" /></MudItem>
                     <MudItem xs="6" sm="3"><MudTextField @bind-Value="row.OrderNo" Label="เลขที่ ORDER" MaxLength="SalesOrderRegistry.OrderNoLength" /></MudItem>
-                    <MudItem xs="12" sm="6"><CustomerPicker Value="row.Customer" ValueChanged="@(v => CustomerChosen(row, v))" Label="ร้านค้า (ค้นหาด้วยรหัสหรือชื่อ)" /></MudItem>
-                    <MudItem xs="12" sm="6"><MudTextField @bind-Value="row.CustomerName" Label="ชื่อร้านค้า (แก้เองได้)" MaxLength="CustomerRegistry.NameLength" /></MudItem>
+                    <MudItem xs="12"><CustomerPicker Value="row.Customer" ValueChanged="@(v => row.Customer = v)" Label="ร้านค้า (ค้นหาด้วยรหัสหรือชื่อ)" /></MudItem>
                     <MudItem xs="12" sm="4">
                         <MudAutocomplete T="ProductListItem" Value="row.Product" ValueChanged="@(v => ProductChosenAsync(row, v))" Label="รหัสสินค้า (ค้นหา)" SearchFunc="SearchProductAsync" AdornmentIcon="@PickDialogs.Icon" AdornmentAriaLabel="เปิดหน้าต่างเลือกสินค้า"
                                          OnAdornmentClick="@(async () => { if (await Picks.ProductAsync() is { } p) await ProductChosenAsync(row, p); })"
@@ -264,7 +263,6 @@
         if (latest is not null)
         {
             row.Customer = await Services.RunAsync<CustomerDirectory, CustomerDto?>(c => c.GetAsync(latest.CustomerId));
-            row.CustomerName = latest.CustomerName;
         }
         addRows = [row];
         adding = true;
@@ -276,7 +274,7 @@
         ? new AddRow
         {
             DeliveryDate = last.DeliveryDate, InvoiceNo = last.InvoiceNo, InvoiceLine = (last.InvoiceLine ?? 0) + 1,
-            OrderNo = last.OrderNo, Customer = last.Customer, CustomerName = last.CustomerName,
+            OrderNo = last.OrderNo, Customer = last.Customer,
         }
         : new AddRow { DeliveryDate = DateTime.Today };
 
@@ -284,13 +282,6 @@
     {
         addRows.Remove(row);
         if (addRows.Count == 0) adding = false;
-    }
-
-    private static void CustomerChosen(AddRow row, CustomerDto? customer)
-    {
-        if (customer?.Id == row.Customer?.Id) return; // the same shop again: keep a name typed over
-        row.Customer = customer;
-        row.CustomerName = customer?.Name;
     }
 
     /// <summary>ชื่อ, หน่วย and ราคา follow the chosen สินค้า from the register; all can be typed over.</summary>
@@ -314,7 +305,7 @@
         try
         {
             var input = addRows.Select(r => new FreeDelivery(r.DeliveryDate is { } dd ? DateOnly.FromDateTime(dd) : null, r.InvoiceNo, r.InvoiceLine, r.OrderNo,
-                r.Customer!.Id, r.CustomerName, r.Product!.Id, r.ProductName, r.Unit, r.UnitPrice, r.Quantity ?? 0, r.Boxes, r.Lot)).ToList();
+                r.Customer!.Id, r.Customer.Name, r.Product!.Id, r.ProductName, r.Unit, r.UnitPrice, r.Quantity ?? 0, r.Boxes, r.Lot)).ToList();
             var result = await Services.RunAsync<SalesDeliveryEditor, ServiceResult>(e => e.AddFreeAsync(input));
             foreach (var error in result.Errors) Snackbar.Add(error, Severity.Error);
             if (!result.Succeeded) return;
@@ -335,7 +326,6 @@
         public int? InvoiceLine { get; set; }
         public string? OrderNo { get; set; }
         public CustomerDto? Customer { get; set; }
-        public string? CustomerName { get; set; }
         public ProductListItem? Product { get; set; }
         public string? ProductName { get; set; }
         public string? Unit { get; set; }

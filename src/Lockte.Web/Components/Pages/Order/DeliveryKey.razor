@@ -24,12 +24,20 @@
     </MudGrid>
 
     <div class="mt-3 delivery-key">
-        <style>.delivery-key th, .delivery-key td { padding: 4px 6px !important; } .delivery-key table { min-width: 56rem; }</style>
+        <style>
+            .delivery-key th, .delivery-key td { padding: 4px 4px !important; }
+            .delivery-key table { min-width: 56rem; }
+            .delivery-key .new-item { display: grid; grid-template-columns: 6.25rem 6.5rem 2.5rem 3.25rem 12rem; gap: 7px; align-items: end; }
+            .delivery-key .new-item > * { min-width: 0; }
+            .delivery-key th { white-space: nowrap; }
+            .delivery-key .mud-input, .delivery-key .mud-input-label { font-size: .85rem; }
+            .delivery-key .new-item .mud-input-adornment .mud-icon-button { padding: 2px; }
+        </style>
         <MudSimpleTable Dense="true">
             <thead>
                 <tr>
-                    <th style="width:4rem">ในบิล</th><th style="width:8rem">เลขที่ ORDER</th><th style="width:4rem">ลำดับ</th><th>สินค้า / ลูกค้า</th>
-                    <th style="text-align:right">ค้างส่ง</th><th style="width:6rem">จำนวนส่ง</th><th style="width:4rem">กล่อง</th><th style="width:6rem">Lot</th>
+                    <th style="width:2.5rem">ในบิล</th><th style="width:6.25rem">เลขที่ ORDER</th><th style="width:3rem">ลำดับ</th><th>สินค้า / ลูกค้า</th>
+                    <th style="text-align:right">ค้างส่ง</th><th style="width:4rem">จำนวนส่ง</th><th style="width:2.75rem">กล่อง</th><th style="width:3.5rem">Lot</th>
                     <th style="text-align:right">มูลค่า</th><th style="text-align:right">เหลือค้าง</th><th></th>
                 </tr>
             </thead>
@@ -37,22 +45,34 @@
                 @foreach (var row in rows)
                 {
                     <tr @key="row">
-                        <td><MudNumericField T="int?" @bind-Value="row.InvoiceLine" HideSpinButtons="true" aria-label="ลำดับในบิล" /></td>
+                        <td style="text-align:center">@row.InvoiceLine</td>
                         <td><MudTextField T="string" Value="row.OrderNo" ValueChanged="@(v => OrderNoChanged(row, v))" Placeholder="@OrderAbove(row)" MaxLength="SalesOrderRegistry.OrderNoLength" aria-label="เลขที่ ORDER" /></td>
                         <td><MudNumericField T="int?" Value="row.LineNo" ValueChanged="@(v => LineNoChanged(row, v))" HideSpinButtons="true" aria-label="ลำดับใน ORDER" /></td>
-                        <td>
-                            @if (row.Line is { } l)
-                            {
-                                <div><b>@l.ProductCode</b> @l.ProductName · @l.UnitPrice?.ToString("N2") บาท</div>
-                                <MudText Typo="Typo.caption">@l.CustomerCode @l.CustomerName · ORDER @ThaiDate.Format(l.OrderDate)@(l.DueDate is { } due ? $" · กำหนดส่ง {ThaiDate.Format(due)}" : "")</MudText>
-                            }
-                            else if (row.Problem is not null)
-                            {
-                                <MudText Typo="Typo.body2" Color="Color.Warning">@row.Problem</MudText>
-                                <MudText Typo="Typo.caption">คีย์เป็นรายการใหม่ได้ในแถวล่าง (ไม่ตัดยอดค้างส่ง)</MudText>
-                            }
-                        </td>
-                        <td style="text-align:right">@(row.Line is { } a ? $"{Plain(a.OutstandingQuantity)} {a.Unit}" : "")</td>
+                        @if (row.IsNew)
+                        {
+                            <td colspan="2">
+                                <div class="new-item" @key="row.NewKey">
+                                    <MudAutocomplete T="ProductListItem" Value="row.Product" ValueChanged="@(v => ProductChosenAsync(row, v))" Label="รหัสสินค้า" SearchFunc="SearchProductAsync" AdornmentIcon="@PickDialogs.Icon" AdornmentAriaLabel="เปิดหน้าต่างเลือกสินค้า"
+                                                     OnAdornmentClick="@(async () => { if (await Picks.ProductAsync() is { } p) await ProductChosenAsync(row, p); })"
+                                                     ToStringFunc="@(p => p is null ? "" : p.Code)" ResetValueOnEmptyText="true" MaxItems="30" />
+                                    <MudTextField @bind-Value="row.ProductName" Label="ชื่อสินค้า" />
+                                    <MudTextField @bind-Value="row.Unit" Label="หน่วย" />
+                                    <MudNumericField T="decimal?" @bind-Value="row.UnitPrice" Label="ราคา" HideSpinButtons="true" Min="0m" />
+                                    <CustomerPicker Value="row.Customer" ValueChanged="@(v => row.Customer = v)" Label="ร้านค้า (ค้นด้วยรหัสหรือชื่อ)" />
+                                </div>
+                            </td>
+                        }
+                        else
+                        {
+                            <td>
+                                @if (row.Line is { } l)
+                                {
+                                    <div><b>@l.ProductCode</b> @l.ProductName · @l.UnitPrice?.ToString("N2") บาท</div>
+                                    <MudText Typo="Typo.caption">@l.CustomerCode @l.CustomerName · ORDER @ThaiDate.Format(l.OrderDate)@(l.DueDate is { } due ? $" · กำหนดส่ง {ThaiDate.Format(due)}" : "")</MudText>
+                                }
+                            </td>
+                            <td style="text-align:right">@(row.Line is { } a ? $"{Plain(a.OutstandingQuantity)} {a.Unit}" : "")</td>
+                        }
                         <td><MudNumericField T="decimal?" Value="row.Quantity" ValueChanged="@(v => { row.Quantity = v; Grow(); })" HideSpinButtons="true" Min="0m" aria-label="จำนวนส่ง" /></td>
                         <td><MudNumericField T="decimal?" @bind-Value="row.Boxes" HideSpinButtons="true" Min="0m" aria-label="จำนวนกล่อง" /></td>
                         <td><MudTextField @bind-Value="row.Lot" MaxLength="SalesDeliveryRegistry.LotLength" aria-label="Lot" /></td>
@@ -68,22 +88,9 @@
                     </tr>
                     @if (row.IsNew)
                     {
-                        <tr @key="row.NewKey">
+                        <tr>
                             <td></td>
-                            <td colspan="10">
-                                <MudGrid Spacing="2" Class="pb-2">
-                                    <MudItem xs="12" sm="3">
-                                        <MudAutocomplete T="ProductListItem" Value="row.Product" ValueChanged="@(v => ProductChosenAsync(row, v))" Label="รหัสสินค้า (ค้นหา)" SearchFunc="SearchProductAsync" AdornmentIcon="@PickDialogs.Icon" AdornmentAriaLabel="เปิดหน้าต่างเลือกสินค้า"
-                                                         OnAdornmentClick="@(async () => { if (await Picks.ProductAsync() is { } p) await ProductChosenAsync(row, p); })"
-                                                         ToStringFunc="@(p => p is null ? "" : p.Code)" ResetValueOnEmptyText="true" MaxItems="30" />
-                                    </MudItem>
-                                    <MudItem xs="12" sm="5"><MudTextField @bind-Value="row.ProductName" Label="ชื่อสินค้า" /></MudItem>
-                                    <MudItem xs="6" sm="2"><MudTextField @bind-Value="row.Unit" Label="หน่วย" /></MudItem>
-                                    <MudItem xs="6" sm="2"><MudNumericField T="decimal?" @bind-Value="row.UnitPrice" Label="ราคา" HideSpinButtons="true" Min="0m" /></MudItem>
-                                    <MudItem xs="12" sm="6"><CustomerPicker Value="row.Customer" ValueChanged="@(v => CustomerChosen(row, v))" Label="ร้านค้า (ค้นหาด้วยรหัสหรือชื่อ)" /></MudItem>
-                                    <MudItem xs="12" sm="6"><MudTextField @bind-Value="row.CustomerName" Label="ชื่อร้านค้า (แก้เองได้)" MaxLength="CustomerRegistry.NameLength" /></MudItem>
-                                </MudGrid>
-                            </td>
+                            <td colspan="10"><MudText Typo="Typo.caption" Color="Color.Warning">@row.Problem — คีย์เป็นรายการใหม่ ไม่ตัดยอดค้างส่ง@(row.Customer is { } shop ? $" · ร้าน {shop.Name}" : "")</MudText></td>
                         </tr>
                     }
                 }
@@ -111,6 +118,7 @@
     private string? invoiceNo;
     private readonly List<Row> rows = Enumerable.Range(1, StartRows).Select(i => new Row { InvoiceLine = i }).ToList();
     private bool busy;
+    private int billLast; // ลำดับ the bill already has up to
 
     private IEnumerable<Row> Filled => rows.Where(r => !r.Blank);
 
@@ -146,18 +154,18 @@
             if (search.InvoiceNo != invoiceNo) return; // something else was typed meanwhile
             last = sent.Max(d => d.InvoiceLine) ?? 0;
         }
-        foreach (var row in rows) row.InvoiceLine = ++last;
+        billLast = last;
+        Renumber();
+    }
+
+    private void Renumber()
+    {
+        var no = billLast;
+        foreach (var row in rows) row.InvoiceLine = ++no;
     }
 
     private async Task<IEnumerable<ProductListItem>> SearchProductAsync(string? text, CancellationToken _)
         => await Services.RunAsync<ProductDirectory, IReadOnlyList<ProductListItem>>(d => d.SearchAsync(text, null, 30));
-
-    private static void CustomerChosen(Row row, CustomerDto? customer)
-    {
-        if (customer?.Id == row.Customer?.Id) return; // the same shop again: keep a name typed over
-        row.Customer = customer;
-        row.CustomerName = customer?.Name;
-    }
 
     /// <summary>ชื่อ, หน่วย and ราคา follow the chosen สินค้า from the register; all can be typed over.</summary>
     private async Task ProductChosenAsync(Row row, ProductListItem? product)
@@ -192,6 +200,7 @@
     {
         rows.Remove(row);
         Grow();
+        Renumber();
         foreach (var r in rows.ToList()) await FindLineAsync(r); // a row may have taken its เลขที่ ORDER from the removed one
     }
 
@@ -214,7 +223,6 @@
         var customer = shop is { } s ? await Services.RunAsync<CustomerDirectory, CustomerDto?>(c => c.GetAsync(s.CustomerId)) : null;
         if (number != OrderOf(row) || no != row.LineNo) return;
         row.Customer = customer;
-        row.CustomerName = shop?.CustomerName;
         row.ShopOf = customer?.Id;
     }
 
@@ -243,7 +251,7 @@
             var day = DateOnly.FromDateTime(date);
             var input = filled.Select(r => r.Line is { } l
                 ? new KeyedDelivery(new DeliveryAdd(l.LineId, l.RowVersion, day, invoiceNo, r.InvoiceLine, r.Lot, r.Quantity!.Value, r.Boxes))
-                : new KeyedDelivery(null, new FreeDelivery(day, invoiceNo, r.InvoiceLine, OrderOf(r), r.Customer!.Id, r.CustomerName, r.Product!.Id, r.ProductName, r.Unit,
+                : new KeyedDelivery(null, new FreeDelivery(day, invoiceNo, r.InvoiceLine, OrderOf(r), r.Customer!.Id, r.Customer.Name, r.Product!.Id, r.ProductName, r.Unit,
                     r.UnitPrice, r.Quantity!.Value, r.Boxes, r.Lot, r.LineNo))).ToList();
             var result = await Services.RunAsync<SalesDeliveryEditor, ServiceResult>(e => e.AddKeyedAsync(input));
             foreach (var error in result.Errors) Snackbar.Add(error, Severity.Error); // "แถว n" counts the filled rows
@@ -252,6 +260,7 @@
             rows.Clear();
             for (var i = 1; i <= StartRows; i++) rows.Add(new Row { InvoiceLine = i });
             invoiceNo = null; // the next bill; วันที่ส่ง stays
+            billLast = 0;
         }
         catch (ConcurrencyConflictException ex)
         {
@@ -281,7 +290,6 @@
         public CustomerDto? Customer { get; set; }
         /// <summary>The shop filled in from the ORDER, to tell it from one the user chose.</summary>
         public int? ShopOf { get; set; }
-        public string? CustomerName { get; set; }
         public ProductListItem? Product { get; set; }
         public string? ProductName { get; set; }
         public string? Unit { get; set; }
