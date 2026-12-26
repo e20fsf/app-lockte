@@ -99,6 +99,28 @@ services:
       - ./backups:/backups
     entrypoint: ['sh', '/backup.sh']
 
+  # Encrypted copy of the dumps and settings to Google Drive (README "สำรองขึ้น Google Drive"): only started with the
+  # profile "offsite" in COMPOSE_PROFILES, which offsite-setup.sh adds after the Google sign-in (rclone/rclone.conf).
+  offsite:
+    image: rclone/rclone:1
+    profiles: [offsite]
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Bangkok
+      OFFSITE_KEEP_DAYS: ${OFFSITE_KEEP_DAYS:-90}
+    volumes:
+      - .:/lockte:ro
+      - ./backups:/backups:ro
+      - ./backups/status:/status
+      - ./rclone:/config/rclone   # writable: rclone renews the Google token in rclone.conf
+      - ./offsite.sh:/offsite.sh:ro
+    entrypoint: ['sh', '/offsite.sh']
+    healthcheck:
+      test: ['CMD-SHELL', 'find /status -name offsite-ok -mmin -1560 | grep -q .']
+      interval: 10m
+      timeout: 10s
+      retries: 1
+
 volumes:
   pgdata:
   keys:
