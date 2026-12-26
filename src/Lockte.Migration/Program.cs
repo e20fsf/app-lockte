@@ -22,6 +22,8 @@ if (args is [SqlServerCopy.Command, .. var copyArgs]) // SQL Server → PostgreS
     }
     return await SqlServerCopy.RunAsync(copyOptions, Console.WriteLine);
 }
+if (args is [DeltaImport.Command, .. var deltaArgs]) // adds what changed in Access to a database in use (needs no Access)
+    return await DeltaImport.RunAsync(deltaArgs, Console.WriteLine);
 if (!OperatingSystem.IsWindows())
 {
     Console.Error.WriteLine("ต้องรันบน Windows ที่มี Microsoft Access Runtime (ACE OLE DB 16.0)");
