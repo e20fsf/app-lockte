@@ -1,6 +1,6 @@
 @* RPT-10 ใบรายงานผลผลิตประจำวัน (P_REP<แผนก>2), ระดับ B on A4 นอน, one page per report: the head — "เลขที่ …", "แผนก …", "วัน…ที่ …", เครื่อง — then the table with a line round every cell (แก้ไขเว็ป4), the lines of one machine together (กะ, ชม., ที่, the two material lots with the labels of the department,
    รหัส, ชื่อผลผลิต, หน่วย, จำนวนดี, จำนวนเสีย, จำนวนทั้งหมด (1 decimal), รหัสพิมพ์, ล็อตการผลิต, พนักงาน), "รวม Σดี Σเสีย Σทั้งหมด เปอร์เซ็นต์เสีย" of the machine and "รวมทั้งหมด … เปอร์เซ็นต์เสียรวม  ผ่าน/ไม่ผ่าน ไม่เกิน <เป้า>"
-   (the target of the department; none for บรรจุ). The legacy printed "ผ่านไม่เกิน" run together: here it is spaced. The sign line: ผู้รายงาน / หัวหน้าแผนก / หัวหน้าแผนกรับโอน / หัวหน้าแผนกประกันคุณภาพ / ผู้จัดการฝ่าย. *@
+   (the target of the department; none for บรรจุ). The legacy printed "ผ่านไม่เกิน" run together: here it is spaced. "รวม" of each unit comes before "รวมทั้งหมด" (26/12/2569). The sign line and "หน้า x จาก y" are in the page margins (the endpoint). *@
 @if (Report.Slips.Count == 0)
 {
     <NoData />
@@ -29,8 +29,7 @@ else
             </table>
             <table class="grid">
                 <colgroup>
-                    <col style="width:5%" /><col style="width:4%" /><col style="width:4%" /><col style="width:3%" /><col style="width:9%" /><col style="width:9%" /><col style="width:7%" /><col style="width:17%" />
-                    <col style="width:4%" /><col style="width:7%" /><col style="width:6%" /><col style="width:7%" /><col style="width:7%" /><col style="width:7%" /><col style="width:4%" />
+                    <col style="width:4%" /><col style="width:2.5%" /><col style="width:2.5%" /><col style="width:2.5%" /><col style="width:8.5%" /><col style="width:8.5%" /><col style="width:5.5%" /><col style="width:18%" /><col style="width:4%" /><col style="width:5.5%" /><col style="width:5.5%" /><col style="width:7%" /><col style="width:10%" /><col style="width:10%" /><col style="width:6%" />
                 </colgroup>
                 <thead>
                     <tr>
@@ -44,6 +43,8 @@ else
                         @for (var k = 0; k < machine.Count(); k++)
                         {
                             var line = machine.ElementAt(k);
+                            // the sample leaves the machine and the code blank while they repeat
+                            var sameCode = k > 0 && machine.ElementAt(k - 1).ProductCode == line.ProductCode;
                             <tr>
                                 <td>@(k == 0 ? machine.Key : "")</td>
                                 <td>@line.Shift</td>
@@ -51,7 +52,7 @@ else
                                 <td class="num">@line.LineNo</td>
                                 <td>@line.MaterialLot1</td>
                                 <td>@line.MaterialLot2</td>
-                                <td>@line.ProductCode</td>
+                                <td>@(sameCode ? "" : line.ProductCode)</td>
                                 <td>@line.ProductName</td>
                                 <td>@line.Unit</td>
                                 <td class="num">@One(line.Good)</td>
@@ -63,8 +64,25 @@ else
                             </tr>
                         }
                     }
+                    @foreach (var unit in slip.Lines.GroupBy(l => l.Unit))
+                    {
+                        var good = unit.Sum(l => l.Good);
+                        var reject = unit.Sum(l => l.Reject ?? 0);
+                        var total = unit.Sum(l => l.Total);
+                        <tr class="total">
+                            <td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+                            <td><b>รวม</b></td>
+                            <td><b>@unit.Key</b></td>
+                            <td class="num"><b>@One(good)</b></td>
+                            <td class="num"><b>@One(reject)</b></td>
+                            <td class="num"><b>@total.ToString("#,##0.0")</b></td>
+                            <td colspan="3"><b>เปอร์เซ็นต์เสีย @(total == 0 ? "-" : ReportText.Decimal2(reject * 100m / total))</b></td>
+                        </tr>
+                    }
                     <tr class="total">
-                        <td colspan="9"><b>รวมทั้งหมด</b></td>
+                        <td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+                        <td><b>รวมทั้งหมด</b></td>
+                        <td></td>
                         <td class="num"><b>@One(slip.Good)</b></td>
                         <td class="num"><b>@One(slip.Reject)</b></td>
                         <td class="num"><b>@slip.Total.ToString("#,##0.0")</b></td>
@@ -72,7 +90,6 @@ else
                     </tr>
                 </tbody>
             </table>
-            <Lockte.Web.Reports.Hr.SignatureBoxes Labels="@(["ผู้รายงาน", "หัวหน้าแผนก", "หัวหน้าแผนกรับโอน", "หัวหน้าแผนกประกันคุณภาพ", "ผู้จัดการฝ่าย"])" />
         </div>
     }
 }
