@@ -10,19 +10,26 @@
 <PageTitle>ORDER แยกตามเขต — LOCKTE</PageTitle>
 
 <style>
-    .ob-top { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; padding-bottom: 16px; border-bottom: 1px solid var(--mud-palette-lines-default); }
-    .ob-top h1 { font-size: 1.5rem; font-weight: 600; margin: 0; }
+    .ob-hero { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; padding: 22px 24px; border-radius: 18px; color: #fff; background: linear-gradient(120deg, #1f2a48, #4a3f75 55%, #9a3550); }
+    .ob-hero h1 { font-size: 1.5rem; font-weight: 600; margin: 0; color: #fff; }
+    .ob-hero small { display: block; font-size: .8rem; opacity: .8; }
+    .ob-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+    .ob-pills div { background: rgba(255,255,255,.14); border-radius: 12px; padding: 8px 14px; }
+    .ob-pills b { display: block; font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
     .ob-muted { font-size: .8rem; color: var(--mud-palette-text-secondary); }
-    .ob-stats { display: flex; gap: 32px; flex-wrap: wrap; }
-    .ob-stats b { display: block; font-size: 1.2rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-    .ob-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 16px 0 24px; }
-    .ob-card { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; text-align: left; cursor: pointer; font: inherit;
-        color: var(--mud-palette-text-primary); background: var(--mud-palette-surface); border: 1px solid var(--mud-palette-lines-default); border-radius: 8px; padding: 10px 14px; }
-    .ob-card:hover { border-color: var(--mud-palette-text-secondary); }
-    .ob-card:focus-visible { outline: 2px solid var(--mud-palette-text-primary); outline-offset: 2px; }
-    .ob-card.on { border-color: var(--mud-palette-text-primary); background: var(--mud-palette-background-grey); }
-    .ob-card .ob-muted { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .ob-no { display: block; font-size: 1.15rem; font-weight: 600; margin: 2px 0; font-variant-numeric: tabular-nums; }
+    .ob-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin: 16px 0 24px; }
+    .ob-card { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; text-align: left; cursor: pointer; font: inherit; border-radius: 16px; padding: 13px 15px;
+        color: var(--mud-palette-text-primary); background: color-mix(in srgb, var(--ob) 9%, var(--mud-palette-surface)); border: 1px solid color-mix(in srgb, var(--ob) 28%, transparent); box-shadow: inset 0 0 0 0 var(--ob); }
+    .ob-card:hover { border-color: var(--ob); }
+    .ob-card:focus-visible { outline: 2px solid var(--ob); outline-offset: 2px; }
+    .ob-card.on { border-color: var(--ob); box-shadow: inset 0 0 0 2px var(--ob); background: color-mix(in srgb, var(--ob) 19%, var(--mud-palette-surface)); }
+    .ob-head { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+    .ob-zone { font-size: .8rem; font-weight: 600; color: color-mix(in srgb, var(--ob) 80%, var(--mud-palette-text-primary)); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ob-ring { flex: none; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: conic-gradient(var(--ob) var(--done), color-mix(in srgb, var(--ob) 20%, transparent) 0); }
+    .ob-ring i { width: 31px; height: 31px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: .62rem; background: var(--mud-palette-surface); }
+    .ob-no { display: block; font-size: 1.2rem; font-weight: 600; margin: 8px 0 2px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .ob-next { display: block; font-size: .85rem; font-weight: 600; color: var(--mud-palette-error); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .ob-card .ob-muted { display: block; }
     .ob-table { width: 100%; border-collapse: collapse; min-width: 52rem; }
     .ob-table th { text-align: left; font-size: .8rem; font-weight: 400; color: var(--mud-palette-text-secondary); padding: 8px 10px; }
     .ob-table td { padding: 12px 10px; }
@@ -44,15 +51,15 @@
 else
 {
     var all = board.Territories;
-    <div class="ob-top">
+    <div class="ob-hero">
         <div>
             <h1>ORDER แยกตามเขต</h1>
-            <span class="ob-muted">เลขล่าสุดของแต่ละเขต ปี @YearText(board.Year)</span>
+            <small>เลขล่าสุดของแต่ละเขต ปี @YearText(board.Year)</small>
         </div>
-        <div class="ob-stats">
-            <div><b>@all.Sum(t => t.Orders).ToString("N0")</b><span class="ob-muted">ใบ ORDER</span></div>
-            <div><b>@all.Sum(t => t.Open).ToString("N0")</b><span class="ob-muted">ใบที่ยังค้างส่ง</span></div>
-            <div><b>@all.Sum(t => t.OutstandingAmount).ToString("N0")</b><span class="ob-muted">บาทค้างส่ง</span></div>
+        <div class="ob-pills">
+            <div><b>@all.Sum(t => t.Orders).ToString("N0")</b><small>ใบ ORDER</small></div>
+            <div><b>@all.Sum(t => t.Open).ToString("N0")</b><small>ใบที่ยังค้างส่ง</small></div>
+            <div><b>@all.Sum(t => t.OutstandingAmount).ToString("N0")</b><small>บาทค้างส่ง</small></div>
         </div>
     </div>
 
@@ -73,13 +80,17 @@ else
     }
 
     <div class="ob-grid">
-        @foreach (var t in all)
+        @foreach (var (t, i) in all.Select((t, i) => (t, i)))
         {
-            <button type="button" class="ob-card @(t.Code == territory && !Searching ? "on" : "")" @onclick="@(() => Choose(t.Code))"
-                    aria-pressed="@(t.Code == territory && !Searching ? "true" : "false")">
-                <span class="ob-muted">เขต @t.Code @t.Name</span>
+            var done = t.Orders == 0 ? 0 : (t.Orders - t.Open) * 100 / t.Orders;
+            <button type="button" class="ob-card @(t.Code == territory && !Searching ? "on" : "")" style="--ob:@Palette[i % Palette.Length];--done:@(done)%"
+                    @onclick="@(() => Choose(t.Code))" aria-pressed="@(t.Code == territory && !Searching ? "true" : "false")">
+                <span class="ob-head">
+                    <span class="ob-zone">เขต @t.Code @t.Name</span>
+                    <span class="ob-ring" title="ส่งครบ @done%"><i>@done%</i></span>
+                </span>
                 <span class="ob-no">@t.LatestNumber</span>
-                <span class="ob-muted">@(t.NextNumber is null ? " " : $"ถัดไป {t.NextNumber}")</span>
+                <span class="ob-next">@(t.NextNumber is null ? " " : $"ถัดไป {t.NextNumber}")</span>
                 <span class="ob-muted">@t.Orders.ToString("N0") ใบ · ค้างส่ง @t.Open.ToString("N0")</span>
             </button>
         }
@@ -164,6 +175,7 @@ else
 
 @code {
     private const int PageSize = 50;
+    private static readonly string[] Palette = ["#c0455a", "#3b73c4", "#2f8a5b", "#c9771f", "#7a52ae", "#11868f", "#b3477d", "#8a6552", "#4f5bb5"];
 
     private Lockte.Sales.OrderBoard? board;
     private string? territory;
