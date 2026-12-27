@@ -6,11 +6,12 @@ namespace Lockte.Web.Menus;
 /// menu (a PDF in a new tab, as Access opened its preview). <see cref="Code"/> is unique within its program (a suffix
 /// tells apart items that share one SCR/RPT), because the placeholder is found by it.
 /// </summary>
-/// <param name="Note">A line in smaller type under the text of the button (24/12/2569), e.g. what the page lists.</param>
-public sealed record MenuItem(string Text, int? SubMenu = null, string? Code = null, string? Page = null, bool NewTab = false, string? Note = null);
+/// <param name="IsNew">A menu the Access program did not have: its button carries a "ใหม่" tag (25/12/2569).</param>
+/// <param name="Hint">What the button does, in a small box that appears while the pointer is on it (26/12/2569).</param>
+public sealed record MenuItem(string Text, int? SubMenu = null, string? Code = null, string? Page = null, bool NewTab = false, string? Hint = null, bool IsNew = false);
 
-/// <summary>A menu page; <see cref="Back"/> is where its "กลับเมนูเดิม" goes (null on the main menu).</summary>
-public sealed record MenuPage(int Number, string Title, int? Back, IReadOnlyList<MenuItem> Items);
+/// <summary>A menu page; <see cref="Back"/> is where its "กลับเมนูเดิม" goes (null on the main menu); <see cref="Remarks"/> is the ข้อสังเกต box under its buttons.</summary>
+public sealed record MenuPage(int Number, string Title, int? Back, IReadOnlyList<MenuItem> Items, IReadOnlyList<string>? Remarks = null);
 
 /// <summary>
 /// The legacy Switchboard of one Access program, as menu pages that open each other (<see cref="EmployeeMenu"/>,

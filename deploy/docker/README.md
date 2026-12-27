@@ -9,7 +9,7 @@
 | `db` | PostgreSQL 17 ข้อมูลอยู่ใน volume `lockte_pgdata` ไม่เปิดพอร์ตออกนอกเครื่อง |
 | `app` | เว็บแอป (image `lockte-web:<รุ่น>`) มี Chromium สำหรับพิมพ์ PDF และฟอนต์ TH Sarabun New อยู่ใน image แล้ว key ของ cookie login อยู่ใน volume `lockte_keys` อัปเดตแล้ว user ไม่หลุด |
 | `proxy` | Caddy รับพอร์ต 80 (และ 443 ถ้าเปิด HTTPS) ส่งต่อให้แอป |
-| `backup` | `pg_dump` ทุกคืนตาม `BACKUP_AT` (ค่าตั้งต้น 02:00) ลงโฟลเดอร์ `backups/` เก็บ `BACKUP_KEEP_DAYS` วัน (ค่าตั้งต้น 30) |
+| `backup` | `pg_dump` ทุกคืนตาม `BACKUP_AT` (ค่าตั้งต้น 02:00) ลงโฟลเดอร์ `backups/` เก็บ `BACKUP_KEEP_DAYS` วัน (ค่าตั้งต้น 7) |
 
 ## เครื่องที่ต้องมี
 
@@ -102,8 +102,8 @@ deploy/docker/install.sh
 
 ## สำรองและกู้ข้อมูล
 
-- backup อัตโนมัติทุกคืนอยู่ที่ `~/lockte/backups/` **ต้องคัดลอกออกนอก VM ด้วย** (เช่น ตั้ง job บนเครื่องอื่นดึงไปเก็บ)
-- เก็บทุกไฟล์ของ `BACKUP_KEEP_DAYS` วันล่าสุด (ค่าตั้งต้น 7) จากนั้นเก็บสัปดาห์ละ 1 ไฟล์ (ไฟล์ล่าสุดของสัปดาห์) อีก `BACKUP_KEEP_WEEKS` สัปดาห์ (ค่าตั้งต้น 4) รวมย้อนหลังประมาณ 35 วัน ที่เหลือลบทันทีหลัง backup ทุกครั้ง (ทั้งรอบ 02:00 และที่สั่งเอง/ก่อนอัปเดต)
+- backup อัตโนมัติทุกคืนอยู่ที่ `~/lockte/backups/` **ต้องคัดลอกออกนอก VM ด้วย** — ดูหัวข้อ [สำรองขึ้น Google Drive](#สำรองขึ้น-google-drive)
+- เก็บทุกไฟล์ของ `BACKUP_KEEP_DAYS` วันล่าสุด (ค่าตั้งต้น 7) ถ้าต้องการเก็บสัปดาห์ละ 1 ไฟล์ต่อจากนั้นให้ตั้ง `BACKUP_KEEP_WEEKS` (ค่าตั้งต้น 0) ไฟล์ล่าสุดไม่ถูกลบแม้เก่าเกินกำหนด ที่เกินลบทันทีหลัง backup ทุกครั้ง (ทั้งรอบ 02:00 และที่สั่งเอง/ก่อนอัปเดต)
 - backup ทันที: `cd ~/lockte && docker compose exec backup sh /backup.sh now`
 - ทดสอบกู้คืนทุกสัปดาห์เอง (`RESTORE_TEST_DAY` ค่าตั้งต้น 7 = วันอาทิตย์ หลัง backup): กู้ไฟล์ล่าสุดลงฐานข้อมูลชั่วคราว `lockte_restore_test` เทียบจำนวนแถวทุกตารางกับของจริง แล้วลบทิ้ง ผลแสดงที่ `/admin/monitor` แท็บ Backup — สั่งเองได้: `docker compose exec backup sh /backup.sh restore-test`
 - กู้คืน (ทับข้อมูลทั้งหมด หยุดแอปก่อน):
@@ -116,9 +116,82 @@ deploy/docker/install.sh
   ```
 - นอกจากฐานข้อมูล ให้สำรอง `~/lockte/.env` และ `~/lockte/appsettings.Production.json`
 
+## สำรองขึ้น Google Drive
+
+service `offsite` ส่งไฟล์ `backups/*.dump` กับค่าตั้ง (`.env`, `appsettings.Production.json`, `Caddyfile`, `compose.override.yaml`, `fonts/`) ขึ้น Google Drive โฟลเดอร์ `lockte-backup` โดย**เข้ารหัสทั้งเนื้อไฟล์และชื่อไฟล์** (rclone crypt) ส่งเมื่อมี dump ใหม่ (ตรวจทุก 15 นาที) อ่านกลับมาตรวจ checksum และเก็บ 90 วัน (`OFFSITE_KEEP_DAYS` ใน `.env`)
+
+**ต้องเก็บไว้นอกเซิร์ฟเวอร์ (เช่น password manager): รหัสเข้ารหัส, Google client id และ client secret** ถ้ารหัสหาย ไฟล์บน Drive เปิดไม่ได้ และถ้าใช้ client id อื่น rclone จะมองไม่เห็นไฟล์เดิม
+
+### ตั้งครั้งแรก
+
+1. ที่ [Google Cloud Console](https://console.cloud.google.com/) ล็อกอินด้วยบัญชีที่จะเก็บสำรอง สร้าง project ใหม่ แล้วเปิด **Google Drive API** (APIs & Services → Enable APIs and services)
+2. ตั้ง OAuth consent screen (Google Auth Platform): ใส่ชื่อแอปและอีเมล เลือก Audience = **External** แล้วกด **Publish app** — ถ้าค้างเป็น Testing สิทธิ์จะหมดอายุทุก 7 วัน
+3. Clients → Create client → ประเภท **Desktop app** จด client id กับ client secret
+4. จาก PowerShell บน PC ต่อเข้าเซิร์ฟเวอร์พร้อมส่งต่อพอร์ตสำหรับล็อกอิน: `ssh -L 53682:127.0.0.1:53682 <user>@<เซิร์ฟเวอร์>`
+5. บนเซิร์ฟเวอร์: `~/lockte/offsite-setup.sh` ตอบตามที่ถาม แล้วเปิดลิงก์ `http://127.0.0.1:53682/...` ในเบราว์เซอร์ของ PC (ถ้า Google เตือนว่าแอปยังไม่ได้ยืนยัน เป็นแอปของเราเอง กด Advanced → Go to …)
+6. ท้ายสุดต้องขึ้น `offsite ok: lockte-….dump`
+
+### ตรวจและสั่งเอง
+
+```bash
+cd ~/lockte && docker compose ps offsite                     # healthy = ส่งสำเร็จภายใน 26 ชั่วโมง
+cat ~/lockte/backups/status/offsite.json                     # ผลครั้งล่าสุด
+docker compose exec offsite sh /offsite.sh now               # ส่งทันที
+```
+
+หน้า `/admin/monitor` (แท็บ Backup) แสดงและแจ้งเตือนเมื่อสำเนา Google Drive, NAS หรือ VM ล้มเหลวหรือไม่มีผลใหม่ (26 ชั่วโมง, VM 8 วัน) — สำรองทั้ง VM: [../hyperv/README.md](../hyperv/README.md)
+
+### กู้ขึ้นเครื่องใหม่
+
+เครื่องใหม่เตรียม Docker ตาม "เครื่องที่ต้องมี" และเอาซอร์สมาไว้ที่ `~/src/app-lockte` แล้ว ssh เข้าแบบข้อ 4
+
+```bash
+~/src/app-lockte/deploy/docker/offsite-setup.sh              # ใช้ client id/secret และรหัสเข้ารหัสชุดเดิม
+~/src/app-lockte/deploy/docker/offsite-setup.sh fetch ~/restore
+cp -r ~/restore/config/. ~/lockte/
+```
+
+**ถ้าเป็นการซ้อม** (ระบบจริงยังทำงานอยู่): แก้ `~/lockte/.env` ใส่ `#` หน้าบรรทัด `COMPOSE_PROFILES` ก่อนทำต่อ ไม่งั้นเครื่องซ้อมจะเข้า Cloudflare Tunnel เดียวกับเครื่องจริง (ผู้ใช้บางส่วนถูกส่งเข้าเครื่องซ้อม) และส่งสำรองปนขึ้น Drive
+
+```bash
+~/src/app-lockte/deploy/docker/install.sh
+cd ~/lockte && docker compose stop app
+docker compose exec -T db dropdb -U lockte --force lockte
+docker compose exec -T db createdb -U lockte lockte
+docker compose exec -T db pg_restore -U lockte -d lockte --no-owner < ~/restore/lockte-<เวลา>.dump
+docker compose up -d
+```
+
+## สำรองไป NAS
+
+service `nas` ส่งไป `\\172.31.255.99\home\lockte-data` เมื่อมี dump ใหม่หรือเว็บเปลี่ยนรุ่น (ตรวจทุก 15 นาที) **ไม่เข้ารหัส** เปิดอ่านจาก Windows ได้เลย จึงต้องจำกัดคนเข้าบัญชี NAS นี้
+
+| โฟลเดอร์ | เนื้อหา |
+|---|---|
+| `db/` | dump ฐานข้อมูล เก็บ 7 วัน (`NAS_KEEP_DAYS`) ไฟล์ล่าสุดไม่ถูกลบ |
+| `config/` | `.env`, `appsettings.Production.json`, `Caddyfile`, `compose.override.yaml`, `fonts/`, `caddy-pki/` |
+| `web/` | `source-<รุ่น>.tar.gz` และ `image-<รุ่น>.tar.gz` ของรุ่นที่ใช้อยู่ |
+
+ตั้งครั้งแรก (บนเซิร์ฟเวอร์ ถามบัญชีและรหัสของ NAS): `~/lockte/offsite-setup.sh nas` — สำเร็จจะขึ้น `offsite ok: lockte-….dump`
+
+ตรวจ: `cd ~/lockte && docker compose ps nas` (healthy = ส่งสำเร็จภายใน 26 ชั่วโมง) · ผลล่าสุด `backups/status/nas/offsite.json` · ส่งทันที `docker compose exec nas sh /offsite.sh now`
+
+**กู้จาก NAS:** คัดลอกโฟลเดอร์ `lockte-data` ไปที่เครื่องใหม่ (เช่น `scp -r` เป็น `~/restore`) แล้ว
+
+```bash
+mkdir -p ~/lockte ~/src/app-lockte && cp -r ~/restore/config/. ~/lockte/
+tar -xzf ~/restore/web/source-*.tar.gz -C ~/src/app-lockte
+gunzip -c ~/restore/web/image-*.tar.gz | docker load
+grep LOCKTE_VERSION ~/lockte/.env                   # ต้องตรงกับชื่อไฟล์ image
+~/src/app-lockte/deploy/docker/install.sh --no-build
+cd ~/lockte && docker compose cp caddy-pki/. proxy:/data/caddy/pki/ && docker compose restart proxy   # ใบรับรอง https ใน LAN ชุดเดิม
+```
+
+แล้วกู้ dump ล่าสุดจาก `~/restore/db/` ด้วยคำสั่ง restore ในหัวข้อ "สำรองและกู้ข้อมูล" (การซ้อม: ปิด `COMPOSE_PROFILES` ใน `~/lockte/.env` ก่อนรัน `install.sh`)
+
 ## ประวัติการแก้ไข (audit)
 
-ประวัติการแก้ไข การ login และงานต่าง ๆ (ตาราง `audit.History`) เก็บไว้ `AUDIT_RETENTION_DAYS` วัน (ค่าตั้งต้น 60) แอปลบแถวที่เก่ากว่านั้นวันละครั้งหลัง 03:00 (หลัง backup 02:00 ของที่ลบจึงยังอยู่ใน backup อีก 30 วัน) ใส่ `AUDIT_RETENTION_DAYS=0` ใน `.env` = เก็บตลอด
+ประวัติการแก้ไข การ login และงานต่าง ๆ (ตาราง `audit.History`) เก็บไว้ `AUDIT_RETENTION_DAYS` วัน (ค่าตั้งต้น 60) แอปลบแถวที่เก่ากว่านั้นวันละครั้งหลัง 03:00 (หลัง backup 02:00 ของที่ลบจึงยังอยู่ใน backup อีก 7 วัน) ใส่ `AUDIT_RETENTION_DAYS=0` ใน `.env` = เก็บตลอด
 
 ## สถานะเซิร์ฟเวอร์ (`/admin/monitor`)
 

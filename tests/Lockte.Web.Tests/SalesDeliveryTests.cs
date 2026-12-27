@@ -1,3 +1,4 @@
+using Lockte.SharedKernel;
 using Lockte.Prod;
 using Lockte.Sales;
 using Lockte.SharedKernel.Persistence;
@@ -368,5 +369,131 @@ public sealed class SalesDeliveryTests(LocalDbFixture db)
         await Assert.ThrowsAsync<ConcurrencyConflictException>(() => AddDeliveryAsync(stale, 30));
 
         Assert.Equal(70m, (await LinesAsync(f.Number)).Single().OutstandingQuantity);
+    }
+
+    // ---------- คีย์รายการส่งของเอง (แก้ไข 25/12/2569) ----------
+
+    private Task<Lockte.SharedKernel.ServiceResult> AddManyAsync(params DeliveryAdd[] rows) => AsAsync(s => s.Get<SalesDeliveryEditor>().AddManyAsync(rows));
+
+    private static DeliveryAdd Row(DeliveryLineDto line, decimal quantity, int invoiceLine = 1, string? lot = null)
+        => new(line.LineId, line.RowVersion, new DateOnly(2026, 12, 25), "0118557", invoiceLine, lot, quantity, null);
+
+    [Fact] // two orders, and the same line on two rows (two lots): every row is a delivery and each cuts the backorder
+    public async Task Several_deliveries_keyed_together_are_all_recorded()
+    {
+        var first = await NewSetupAsync();
+        var second = await NewSetupAsync();
+        await NewOrderAsync(first, 100, 10m);
+        await NewOrderAsync(second, 50, 10m);
+        var a = (await LinesAsync(first.Number)).Single();
+        var b = (await LinesAsync(second.Number)).Single();
+
+        var result = await AddManyAsync(Row(a, 30, 1, "l1"), Row(a, 20, 2, "l2"), Row(b, 50, 3));
+
+        Assert.True(result.Succeeded, string.Join(" ", result.Errors));
+        Assert.Equal(50m, (await LinesAsync(first.Number)).Single().OutstandingQuantity);
+        Assert.Empty(await LinesAsync(second.Number));
+        Assert.Equal(2, (await AsAsync(s => s.Get<SalesDeliveryDirectory>().SearchAsync(new DeliverySearch(OrderNo: first.Number)))).Count);
+    }
+
+    [Fact] // all or none: a refused row, or a line someone else cut meanwhile, leaves nothing recorded
+    public async Task One_bad_row_records_none_of_them()
+    {
+        var f = await NewSetupAsync();
+        await NewOrderAsync(f, 100, 10m);
+        var line = (await LinesAsync(f.Number)).Single();
+
+        var refused = await AddManyAsync(Row(line, 30), Row(line, 0, 2));
+
+        Assert.False(refused.Succeeded);
+        Assert.StartsWith("แถว 2:", refused.Errors.Single());
+        Assert.Equal(100m, (await LinesAsync(f.Number)).Single().OutstandingQuantity);
+
+        Assert.True((await AddManyAsync(Row(line, 10))).Succeeded);
+        await Assert.ThrowsAsync<ConcurrencyConflictException>(() => AddManyAsync(Row(line, 10)));
+        Assert.Equal(90m, (await LinesAsync(f.Number)).Single().OutstandingQuantity);
+    }
+
+    [Fact] // แก้ไข 25/12/2569: an ORDER sent in full says so, with the bill and the day — not just "ไม่พบ"
+    public async Task An_order_already_sent_says_which_bill_it_went_on()
+    {
+        var f = await NewSetupAsync();
+        await NewOrderAsync(f, 100, 10m);
+        Task<string> Why(int line) => AsAsync(s => s.Get<SalesDeliveryDirectory>().NoBackorderReasonAsync(f.Number, line));
+        Assert.Equal($"ORDER {f.Number} ไม่มีลำดับ 9 ค้างส่ง (ลำดับที่ค้างส่ง: 1)", await Why(9));
+
+        Assert.True((await AddManyAsync(Row((await LinesAsync(f.Number)).Single(), 100))).Succeeded);
+
+        Assert.Equal($"ORDER {f.Number} ส่งครบแล้ว — บิล 0118557 วันที่ 25/12/2569", await Why(1));
+        Assert.Equal("ไม่พบ ORDER 00-00-0000 ที่ยังค้างส่ง", await AsAsync(s => s.Get<SalesDeliveryDirectory>().NoBackorderReasonAsync("00-00-0000", 1)));
+    }
+
+    [Fact] // แก้ไข 25/12/2569: typed whole on the edit screen — no backorder is looked at or cut; ลำดับ goes on from the ORDER's last
+    public async Task A_delivery_keyed_whole_is_added_after_the_bill_and_leaves_the_order_alone()
+    {
+        var f = await NewSetupAsync();
+        await NewOrderAsync(f, 100, 10m);
+        Assert.True((await AddManyAsync(Row((await LinesAsync(f.Number)).Single(), 40))).Succeeded);
+        FreeDelivery Typed(decimal quantity, int invoiceLine) => new(new DateOnly(2026, 12, 26), "0118557", invoiceLine, f.Number, f.Customer, "ชื่อที่พิมพ์เอง",
+            f.Product, null, null, 23m, quantity, null, "x1");
+
+        var result = await AsAsync(s => s.Get<SalesDeliveryEditor>().AddFreeAsync([Typed(20, 2), Typed(500, 3)]));
+
+        Assert.True(result.Succeeded, string.Join(" ", result.Errors));
+        var added = (await AsAsync(s => s.Get<SalesDeliveryDirectory>().SearchAsync(new DeliverySearch(OrderNo: f.Number)))).Where(d => d.Lot == "X1").OrderBy(d => d.LineNo).ToList();
+        Assert.Equal([2, 3], added.Select(d => d.LineNo));
+        Assert.Equal((20m, 460m, "ชื่อที่พิมพ์เอง", "สินค้าส่งของ", "คู่", new DateOnly(2026, 10, 17)),
+            (added[0].Quantity, added[0].Amount, added[0].CustomerName, added[0].ProductName, added[0].Unit, added[0].OrderDate));
+        Assert.Equal(60m, (await LinesAsync(f.Number)).Single().OutstandingQuantity);
+
+        var refused = await AsAsync(s => s.Get<SalesDeliveryEditor>().AddFreeAsync([Typed(1, 4), Typed(0, 5)]));
+        Assert.False(refused.Succeeded);
+        Assert.StartsWith("แถว 2:", refused.Errors.Single());
+        Assert.Equal(3, (await AsAsync(s => s.Get<SalesDeliveryDirectory>().SearchAsync(new DeliverySearch(OrderNo: f.Number)))).Count);
+    }
+
+    [Fact] // แก้ไข 25/12/2569: on คีย์รายการส่งของเอง a row with no backorder line is keyed whole, saved with the cut rows — all or none
+    public async Task Cut_rows_and_rows_keyed_whole_are_saved_together()
+    {
+        var f = await NewSetupAsync();
+        await NewOrderAsync(f, 100, 10m);
+        var line = (await LinesAsync(f.Number)).Single();
+        KeyedDelivery Free(decimal quantity, int lineNo) => new(null, new FreeDelivery(new DateOnly(2026, 12, 25), "0118557", 2, f.Number, f.Customer, null,
+            f.Product, null, null, 23m, quantity, null, null, lineNo));
+        Task<ServiceResult> Save(params KeyedDelivery[] rows) => AsAsync(s => s.Get<SalesDeliveryEditor>().AddKeyedAsync(rows));
+
+        var refused = await Save(new KeyedDelivery(Row(line, 40)), Free(0, 3));
+        Assert.False(refused.Succeeded);
+        Assert.StartsWith("แถว 2: จำนวนส่ง", refused.Errors.Single());
+        Assert.Equal(100m, (await LinesAsync(f.Number)).Single().OutstandingQuantity);
+
+        var saved = await Save(new KeyedDelivery(Row(line, 40)), Free(5, 3), Free(6, 3));
+
+        Assert.True(saved.Succeeded, string.Join(" ", saved.Errors));
+        var all = await AsAsync(s => s.Get<SalesDeliveryDirectory>().SearchAsync(new DeliverySearch(OrderNo: f.Number)));
+        Assert.Equal([1, 3, 4], all.Select(d => d.LineNo).OrderBy(n => n)); // the typed ลำดับ is kept while free
+        Assert.Equal(60m, (await LinesAsync(f.Number)).Single().OutstandingQuantity);
+        var shop = await AsAsync(s => s.Get<SalesDeliveryDirectory>().OrderShopAsync(f.Number));
+        Assert.Equal(f.Customer, shop!.Value.CustomerId);
+    }
+
+    [Fact] // ใหม่ 25/12/2569: ORDER แยกตามเขต — by the first part of the number, with the latest of the year and the progress
+    public async Task The_board_shows_each_territory_with_its_latest_number()
+    {
+        var setup = await NewSetupAsync();
+        var f = setup with { Number = $"{Random.Shared.Next(20, 99)}-69-{Random.Shared.Next(1, 9999):0000}" }; // the board only reads SS-YY-NNNN
+        await NewOrderAsync(f, 100, 10m);
+        Task<OrderBoard> Board() => AsAsync(s => s.Get<SalesOrderBoard>().GetAsync(new DateOnly(2026, 10, 17)));
+
+        var row = (await Board()).Orders.Single(o => o.OrderNo == f.Number);
+        Assert.Equal((OrderProgress.Waiting, 1000m, 1000m, 1), (row.Progress, row.Amount, row.OutstandingAmount, row.Lines));
+
+        Assert.True((await AddManyAsync(Row((await LinesAsync(f.Number)).Single(), 40))).Succeeded);
+        var board = await Board();
+        row = board.Orders.Single(o => o.OrderNo == f.Number);
+        Assert.Equal((OrderProgress.Partial, 600m), (row.Progress, row.OutstandingAmount));
+        var territory = board.Territories.Single(t => t.Code == row.TerritoryCode);
+        Assert.Equal(board.Orders.Where(o => o.TerritoryCode == row.TerritoryCode).Max(o => o.OrderNo), territory.LatestNumber);
+        Assert.Equal(board.Year, f.Number.Split('-')[1]);
     }
 }

@@ -5,7 +5,7 @@
         <BackupSummary Backup="Backup" Now="Now" />
         <dl>
             <dt>@Tx["ครั้งถัดไป", "Next"]</dt><dd>@(NextRun is { } next ? Tx.When(next) : "-")</dd>
-            <dt>@Tx["เก็บไว้", "Kept"]</dt><dd>@Tx[$"ทุกไฟล์ {KeepDays} วันล่าสุด แล้วเก็บสัปดาห์ละ 1 ไฟล์ (ไฟล์ล่าสุดของสัปดาห์) {KeepWeeks} สัปดาห์ — ที่เหลือลบหลัง backup ทุกครั้ง", $"Every file of the last {KeepDays} days, then one per week (the newest of the week) for {KeepWeeks} weeks — the rest is deleted after every backup"]</dd>
+            <dt>@Tx["เก็บไว้", "Kept"]</dt><dd>@KeptText()</dd>
             <dt>@Tx["ประวัติการแก้ไข", "Change history"]</dt><dd>@Tx[$"เก็บในฐานข้อมูล {HistoryDays} วัน (ลบทุกวันตอน 03:00)", $"kept {HistoryDays} days in the database (pruned daily at 03:00)"]</dd>
         </dl>
     </section>
@@ -61,11 +61,36 @@
     </section>
 </div>
 
+<h2 class="monitor-subhead">@Tx["สำเนานอกเครื่อง", "Copies off this server"]</h2>
+<div class="monitor-grid">
+    @foreach (var copy in Backup.Copies)
+    {
+        var state = copy.State(Now);
+        <section class="monitor-card">
+            <h2><MudIcon Icon="@(copy.Key == "drive" ? Icons.Material.Filled.CloudUpload : Icons.Material.Filled.Storage)" Size="Size.Small" /> @CopyName(copy)</h2>
+            @if (state == CopyState.NotSetUp)
+            {
+                <p class="monitor-muted">@Tx["ยังไม่ได้ตั้ง", "Not set up"]</p>
+            }
+            else
+            {
+                <MudAlert Severity="@(state == CopyState.Ok ? Severity.Success : Severity.Error)" Dense="true" Class="mb-2">@CopyText(copy, state)</MudAlert>
+                @if (copy.At is { } at)
+                {
+                    <dl>
+                        <dt>@Tx["เวลา", "Time"]</dt><dd>@Tx.When(at) (@Tx.Ago(at, Now))</dd>
+                        @if (copy.File is { } file)
+                        {
+                            <dt>@Tx["ชุดล่าสุด", "Latest"]</dt><dd>@file</dd>
+                        }
+                    </dl>
+                }
+            }
+        </section>
+    }
+</div>
+
 <div class="mt-4">
-    <Pending Title="@Tx["สำเนานอกเครื่อง (off-site)", "Off-site copy"]" Tag="@Tx["รอตั้งค่า", "needs setup"]">
-        @Tx["ตอนนี้ไฟล์ backup อยู่บนเครื่องนี้เท่านั้น ถ้าดิสก์เสียหรือเครื่องหาย จะไม่มี backup เหลือ — ต้องเลือกที่เก็บก่อน (NAS ในโรงงาน, Google Drive, เครื่องอื่น) แล้วหน้านี้จะแสดงว่าคัดลอกล่าสุดเมื่อไร",
-            "The backups are on this server only: if its disk fails, none are left. Choose where to copy them first (a NAS, Google Drive, another machine); this page will then show the last copy."]
-    </Pending>
     <Pending Title="@Tx["ปุ่ม \"backup ตอนนี้\"", "\"Back up now\" button"]">
         @Tx["แอปยังสั่ง container backup ไม่ได้ (ต้องให้สิทธิ์เพิ่ม) — ระหว่างนี้สั่งที่เซิร์ฟเวอร์:", "The app cannot start the backup container yet (it needs more rights) — meanwhile, on the server:"]
         <code>cd ~/lockte && docker compose exec backup sh /backup.sh now</code>
@@ -102,4 +127,26 @@
     [Parameter] public int KeepWeeks { get; set; }
     [Parameter] public int HistoryDays { get; set; }
     [CascadingParameter] public MonitorText Tx { get; set; } = new(false);
+
+    private string KeptText()
+    {
+        var weekly = KeepWeeks > 0;
+        return Tx[$"ทุกไฟล์ {KeepDays} วันล่าสุด{(weekly ? $" แล้วเก็บสัปดาห์ละ 1 ไฟล์ {KeepWeeks} สัปดาห์" : "")} — ที่เหลือลบหลัง backup ทุกครั้ง ไฟล์ล่าสุดไม่ถูกลบ",
+            $"Every file of the last {KeepDays} days{(weekly ? $", then one per week for {KeepWeeks} weeks" : "")} — the rest is deleted after every backup, never the newest"];
+    }
+
+    private string CopyName(CopyStatus copy) => copy.Key switch
+    {
+        "nas" => Tx["ฐานข้อมูลและเว็บ → NAS", "Database and web app → NAS"],
+        "vm" => Tx["ทั้ง VM → NAS (ทุกอาทิตย์)", "Whole VM → NAS (weekly)"],
+        _ => "Google Drive",
+    };
+
+    private string CopyText(CopyStatus copy, CopyState state) => state switch
+    {
+        CopyState.Ok => Tx["สำเร็จ", "Succeeded"],
+        CopyState.Failed => Tx[$"ล้มเหลว: {copy.Error}", $"Failed: {copy.Error}"],
+        CopyState.Stale => Tx["ไม่มีผลสำเร็จใหม่ตามกำหนด — ตรวจงานสำรอง", "No new successful copy in time — check the job"],
+        _ => Tx["ยังไม่เคยมีผลการสำรอง", "No result yet"],
+    };
 }

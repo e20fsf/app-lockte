@@ -1,6 +1,6 @@
 #!/bin/sh
 # Nightly pg_dump of the LOCKTE database into /backups (the install folder's backups/), every dump of the last BACKUP_KEEP_DAYS days (7) is kept, then one dump per week (the newest of its week)
-# for BACKUP_KEEP_WEEKS weeks (4); anything older is deleted.
+# for BACKUP_KEEP_WEEKS weeks (0 = none); anything older is deleted — but never the newest dump, however old.
 # Once a week (RESTORE_TEST_DAY, 1 = Monday … 7 = Sunday) the new dump is restored into a scratch database and every table's
 # rows are counted against the live one. Results for /admin/monitor go to /backups/status/*.json.
 # Runs as the compose service "backup". By hand:
@@ -11,7 +11,7 @@ status=/backups/status
 mkdir -p "$status"
 RESTORE_TEST_DAY="${RESTORE_TEST_DAY:-7}"
 BACKUP_KEEP_DAYS="${BACKUP_KEEP_DAYS:-7}"
-BACKUP_KEEP_WEEKS="${BACKUP_KEEP_WEEKS:-4}"
+BACKUP_KEEP_WEEKS="${BACKUP_KEEP_WEEKS:-0}"
 scratch=lockte_restore_test
 
 json_write() { # file, json — written whole, then moved, so the app never reads half a file
@@ -20,7 +20,9 @@ json_write() { # file, json — written whole, then moved, so the app never read
 
 prune() { # every dump of the last KEEP_DAYS days; older: the newest of each week, for KEEP_WEEKS weeks; the rest goes
     limit=$(( BACKUP_KEEP_DAYS + BACKUP_KEEP_WEEKS * 7 ))
-    find /backups -maxdepth 1 -name 'lockte-*.dump' -mtime +"$limit" -print -delete
+    newest=$(ls -1t /backups/lockte-*.dump 2>/dev/null | head -1)
+    [ -n "$newest" ] || return 0
+    find /backups -maxdepth 1 -name 'lockte-*.dump' ! -name "${newest##*/}" -mtime +"$limit" -print -delete
     seen=" "
     # a week that still has dumps among the recent ones already has its dump
     for f in $(find /backups -maxdepth 1 -name 'lockte-*.dump' -mtime -"$(( BACKUP_KEEP_DAYS + 1 ))"); do
@@ -28,6 +30,7 @@ prune() { # every dump of the last KEEP_DAYS days; older: the newest of each wee
     done
     # newest first, so the first dump seen in a week is the one kept
     for f in $(find /backups -maxdepth 1 -name 'lockte-*.dump' -mtime +"$BACKUP_KEEP_DAYS" | sort -r); do
+        [ "$f" = "$newest" ] && continue
         week=$(date -d "@$(stat -c %Y "$f")" +%G-%V)
         case "$seen" in *" $week "*) echo "$f"; rm -f "$f" ;; *) seen="$seen$week " ;; esac
     done

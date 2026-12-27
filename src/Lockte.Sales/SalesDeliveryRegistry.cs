@@ -100,6 +100,16 @@ public sealed record DeliveryEdit(
 /// </summary>
 public sealed record DeliveryAdd(int LineId, byte[] LineRowVersion, DateOnly? DeliveryDate, string? InvoiceNo, int? InvoiceLine, string? Lot, decimal Quantity, decimal? Boxes);
 
+/// <summary>
+/// A delivery keyed whole on the edit screen (แก้ไข 25/12/2569): no backorder line behind it — the user types the ORDER, the shop and the goods.
+/// </summary>
+public sealed record FreeDelivery(
+    DateOnly? DeliveryDate, string? InvoiceNo, int? InvoiceLine, string? OrderNo, int CustomerId, string? CustomerName,
+    int ProductId, string? ProductName, string? Unit, decimal? UnitPrice, decimal Quantity, decimal? Boxes, string? Lot, int? LineNo = null);
+
+/// <summary>One row of คีย์รายการส่งของเอง: sent from a backorder line (<see cref="Cut"/>) or keyed whole (<see cref="Free"/>).</summary>
+public sealed record KeyedDelivery(DeliveryAdd? Cut, FreeDelivery? Free = null);
+
 /// <summary>How a delivery is found on SCR-09: by เลขที่บิล, เลขที่ ORDER or วันที่ส่ง.</summary>
 public sealed record DeliverySearch(string? InvoiceNo = null, string? OrderNo = null, DateOnly? Date = null);
 
@@ -304,6 +314,89 @@ public sealed class SalesDeliveryEditor(SalesDbContext db, IProductLookup? produ
         return ServiceResult.Ok(delivery.Id);
     }
 
+    /// <summary>
+    /// คีย์รายการส่งของเอง (แก้ไข 25/12/2569): several deliveries keyed on one screen, each as <see cref="AddAsync"/>, all or none. The same
+    /// backorder line may be on two rows (two lots of one product). An error names its row (1 = the first of <paramref name="rows"/>).
+    /// </summary>
+    public Task<ServiceResult> AddManyAsync(IReadOnlyList<DeliveryAdd> rows) => AddKeyedAsync(rows.Select(r => new KeyedDelivery(r)).ToList());
+
+    /// <summary>As <see cref="AddManyAsync"/>, where a row may also be keyed whole (แก้ไข 25/12/2569, as <see cref="AddFreeAsync"/>): all or none.</summary>
+    public async Task<ServiceResult> AddKeyedAsync(IReadOnlyList<KeyedDelivery> rows)
+    {
+        if (rows.Count == 0) return ServiceResult.Fail("ไม่มีรายการให้บันทึก");
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var saved = new Dictionary<int, byte[]>(); // the row version of a line this batch has already cut
+        var lastId = 0;
+        for (var i = 0; i < rows.Count; i++)
+        {
+            ServiceResult result;
+            var row = rows[i].Cut;
+            if (row is not null)
+            {
+                if (saved.TryGetValue(row.LineId, out var version)) row = row with { LineRowVersion = version };
+                result = await AddAsync(row);
+            }
+            else result = await AddFreeAsync([rows[i].Free!]);
+            // AddFreeAsync numbers its own rows: the number here is the one on this screen
+            if (!result.Succeeded) return new ServiceResult(false, result.Errors.Select(e => $"แถว {i + 1}: {(row is null ? e[(e.IndexOf(": ", StringComparison.Ordinal) + 2)..] : e)}").ToList());
+            lastId = result.Id!.Value;
+            if (row is not null && db.SalesOrderLines.Local.FirstOrDefault(l => l.Id == row.LineId) is { } line) saved[row.LineId] = line.RowVersion;
+        }
+        await transaction.CommitAsync();
+        return ServiceResult.Ok(lastId);
+    }
+
+    /// <summary>
+    /// เพิ่มรายการส่งต่อท้ายบิล (แก้ไข 25/12/2569): records what was typed, all or none. It does not look at, or cut, any backorder and
+    /// leaves the ORDER as it is. ลำดับ is the next one of the เลขที่ ORDER; วันที่ ORDER and กำหนดส่ง are copied when the ORDER is known.
+    /// </summary>
+    public async Task<ServiceResult> AddFreeAsync(IReadOnlyList<FreeDelivery> rows)
+    {
+        if (rows.Count == 0) return ServiceResult.Fail("ไม่มีรายการให้บันทึก");
+        var errors = new List<string>();
+        var deliveries = new List<Delivery>();
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            var at = $"แถว {i + 1}: ";
+            var before = errors.Count;
+            var orderNo = Clean(row.OrderNo);
+            var invoiceNo = Clean(row.InvoiceNo);
+            var lot = Clean(row.Lot)?.ToUpperInvariant();
+            if (orderNo is null) errors.Add(at + "กรุณากรอกเลขที่ ORDER");
+            else if (orderNo.Length > SalesOrderRegistry.OrderNoLength) errors.Add(at + $"เลขที่ ORDER ยาวได้ไม่เกิน {SalesOrderRegistry.OrderNoLength} ตัว");
+            if (invoiceNo is null) errors.Add(at + "กรุณากรอกเลขที่บิล");
+            else if (invoiceNo.Length > SalesDeliveryRegistry.InvoiceNoLength) errors.Add(at + $"เลขที่บิลยาวได้ไม่เกิน {SalesDeliveryRegistry.InvoiceNoLength} ตัว");
+            if (lot?.Length > SalesDeliveryRegistry.LotLength) errors.Add(at + $"Lot ยาวได้ไม่เกิน {SalesDeliveryRegistry.LotLength} ตัว");
+            if (row.Quantity <= 0) errors.Add(at + "จำนวนส่งต้องมากกว่า 0");
+            if (row.UnitPrice < 0 || row.Boxes < 0) errors.Add(at + "ราคาและจำนวนกล่องต้องไม่ติดลบ");
+            var customer = await db.Customers.FirstOrDefaultAsync(c => c.Id == row.CustomerId);
+            if (customer is null) errors.Add(at + "กรุณาเลือกร้านค้าที่มีในทะเบียนลูกค้า");
+            var product = products is null ? null : await products.FindAsync(row.ProductId);
+            if (product is null) errors.Add(at + "กรุณาเลือกสินค้าที่มีในทะเบียนสินค้า");
+            if (errors.Count > before) continue;
+
+            var order = await db.SalesOrders.AsNoTracking().Include(o => o.Lines).FirstOrDefaultAsync(o => o.OrderNo == orderNo);
+            var sent = await db.Deliveries.AsNoTracking().Where(d => d.OrderNo == orderNo).ToListAsync();
+            var same = sent.Where(d => d.CustomerId == customer!.Id).OrderByDescending(d => d.Id).FirstOrDefault();
+            var used = sent.Select(d => d.LineNo).Concat(order?.Lines.Select(l => l.LineNo) ?? []).Concat(deliveries.Where(d => d.OrderNo == orderNo).Select(d => d.LineNo)).ToHashSet();
+            var lineNo = row.LineNo is > 0 and var typed && !used.Contains(typed) ? typed : used.DefaultIfEmpty().Max() + 1; // the typed ลำดับ if it is free
+            deliveries.Add(new Delivery
+            {
+                OrderNo = orderNo!, OrderDate = same?.OrderDate ?? order?.OrderDate, DueDate = same?.DueDate ?? order?.DeliveryDate, LineNo = lineNo,
+                Customer = customer!, CustomerName = Clean(row.CustomerName) ?? customer!.Name,
+                SalesTerritoryId = same?.SalesTerritoryId ?? customer!.SalesTerritoryId,
+                ProductId = product!.Id, ProductName = Clean(row.ProductName) ?? product.Name, Unit = Clean(row.Unit) ?? product.Unit, UnitPrice = row.UnitPrice,
+                DeliveryDate = row.DeliveryDate, InvoiceNo = invoiceNo, InvoiceLine = row.InvoiceLine, Lot = lot, Quantity = row.Quantity,
+                Amount = SalesOrderRules.Amount(row.Quantity, row.UnitPrice), Boxes = row.Boxes, Complete = true,
+            });
+        }
+        if (errors.Count > 0) return new ServiceResult(false, errors);
+        db.Deliveries.AddRange(deliveries);
+        await db.SaveChangesAsync();
+        return ServiceResult.Ok(deliveries[^1].Id);
+    }
+
     /// <summary>ลบรายการส่ง (the delete button with a confirmation, instead of clearing a field, BR-021). Already gone succeeds.</summary>
     public async Task<ServiceResult> DeleteAsync(int id, byte[] rowVersion)
     {
@@ -341,6 +434,41 @@ public sealed class SalesDeliveryDirectory(SalesDbContext db, IProductLookup? pr
             .Select(l => new DeliveryLineDto(order.Id, order.OrderNo, order.OrderDate, order.Customer.Code, order.CustomerName, order.DeliveryDate, l.Id, l.LineNo,
                 l.ProductId, codes[l.ProductId], l.ProductName, l.Unit, l.UnitPrice, l.OutstandingQuantity, l.PendingDeliveryDate, l.PendingInvoiceNo,
                 l.PendingInvoiceLine, l.PendingQuantity, l.PendingAmount, l.PendingLot, l.PendingBoxes, l.RowVersion)).ToList();
+    }
+
+    /// <summary>
+    /// คีย์รายการส่งของเอง: why the typed เลขที่ ORDER (and ลำดับ) has no backorder line — already sent (with the bills and days it went
+    /// on), a ลำดับ that is not among those still owed, or no such ORDER.
+    /// </summary>
+    public async Task<string> NoBackorderReasonAsync(string orderNo, int lineNo)
+    {
+        var number = orderNo.Trim();
+        var open = await db.SalesOrderLines.Where(l => l.OutstandingQuantity != 0 && db.SalesOrders.Any(o => o.Id == l.SalesOrderId && o.OrderNo == number))
+            .Select(l => l.LineNo).OrderBy(n => n).ToListAsync();
+        var sent = db.Deliveries.AsNoTracking().Where(d => d.OrderNo == number);
+        if (open.Count > 0) sent = sent.Where(d => d.LineNo == lineNo); // only that line: the others are still owed
+        var bills = (await sent.Select(d => new { d.InvoiceNo, d.DeliveryDate }).Distinct().ToListAsync())
+            .OrderBy(b => b.DeliveryDate).ThenBy(b => b.InvoiceNo)
+            .Select(b => string.Join(" ", new[]
+            {
+                string.IsNullOrEmpty(b.InvoiceNo) ? "ไม่มีเลขที่บิล" : $"บิล {b.InvoiceNo}",
+                b.DeliveryDate is { } day ? $"วันที่ {ThaiDate.Format(day)}" : "",
+            }).TrimEnd())
+            .ToList();
+        var owed = open.Count > 0 ? $" (ลำดับที่ค้างส่ง: {string.Join(", ", open)})" : "";
+        if (bills.Count == 0) return open.Count > 0 ? $"ORDER {number} ไม่มีลำดับ {lineNo} ค้างส่ง{owed}" : $"ไม่พบ ORDER {number} ที่ยังค้างส่ง";
+        var what = open.Count > 0 ? $"ORDER {number} ลำดับ {lineNo}" : $"ORDER {number}";
+        return $"{what} ส่งครบแล้ว — {string.Join(", ", bills)}{owed}";
+    }
+
+    /// <summary>คีย์รายการส่งของเอง: the shop of an ORDER (the order's, or of its latest delivery) to start a row keyed whole with.</summary>
+    public async Task<(int CustomerId, string? CustomerName)?> OrderShopAsync(string orderNo)
+    {
+        var number = orderNo.Trim();
+        var order = await db.SalesOrders.AsNoTracking().Where(o => o.OrderNo == number).Select(o => new { o.CustomerId, o.CustomerName }).FirstOrDefaultAsync();
+        if (order is not null) return (order.CustomerId, order.CustomerName);
+        var sent = await db.Deliveries.AsNoTracking().Where(d => d.OrderNo == number).OrderByDescending(d => d.Id).Select(d => new { d.CustomerId, d.CustomerName }).FirstOrDefaultAsync();
+        return sent is null ? null : (sent.CustomerId, sent.CustomerName);
     }
 
     /// <summary>How many lines have a quantity typed — what "บันทึก" will process, in every order.</summary>

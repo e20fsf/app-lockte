@@ -10,7 +10,7 @@ using MudBlazor.Services;
 
 namespace Lockte.Web.Tests;
 
-/// <summary>หน้าประวัติโปรแกรม: the versions of CHANGELOG.md, newest first.</summary>
+/// <summary>หน้า Version: the versions of CHANGELOG.md, newest first.</summary>
 public sealed class ReleaseNotesTests
 {
     private const string Sample = """
@@ -77,7 +77,7 @@ public sealed class ReleaseNotesTests
         Assert.All(all, r => Assert.NotEmpty(r.Date));
     }
 
-    [Fact] // แก้ไข 13/12/2569: ประวัติโปรแกรม ย้ายจากปุ่มบนแถบเข้าเมนูเลือกโปรแกรม; คนที่ไม่มีเมนูนั้น (แอดมิน, รหัสผ่านชั่วคราว) เปิดจากเมนูชื่อผู้ใช้
+    [Fact] // แก้ไข 13/12/2569: Version ย้ายจากปุ่มบนแถบเข้าเมนูเลือกโปรแกรม; คนที่ไม่มีเมนูนั้น (แอดมิน, รหัสผ่านชั่วคราว) เปิดจากเมนูชื่อผู้ใช้
     public void Program_menu_links_to_the_page_and_the_user_menu_covers_who_has_no_program_menu()
     {
         var layoutDir = Path.Combine(Repo().FullName, "src", "Lockte.Web", "Components", "Layout");
@@ -85,7 +85,7 @@ public sealed class ReleaseNotesTests
         var layout = File.ReadAllText(Path.Combine(layoutDir, "MainLayout.razor"));
 
         var chooser = switcher.IndexOf("หน้าเลือกโปรแกรม</MudMenuItem>", StringComparison.Ordinal);
-        Assert.True(chooser > 0 && switcher.IndexOf("Href=\"program-history\"", chooser, StringComparison.Ordinal) > chooser, "ประวัติโปรแกรม อยู่ท้ายเมนูเลือกโปรแกรม");
+        Assert.True(chooser > 0 && switcher.IndexOf("Href=\"program-history\"", chooser, StringComparison.Ordinal) > chooser, "Version อยู่ท้ายเมนูเลือกโปรแกรม");
         // the admin has it as a button on the bar (23/12/2569), inside the admin-only block and before the user menu
         var bar = layout.IndexOf("<MudButton Href=\"program-history\"", StringComparison.Ordinal);
         Assert.True(bar > 0 && bar < layout.IndexOf("<MudMenu", StringComparison.Ordinal), "ปุ่มบนแถบ ก่อนเมนูชื่อผู้ใช้");

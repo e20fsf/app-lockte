@@ -25,11 +25,11 @@ public sealed class ReportPrinter(ReportPdfRenderer pdf, DocumentNumberService d
     /// <param name="printedBy">The signed-in user's display name, printed in the footer.</param>
     public async Task<byte[]> PrintAsync<TReport>(string title, Paper paper, Dictionary<string, object?> parameters, string printedBy,
         string? documentKey = null, CancellationToken cancellationToken = default, ReportProgram? program = null, bool footer = true, bool dateAtTop = false, int? headerPt = null,
-        bool companyOnly = false, (string Left, string Right)? pageFooter = null, string? footerCenter = null, bool numberBesideTitle = false, bool header = true) where TReport : IComponent
+        bool companyOnly = false, (string Left, string Right)? pageFooter = null, string? footerCenter = null, bool numberBesideTitle = false, bool header = true, bool pageNumberAtTop = false) where TReport : IComponent
     {
         var number = documentKey is null ? null : await documentNumbers.PrintedTextAsync(documentKey);
         var body = await ReportBody.RenderAsync<TReport>(parameters);
-        var html = ReportHtml.Compose(new ReportDocument(title, paper, number, footer, dateAtTop, headerPt, companyOnly, pageFooter, footerCenter, numberBesideTitle, header), new PrintStamp(clock.GetLocalNow(), printedBy), body,
+        var html = ReportHtml.Compose(new ReportDocument(title, paper, number, footer, dateAtTop, headerPt, companyOnly, pageFooter, footerCenter, numberBesideTitle, header, pageNumberAtTop), new PrintStamp(clock.GetLocalNow(), printedBy), body,
             fonts.For(program ?? ProgramOf(typeof(TReport))));
         return await pdf.RenderAsync(html, paper, cancellationToken);
     }

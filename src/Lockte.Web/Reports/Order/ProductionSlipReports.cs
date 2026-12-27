@@ -36,7 +36,10 @@ public sealed record ProductionSlipsReport(IReadOnlyList<ProductionSlip> Slips);
 /// </summary>
 public static class ProductionSlipReports
 {
-    public const string Title = "ใบรายงานผลผลิตประจำวัน ใบโอนสินค้าระหว่างแผนก และใบแจ้งสุ่มตัวอย่าง";
+    public const string Title = "ใบรายงานผลผลิตประจำวัน,ใบโอนสินค้าระหว่างแผนกและใบแจ้งสุ่มตัวอย่าง";
+
+    /// <summary>The sign line at the bottom of every page, as the sample prints it.</summary>
+    public const string SignLine = "ผู้รายงาน..............................หัวหน้าแผนก..............................หัวหน้าแผนกรับโอน..............................หัวหน้าแผนกประกันคุณภาพ..............................ผู้จัดการฝ่าย..............................";
 
     public static async Task<ProductionSlipsReport> BuildAsync(ProductionReportDirectory reports, ProductDirectory products, OrgDirectory org, IProductionEmployeeLookup employees,
         DateOnly from, DateOnly to, string? departmentCode, string? reportNo)
@@ -76,7 +79,7 @@ public static class ProductionSlipReports
             var report = await BuildAsync(directory, products, org, employees, from!.Value, to!.Value, dept, no);
             // the sheet draws its own head (the company, the title with เลขที่, then แผนก … and the form number), as Access does: the form number is not in the page margin
             var formNo = (await numbers.PrintedTextAsync(DocumentKeys.ProductionSlip))?.Replace('\n', ' ').Trim();
-            var pdf = await printer.PrintAsync<ProductionSlipsView>(Title, Paper.A4Landscape, new() { ["Report"] = report, ["FormNo"] = formNo }, Accounts.AccountClaims.DisplayNameOf(http.User), cancellationToken: ct, header: false);
+            var pdf = await printer.PrintAsync<ProductionSlipsView>(Title, Paper.A4Landscape, new() { ["Report"] = report, ["FormNo"] = formNo }, Accounts.AccountClaims.DisplayNameOf(http.User), cancellationToken: ct, header: false, footerCenter: SignLine, pageNumberAtTop: true);
             return ReportsRegistration.Pdf(http, pdf, "ใบรายงานผลผลิต");
         });
         return reports;

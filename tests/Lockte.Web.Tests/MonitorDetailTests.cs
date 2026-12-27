@@ -163,6 +163,40 @@ public class MonitorParserTests
     }
 
     [Fact]
+    public void Copies_off_the_server_are_problems_only_when_their_profile_is_on()
+    {
+        var folder = Directory.CreateTempSubdirectory("lockte-backups-").FullName;
+        try
+        {
+            var now = new DateTimeOffset(2026, 12, 27, 12, 0, 0, TimeSpan.FromHours(7));
+            Directory.CreateDirectory(Path.Combine(folder, "status", "nas"));
+            // offsite.sh writes the offset without a colon; Backup-LockteVm.ps1 with one
+            File.WriteAllText(Path.Combine(folder, "status", "nas", "offsite.json"),
+                """{"at":"2026-12-27T02:10:00+0700","ok":true,"file":"lockte-20261227-020000.dump","error":""}""");
+
+            var off = BackupStatus.Read(folder, now, "tunnel");
+            Assert.All(off.Copies, c => Assert.Equal(CopyState.NotSetUp, c.State(now)));
+
+            var on = BackupStatus.Read(folder, now, "tunnel,nas");
+            Assert.Equal([CopyState.Ok, CopyState.NoResult, CopyState.NotSetUp], on.Copies.Select(c => c.State(now)));
+            Assert.Equal(CopyState.Stale, on.Copies[0].State(now.AddDays(2)));
+
+            File.WriteAllText(Path.Combine(folder, "status", "nas", "vm.json"),
+                """{"at":"2026-12-27T03:30:00+07:00","ok":false,"file":"","error":"robocopy failed (exit 8)"}""");
+            var failed = BackupStatus.Read(folder, now, "tunnel,nas").Copies[1];
+            Assert.Equal(CopyState.Failed, failed.State(now));
+            Assert.Equal("robocopy failed (exit 8)", failed.Error);
+            Assert.Equal(CopyState.Stale, (failed with { Ok = true }).State(now.AddDays(9)));
+
+            var host = new HostInfo("lockte-webapp", null, "Ubuntu", null, null, 4);
+            var snapshot = new MonitorSnapshot(now, host, 1, null, null, null, null, "x", BackupStatus.Read(folder, now, "nas,offsite"), "v", now);
+            var problems = MonitorAlerts.Problems(new AlertOptions(), snapshot, 1, 0, null, now);
+            Assert.Equal(["copy-drive", "copy-vm"], problems.Keys.Where(k => k.StartsWith("copy-")).Order());
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
+    [Fact]
     public void Recent_errors_keep_the_newest_and_count_everything()
     {
         var errors = new RecentErrors();

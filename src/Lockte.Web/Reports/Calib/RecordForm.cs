@@ -134,10 +134,10 @@ public static class RecordForm
         var external = i.Kind == InstrumentKind.External;
         var name = i.Kind == InstrumentKind.Scale && !string.IsNullOrWhiteSpace(i.DepartmentText) ? $"{i.Name} {i.DepartmentText}".Trim() : i.Name; // เครื่องชั่ง: แผนกต่อท้ายชื่อ ไม่มีป้าย
         return new RecordHead(name, i.Code, WithUnit(i.Range, i.Unit), Limit(i.Limit, i.Unit), external ? null : i.StandardUsed, external ? null : i.CalibratorName,
-            external ? i.ProviderName : null, external, external ? null : Manual(i.ManualNo, kindManual));
+            external ? i.ProviderName : null, external, Manual(i.ManualNo, external ? null : kindManual));
     }
 
-    /// <summary>The manual of an internal sheet (#476): the number kept on the instrument, else the one of its kind in the settings; blank when neither is filled. An external sheet prints none.</summary>
+    /// <summary>The manual of an internal sheet (#476): the number kept on the instrument, else the one of its kind in the settings; blank when neither is filled. An external sheet prints only the number of the instrument (no setting of its kind).</summary>
     public static string? Manual(string? own, string? kindDefault) => !string.IsNullOrWhiteSpace(own) ? own.Trim() : string.IsNullOrWhiteSpace(kindDefault) ? null : kindDefault.Trim();
 
     private static string? WithUnit(string? value, string? unit) => string.IsNullOrWhiteSpace(value) ? null : string.IsNullOrWhiteSpace(unit) ? value : $"{value} {unit}";

@@ -1,10 +1,12 @@
 using System.Globalization;
+using System.Text.Encodings.Web;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Components;
 
 namespace Lockte.Web;
 
 /// <summary>
-/// The versions shown on หน้าประวัติโปรแกรม: CHANGELOG.md at the repo root, embedded in the app (Lockte.Web.csproj), newest first.
+/// The versions shown on หน้า Version: CHANGELOG.md at the repo root, embedded in the app (Lockte.Web.csproj), newest first.
 /// A release is a "## vX.Y.Z — d/M/yyyy" heading (Buddhist year, the line deploy/Build-Package.ps1 reads the number from),
 /// then plain lines (a note about the release) and "- " lines (what changed). Anything above the first heading is for the file's editors.
 /// The "## ก่อนปล่อยรุ่นแรก — range" (history before v1.0.0) and "## ภาพรวมระบบ" (what the program is, its technology) headings have no number;
@@ -77,6 +79,13 @@ public static partial class ReleaseNotes
         var match = Number().Match(version.Text);
         return match.Success ? match.Value : null;
     }
+
+    /// <summary>The <c>**bold**</c> of CHANGELOG.md as &lt;strong&gt;; everything else is encoded, so a line can never bring its own markup.</summary>
+    public static MarkupString Bold(string line)
+        => new(BoldMark().Replace(HtmlEncoder.Default.Encode(line), "<strong>$1</strong>"));
+
+    [GeneratedRegex(@"\*\*(.+?)\*\*")]
+    private static partial Regex BoldMark();
 
     public const string BeforeFirstTitle = "ก่อนปล่อยรุ่นแรก";
     public const string OverviewTitle = "ภาพรวมระบบ";

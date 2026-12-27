@@ -23,7 +23,7 @@ public enum Paper
 /// <param name="Header">False for a sheet that draws its own head on every page (WI-QA033: "LOCKTE CO.,LTD." over the title) — no company, title or number at the top, and the top margin as small as the bottom one.</param>
 /// <param name="Footer">False for a one-page sheet that prints no footer at all (no print date, no page number — #408 ใบขออนุมัติทำงานล่วงเวลา).</param>
 public sealed record ReportDocument(string Title, Paper Paper, string? DocumentNumber = null, bool Footer = true, bool DateAtTop = false, int? HeaderPt = null,
-    bool CompanyOnly = false, (string Left, string Right)? PageFooter = null, string? FooterCenter = null, bool NumberBesideTitle = false, bool Header = true);
+    bool CompanyOnly = false, (string Left, string Right)? PageFooter = null, string? FooterCenter = null, bool NumberBesideTitle = false, bool Header = true, bool PageNumberAtTop = false);
 
 /// <summary>ท้ายหน้า: when it was printed and by whom (#40 แบบกลาง, #39 login).</summary>
 public sealed record PrintStamp(DateTimeOffset PrintedAt, string PrintedBy);
@@ -109,7 +109,14 @@ public static class ReportHtml
                 css.Append($"@top-right{{content:{CssString(document.DocumentNumber)};white-space:pre;text-align:right;{margin}"
                            + (document.NumberBesideTitle ? "vertical-align:bottom;padding-bottom:2.5mm}" : "vertical-align:top;padding-top:6mm}"));
         }
-        if (document.DateAtTop)
+        if (document.PageNumberAtTop)
+        {
+            // ใบรายงานผลผลิต (26/12/2569): "หน้า x จาก y" at the top right and the sign line at the bottom of every page, no print date
+            css.Append($"@top-right{{content:\"หน้า \" counter(page) \" จาก \" counter(pages);text-align:right;vertical-align:bottom;padding-bottom:1mm;{margin}font-weight:bold}}");
+            if (!string.IsNullOrWhiteSpace(document.FooterCenter))
+                css.Append($"@bottom-center{{content:{CssString(document.FooterCenter)};white-space:pre;text-align:center;{margin}vertical-align:top;padding-top:4mm}}");
+        }
+        else if (document.DateAtTop)
         {
             css.Append($"@top-left{{content:{CssString(PrintDate(stamp.PrintedAt))};{margin}vertical-align:middle;padding-top:6mm}}");
             if (string.IsNullOrWhiteSpace(document.DocumentNumber))

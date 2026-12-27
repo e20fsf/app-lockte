@@ -13,6 +13,23 @@ public sealed record BackupRun(DateTimeOffset At, bool Ok, string? Kind, string?
 /// <summary>The last weekly restore test (<c>status/restore-test.json</c>): the newest dump restored and counted against the live tables.</summary>
 public sealed record RestoreTest(DateTimeOffset At, bool Ok, string? File, int? Tables, long? Rows, int? Seconds, string? Error, string? Mismatches);
 
+public enum CopyState { NotSetUp, NoResult, Failed, Stale, Ok }
+
+/// <summary>One copy off this server — <c>nas</c>, <c>vm</c> (the whole VM, on the NAS) or <c>drive</c> (Google Drive) — as its last
+/// status file says. <see cref="Expected"/> when its compose profile is on: only then a missing or bad result is a problem.</summary>
+public sealed record CopyStatus(string Key, bool Expected, DateTimeOffset? At, bool Ok, string? File, string? Error)
+{
+    /// <summary>The dumps go out daily at least; the VM once a week.</summary>
+    public TimeSpan StaleAfter => Key == "vm" ? TimeSpan.FromDays(8) : BackupStatus.StaleAfter;
+
+    public CopyState State(DateTimeOffset now)
+        => !Expected ? CopyState.NotSetUp
+            : At is null ? CopyState.NoResult
+            : !Ok ? CopyState.Failed
+            : now - At > StaleAfter ? CopyState.Stale
+            : CopyState.Ok;
+}
+
 /// <summary>The nightly dumps the <c>backup</c> container writes (<c>backups/lockte-*.dump</c>, mounted read-only into the app).</summary>
 public sealed record BackupStatus(BackupState State, string? Folder, BackupFile? Latest, int Count, long TotalBytes)
 {
@@ -25,8 +42,26 @@ public sealed record BackupStatus(BackupState State, string? Folder, BackupFile?
     public IReadOnlyList<BackupFile> Files { get; init; } = [];
     public BackupRun? LastRun { get; init; }
     public RestoreTest? LastRestoreTest { get; init; }
+    public IReadOnlyList<CopyStatus> Copies { get; init; } = [];
 
-    public static BackupStatus Read(string? folder, DateTimeOffset now)
+    /// <param name="profiles">The server's <c>COMPOSE_PROFILES</c> ("tunnel,nas"): which copies off this server to expect.</param>
+    public static BackupStatus Read(string? folder, DateTimeOffset now, string? profiles = null)
+        => ReadDumps(folder, now) with { Copies = string.IsNullOrWhiteSpace(folder) ? [] : ReadCopies(folder, profiles) };
+
+    private static IReadOnlyList<CopyStatus> ReadCopies(string folder, string? profiles)
+    {
+        var on = (profiles ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        CopyStatus Copy(string key, string profile, params string[] path)
+        {
+            var expected = on.Contains(profile);
+            return ReadJson(Path.Combine([folder, "status", .. path]), j => new CopyStatus(
+                       key, expected, Date(j, "at"), Bool(j, "ok"), Text(j, "file"), Text(j, "error")))
+                   ?? new CopyStatus(key, expected, null, false, null, null);
+        }
+        return [Copy("nas", "nas", "nas", "offsite.json"), Copy("vm", "nas", "nas", "vm.json"), Copy("drive", "offsite", "offsite.json")];
+    }
+
+    private static BackupStatus ReadDumps(string? folder, DateTimeOffset now)
     {
         if (string.IsNullOrWhiteSpace(folder)) return new(BackupState.NotConfigured, null, null, 0, 0);
         if (!Directory.Exists(folder)) return new(BackupState.Missing, folder, null, 0, 0);

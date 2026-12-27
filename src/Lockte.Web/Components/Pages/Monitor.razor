@@ -109,7 +109,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         keepDays = Configuration.GetValue("Monitor:BackupKeepDays", 7);
-        keepWeeks = Configuration.GetValue("Monitor:BackupKeepWeeks", 4);
+        keepWeeks = Configuration.GetValue("Monitor:BackupKeepWeeks", 0);
         historyDays = Lockte.Web.Audit.HistoryRetention.Days(Configuration);
         await RefreshAsync();
         loop = RefreshLoopAsync();

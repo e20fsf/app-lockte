@@ -1,0 +1,234 @@
+@page "/order/orders/by-territory"
+@attribute [Authorize]
+@using Lockte.Prod
+@using Lockte.Sales
+@using Lockte.SharedKernel
+@inject ScopedServices Services
+
+@* ORDER แยกตามเขต (เมนู 2 ข้อ 9, ใหม่ 25/12/2569): a card per เขต with its latest number; the orders of the chosen card below, a row
+   opening its lines and deliveries. Read-only. A search looks at every เขต of the year. *@
+<PageTitle>ORDER แยกตามเขต — LOCKTE</PageTitle>
+
+<style>
+    .ob-hero { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; padding: 22px 24px; border-radius: 18px; color: #fff; background: linear-gradient(120deg, #1f2a48, #4a3f75 55%, #9a3550); }
+    .ob-hero h1 { font-size: 1.5rem; font-weight: 600; margin: 0; color: #fff; }
+    .ob-hero small { display: block; font-size: .8rem; opacity: .8; }
+    .ob-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+    .ob-pills div { background: rgba(255,255,255,.14); border-radius: 12px; padding: 8px 14px; }
+    .ob-pills b { display: block; font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .ob-muted { font-size: .8rem; color: var(--mud-palette-text-secondary); }
+    .ob-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin: 16px 0 24px; }
+    .ob-card { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; text-align: left; cursor: pointer; font: inherit; border-radius: 16px; padding: 13px 15px;
+        color: var(--mud-palette-text-primary); background: color-mix(in srgb, var(--ob) 9%, var(--mud-palette-surface)); border: 1px solid color-mix(in srgb, var(--ob) 28%, transparent); box-shadow: inset 0 0 0 0 var(--ob); }
+    .ob-card:hover { border-color: var(--ob); }
+    .ob-card:focus-visible { outline: 2px solid var(--ob); outline-offset: 2px; }
+    .ob-card.on { border-color: var(--ob); box-shadow: inset 0 0 0 2px var(--ob); background: color-mix(in srgb, var(--ob) 19%, var(--mud-palette-surface)); }
+    .ob-head { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+    .ob-zone { font-size: .8rem; font-weight: 600; color: color-mix(in srgb, var(--ob) 80%, var(--mud-palette-text-primary)); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ob-ring { flex: none; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: conic-gradient(var(--ob) var(--done), color-mix(in srgb, var(--ob) 20%, transparent) 0); }
+    .ob-ring i { width: 31px; height: 31px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: .62rem; background: var(--mud-palette-surface); }
+    .ob-no { display: block; font-size: 1.2rem; font-weight: 600; margin: 8px 0 2px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .ob-next { display: block; font-size: .85rem; font-weight: 600; color: var(--mud-palette-error); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .ob-card .ob-muted { display: block; }
+    .ob-table { width: 100%; border-collapse: collapse; min-width: 52rem; }
+    .ob-table th { text-align: left; font-size: .8rem; font-weight: 400; color: var(--mud-palette-text-secondary); padding: 8px 10px; }
+    .ob-table td { padding: 12px 10px; }
+    .ob-table th, .ob-table td { border-bottom: 1px solid var(--mud-palette-lines-default); }
+    .ob-table tr.ob-row { cursor: pointer; }
+    .ob-table tr.ob-row:hover td { background: var(--mud-palette-background-grey); }
+    .ob-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .ob-state { white-space: nowrap; }
+    .ob-state i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+    .ob-lines { width: 100%; border-collapse: collapse; font-size: .85rem; }
+    .ob-table .ob-lines th, .ob-table .ob-lines td { padding: 5px 8px; }
+    .ob-table tr.ob-detail > td { background: var(--mud-palette-background-grey); padding: 8px 16px 16px; }
+</style>
+
+@if (board is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    var all = board.Territories;
+    <div class="ob-hero">
+        <div>
+            <h1>ORDER แยกตามเขต</h1>
+            <small>เลขล่าสุดของแต่ละเขต ปี @YearText(board.Year)</small>
+        </div>
+        <div class="ob-pills">
+            <div><b>@all.Sum(t => t.Orders).ToString("N0")</b><small>ใบ ORDER</small></div>
+            <div><b>@all.Sum(t => t.Open).ToString("N0")</b><small>ใบที่ยังค้างส่ง</small></div>
+            <div><b>@all.Sum(t => t.OutstandingAmount).ToString("N0")</b><small>บาทค้างส่ง</small></div>
+        </div>
+    </div>
+
+    <MudStack Row="true" Spacing="4" Class="mt-4" Wrap="Wrap.Wrap" AlignItems="AlignItems.End">
+        <MudSelect T="string" Value="board.Year" ValueChanged="LoadAsync" Label="ปี" Style="width:8rem">
+            @foreach (var y in board.Years)
+            {
+                <MudSelectItem Value="@y">@YearText(y)</MudSelectItem>
+            }
+        </MudSelect>
+        <MudTextField T="string" Value="search" ValueChanged="SearchChanged" Immediate="true" DebounceInterval="300" Clearable="true"
+                      Label="ค้นเลขที่ ORDER หรือชื่อลูกค้า (ทุกเขต)" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Style="min-width:20rem" />
+    </MudStack>
+
+    @if (all.Count == 0)
+    {
+        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mt-4">ยังไม่มี ORDER ของปี @YearText(board.Year)</MudAlert>
+    }
+
+    <div class="ob-grid">
+        @foreach (var (t, i) in all.Select((t, i) => (t, i)))
+        {
+            var done = t.Orders == 0 ? 0 : (t.Orders - t.Open) * 100 / t.Orders;
+            <button type="button" class="ob-card @(t.Code == territory && !Searching ? "on" : "")" style="--ob:@Palette[i % Palette.Length];--done:@(done)%"
+                    @onclick="@(() => Choose(t.Code))" aria-pressed="@(t.Code == territory && !Searching ? "true" : "false")">
+                <span class="ob-head">
+                    <span class="ob-zone">เขต @t.Code @t.Name</span>
+                    <span class="ob-ring" title="ส่งครบ @done%"><i>@done%</i></span>
+                </span>
+                <span class="ob-no">@t.LatestNumber</span>
+                <span class="ob-next">@(t.NextNumber is null ? " " : $"ถัดไป {t.NextNumber}")</span>
+                <span class="ob-muted">@t.Orders.ToString("N0") ใบ · ค้างส่ง @t.Open.ToString("N0")</span>
+            </button>
+        }
+    </div>
+
+    var rows = Rows.ToList();
+    @if (rows.Count > 0)
+    {
+        <MudText Typo="Typo.h6">@(Searching ? $"ผลการค้นหา {rows.Count:N0} ใบ" : $"เขต {territory} · {rows.Count:N0} ใบ")</MudText>
+        <div style="overflow-x:auto">
+            <table class="ob-table">
+                <thead>
+                    <tr>
+                        <th>เลขที่ ORDER</th><th>วันที่</th><th>ลูกค้า</th><th>กำหนดส่ง</th><th class="num">รายการ</th><th class="num">มูลค่า</th><th class="num">ค้างส่ง (บาท)</th><th>สถานะ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var o in rows.Take(shown))
+                    {
+                        <tr @key="o.OrderNo" class="ob-row" tabindex="0" @onclick="@(() => ToggleAsync(o.OrderNo))"
+                            @onkeydown="@(e => e.Key is "Enter" ? ToggleAsync(o.OrderNo) : Task.CompletedTask)">
+                            <td>@o.OrderNo</td>
+                            <td>@ThaiDate.Format(o.OrderDate)</td>
+                            <td>@o.CustomerName</td>
+                            <td>@(o.DueDate is { } due ? ThaiDate.Format(due) : "")</td>
+                            <td class="num">@o.Lines</td>
+                            <td class="num">@o.Amount.ToString("N2")</td>
+                            <td class="num">@o.OutstandingAmount.ToString("N2")</td>
+                            <td class="ob-state"><i style="background:@ProgressColor(o.Progress)"></i>@ProgressText(o.Progress)</td>
+                        </tr>
+                        @if (openNo == o.OrderNo && detail is not null)
+                        {
+                            <tr class="ob-detail">
+                                <td colspan="8">
+                                    <table class="ob-lines">
+                                        <tr><th>ลำดับ</th><th>สินค้า</th><th class="num">สั่ง</th><th class="num">ค้างส่ง</th><th class="num">ราคา</th></tr>
+                                        @foreach (var l in detail.Lines.OrderBy(l => l.LineNo))
+                                        {
+                                            <tr>
+                                                <td>@l.LineNo</td><td><b>@l.ProductCode</b> @l.ProductName</td>
+                                                <td class="num">@Plain(l.ReceivedQuantity) @l.Unit</td><td class="num">@Plain(l.OutstandingQuantity)</td><td class="num">@l.UnitPrice?.ToString("N2")</td>
+                                            </tr>
+                                        }
+                                    </table>
+                                    <MudText Typo="Typo.subtitle2" Class="mt-3">การส่งของ</MudText>
+                                    @if (sent.Count == 0)
+                                    {
+                                        <MudText Typo="Typo.body2">ยังไม่มีการส่ง</MudText>
+                                    }
+                                    else
+                                    {
+                                        <table class="ob-lines">
+                                            <tr><th>วันที่ส่ง</th><th>เลขที่บิล</th><th>ลำดับ</th><th>สินค้า</th><th class="num">จำนวนส่ง</th></tr>
+                                            @foreach (var d in sent)
+                                            {
+                                                <tr>
+                                                    <td>@(d.DeliveryDate is { } day ? ThaiDate.Format(day) : "")</td><td>@d.InvoiceNo</td><td>@d.LineNo</td><td>@d.ProductName</td>
+                                                    <td class="num">@Plain(d.Quantity) @d.Unit</td>
+                                                </tr>
+                                            }
+                                        </table>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (rows.Count > shown)
+        {
+            <MudButton Variant="Variant.Outlined" OnClick="@(() => shown += PageSize)" Class="mt-2">แสดงเพิ่ม (เหลือ @((rows.Count - shown).ToString("N0")) ใบ)</MudButton>
+        }
+    }
+    else if (Searching)
+    {
+        <MudText>ไม่พบ ORDER ที่ตรงกับคำค้น</MudText>
+    }
+}
+
+<MudButton Href="@OrderMenu.HrefOf(2)" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mt-4">กลับเมนูเดิม</MudButton>
+
+@code {
+    private const int PageSize = 50;
+    private static readonly string[] Palette = ["#c0455a", "#3b73c4", "#2f8a5b", "#c9771f", "#7a52ae", "#11868f", "#b3477d", "#8a6552", "#4f5bb5"];
+
+    private Lockte.Sales.OrderBoard? board;
+    private string? territory;
+    private string? search;
+    private string? openNo;
+    private SalesOrderDto? detail;
+    private IReadOnlyList<DeliveryDto> sent = [];
+    private int shown = PageSize;
+
+    private bool Searching => !string.IsNullOrWhiteSpace(search);
+
+    private IEnumerable<OrderBoardRow> Rows => Searching
+        ? board!.Orders.Where(o => o.OrderNo.Contains(search!.Trim(), StringComparison.OrdinalIgnoreCase) || o.CustomerName.Contains(search!.Trim(), StringComparison.OrdinalIgnoreCase))
+        : board!.Orders.Where(o => o.TerritoryCode == territory);
+
+    protected override Task OnInitializedAsync() => LoadAsync(null);
+
+    private async Task LoadAsync(string? year)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        board = await Services.RunAsync<SalesOrderBoard, Lockte.Sales.OrderBoard>(b => b.GetAsync(today, year));
+        if (board.Territories.All(t => t.Code != territory)) territory = board.Territories.FirstOrDefault()?.Code;
+        (openNo, shown) = (null, PageSize);
+    }
+
+    private void Choose(string code) => (territory, search, openNo, shown) = (code, null, null, PageSize);
+
+    private void SearchChanged(string? text) => (search, openNo, shown) = (text, null, PageSize);
+
+    private async Task ToggleAsync(string orderNo)
+    {
+        if (openNo == orderNo) { openNo = null; return; }
+        (openNo, detail) = (orderNo, null);
+        var order = await Services.RunAsync<SalesOrderDirectory, SalesOrderDto?>(d => d.FindByNumberAsync(orderNo));
+        var deliveries = await Services.RunAsync<SalesDeliveryDirectory, IReadOnlyList<DeliveryDto>>(d => d.SearchAsync(new DeliverySearch(OrderNo: orderNo)));
+        if (openNo == orderNo) (detail, sent) = (order, deliveries);
+    }
+
+    private static string YearText(string year) => "25" + year;
+
+    private static string Plain(decimal? value) => value is { } v ? (v / 1.0000000000000000000000000000m).ToString("#,0.####") : "";
+
+    private static string ProgressText(OrderProgress progress) => progress switch
+    {
+        OrderProgress.Done => "ส่งครบ",
+        OrderProgress.Partial => "ส่งบางส่วน",
+        _ => "รอส่ง",
+    };
+
+    private static string ProgressColor(OrderProgress progress) => progress switch
+    {
+        OrderProgress.Done => "var(--mud-palette-success)",
+        OrderProgress.Partial => "var(--mud-palette-info)",
+        _ => "var(--mud-palette-warning)",
+    };
+}

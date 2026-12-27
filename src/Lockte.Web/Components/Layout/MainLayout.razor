@@ -25,7 +25,7 @@
                 <MudButton Href="history" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.History" Class="@AdminNavClass("history")" title="ประวัติการแก้ไข"><span class="admin-nav-text">ประวัติการแก้ไข</span></MudButton>
                 <MudButton Href="admin/users" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ManageAccounts" Class="@AdminNavClass("admin/users")" title="จัดการ user"><span class="admin-nav-text">จัดการ user</span></MudButton>
                 <MudButton Href="admin/monitor" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.MonitorHeart" Class="@AdminNavClass("admin/monitor")" title="สถานะเซิร์ฟเวอร์"><span class="admin-nav-text">สถานะเซิร์ฟเวอร์</span></MudButton>
-                <MudButton Href="program-history" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Article" Class="@AdminNavClass("program-history")" title="ประวัติโปรแกรม"><span class="admin-nav-text">ประวัติโปรแกรม</span></MudButton>
+                <MudButton Href="program-history" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Article" Class="@AdminNavClass("program-history")" title="Version"><span class="admin-nav-text">Version</span></MudButton>
             </nav>
             <span class="admin-nav-sep" aria-hidden="true"></span>
         </AuthorizeView>
@@ -40,12 +40,12 @@
                     <ChildContent>
                         <MudMenuItem Href="Account/ChangePassword" ForceLoad="true" Icon="@Icons.Material.Filled.Key">เปลี่ยนรหัสผ่าน</MudMenuItem>
                         <ThemeMenuItems @bind-Value="theme" />
-                        @* ประวัติโปรแกรม: พนักงานเปิดจากเมนูเลือกโปรแกรม; แอดมินและรหัสผ่านชั่วคราวไม่มีเมนูนั้น จึงอยู่ที่นี่ (แก้ไข 13/12/2569) *@
+                        @* Version: พนักงานเปิดจากเมนูเลือกโปรแกรม; แอดมินและรหัสผ่านชั่วคราวไม่มีเมนูนั้น จึงอยู่ที่นี่ (แก้ไข 13/12/2569) *@
                         <AuthorizeView Policy="@AuthPolicies.Staff" Context="staff">
                             <NotAuthorized>
                                 <AuthorizeView Policy="@AuthPolicies.Admin" Context="admin">
                                     <NotAuthorized>
-                                        <MudMenuItem Href="program-history" Icon="@Icons.Material.Filled.Article">ประวัติโปรแกรม</MudMenuItem>
+                                        <MudMenuItem Href="program-history" Icon="@Icons.Material.Filled.Article">Version</MudMenuItem>
                                     </NotAuthorized>
                                 </AuthorizeView>
                             </NotAuthorized>

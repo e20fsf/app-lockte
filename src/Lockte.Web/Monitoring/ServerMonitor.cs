@@ -22,6 +22,8 @@ public sealed class MonitorOptions
     public string? DiskPath { get; set; }
     /// <summary>Where the nightly dumps are (in the container: <c>/backups</c>, read-only).</summary>
     public string? BackupsPath { get; set; }
+    /// <summary>The server's COMPOSE_PROFILES: with "nas" or "offsite" in it, /admin/monitor expects those copies.</summary>
+    public string? OffsiteProfiles { get; set; }
     /// <summary>The backup container's <c>BACKUP_AT</c> ("02:00"), for "next backup".</summary>
     public string? BackupAt { get; set; }
     /// <summary>Caddy's JSON access log (the proxy's log volume, read-only).</summary>
@@ -110,7 +112,7 @@ public sealed class ServerMonitor(
             Proc("meminfo") is { } mem ? HostStats.ParseMemory(mem) : null,
             HostStats.ReadDisk(Blank(options.DiskPath) ?? AppContext.BaseDirectory),
             db, error,
-            BackupStatus.Read(options.BackupsPath, now),
+            BackupStatus.Read(options.BackupsPath, now, options.OffsiteProfiles),
             version.Text,
             new DateTimeOffset(Process.GetCurrentProcess().StartTime))
         {

@@ -53,6 +53,7 @@
     <MudStack Row="true" Spacing="2" Class="mt-3" Wrap="Wrap.Wrap">
         <MudButton Variant="Variant.Outlined" Href="purch/materials/groups" StartIcon="@Icons.Material.Filled.Tune">แก้กลุ่มรหัสวัตถุดิบ</MudButton>
         <MudButton Variant="Variant.Outlined" Href="reports/purch/lists/materials?byName=true" Target="_blank" StartIcon="@Icons.Material.Filled.Print">พิมพ์รายชื่อตามชื่อ (ทั้งหมด)</MudButton>
+        <MudButton Variant="Variant.Outlined" Href="reports/purch/lists/materials/excel" Target="_blank" StartIcon="@Icons.Material.Filled.TableView">ส่งออก Excel (ทั้งหมด)</MudButton>
     </MudStack>
 </MudPaper>
 
@@ -60,7 +61,7 @@
     <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Class="mb-2">
         <MudText Typo="Typo.h6">รายชื่อวัตถุดิบ</MudText>
         <MudSelect T="string" @bind-Value="group" Label="กลุ่มรหัส" Clearable="true" Margin="Margin.Dense" Style="max-width:12rem">
-            @foreach (var g in groups)
+            @foreach (var g in GroupChoices(groups, (materials ?? []).Select(m => m.Code)))
             {
                 <MudSelectItem T="string" Value="g">@g*</MudSelectItem>
             }
@@ -93,6 +94,15 @@
 
     public static string PrintByCodeLabel(string? group)
         => "พิมพ์รายชื่อตามรหัส " + (string.IsNullOrEmpty(group) ? "(ทุกกลุ่ม)" : group + "*");
+
+    /// <summary>The กลุ่มรหัส to choose from: the saved groups, each followed by the longer letter prefixes its codes have (C → CA, CH).</summary>
+    public static IReadOnlyList<string> GroupChoices(IReadOnlyList<string> groups, IEnumerable<string> codes)
+        => groups.Concat(codes
+                .Select(c => new string(c.TakeWhile(char.IsLetter).ToArray()).ToUpperInvariant())
+                .Where(p => groups.Any(g => p.Length > g.Length && p.StartsWith(g, StringComparison.OrdinalIgnoreCase))))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
     private IReadOnlyList<MaterialDto>? materials;
     private IReadOnlyList<string> groups = [];

@@ -109,7 +109,6 @@ public sealed class QaSheetTests(ChromiumFixture chromium)
     [Theory] // the groups of pairs: every family prints a page for the line, with its rules and its sample-size marks
     [InlineData("อัดผ้าเบรค068")]
     [InlineData("ฝนผ้าเบรค068")]
-    [InlineData("ประกอบ052")]
     public void The_brake_groups_print_a_page_for_each_line(string specName)
     {
         var template = QaFormTemplates.For(specName)!;
@@ -122,6 +121,31 @@ public sealed class QaSheetTests(ChromiumFixture chromium)
         Assert.True(template.Rules.Count > 40);
         Assert.True(Regex.Matches(Svg(pages[0]), @">/</text>").Count > Regex.Matches(Svg(pages[1]), @">/</text>").Count); // 125 reaches more columns than 5
     }
+
+    [Fact] // ประกอบ (ฟอร์ม QA.pdf): two sheets to a page, signatures on every page, the models of the spec wrapped under P-NCR
+    public void The_assembly_sheet_has_two_lines_to_a_page_with_signatures_on_each()
+    {
+        var template = QaFormTemplates.For("ประกอบ052")!;
+        QaSheetLine Line(int i) => new($"SB{i:00}", $"สินค้า{i}", $"L{i}", new DateOnly(2026, 5, i), 100, 20);
+
+        var pages = QaSheetForm.Layout(template, Content(), [Line(1), Line(2), Line(3)]);
+
+        Assert.Equal(2, pages.Count);
+        var first = Svg(pages[0]);
+        Assert.Contains("SB01", first);
+        Assert.Contains("SB02", first);
+        Assert.Contains("SB03", Svg(pages[1]));
+        Assert.All(pages, p => Assert.Single(Regex.Matches(Svg(p), "ผู้ตรวจสอบ")));
+        Assert.Equal(2, Regex.Matches(first, "FAKE-1,FAKE-2").Count);
+        Assert.DoesNotContain(">052<", first);
+        Assert.Contains(ThaiDate.Format(new DateOnly(2026, 5, 2)), first);
+        Assert.Single(QaSheetForm.Layout(template, Content(), []));
+    }
+
+    [Fact]
+    public void A_long_list_of_models_is_broken_after_commas()
+        => Assert.Equal(["A100,GTO R,KAZE,C100,RX100,MATE U,", "BELLE,XL125,XL078,078,061,V100,WAVE,", "ONZX"],
+            QaSheetForm.Wrap("A100,GTO R,KAZE,C100,RX100,MATE U, BELLE,XL125,XL078,078,061,V100,WAVE, ONZX", 37));
 
     [Theory] // every packing sheet has the one frame; the blank form is its own
     [InlineData("คลัทช์บรรจุกล่อง", "S")]

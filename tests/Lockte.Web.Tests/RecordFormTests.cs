@@ -38,7 +38,7 @@ public sealed class RecordFormTests(ChromiumFixture chromium)
         Assert.Equal(2, Regex.Matches(svg, ">(?:ผ่าน|ไม่ผ่าน)<").Count);
     }
 
-    [Fact] // #476: the box "คู่มือวิธีการที่ใช้เลขที่" of an internal sheet is typed: the instrument own number, else the kind one, else blank; an external sheet prints none
+    [Fact] // #476: the box "คู่มือวิธีการที่ใช้เลขที่" of an internal sheet is typed: the instrument own number, else the kind one, else blank; an external sheet prints only the instrument own number
     public void An_internal_sheet_prints_the_manual_number()
     {
         static string Svg(RecordHead h) => System.Net.WebUtility.HtmlDecode(RecordForm.Page(h, null).ToSvg());
@@ -49,7 +49,8 @@ public sealed class RecordFormTests(ChromiumFixture chromium)
         Assert.Equal("WI-QA099", RecordForm.HeadOf(caliper with { ManualNo = "WI-QA099" }, "WI-QA052").Manual);
         Assert.Null(RecordForm.HeadOf(caliper, "  ").Manual);
         var external = Instrument(InstrumentKind.External, "GB-QA001/2551", provider: "Q Co.");
-        Assert.Null(RecordForm.HeadOf(external with { ManualNo = "WI-QA099" }, "WI-QA052").Manual);
+        Assert.Equal("WI-QA099", RecordForm.HeadOf(external with { ManualNo = "WI-QA099" }, "WI-QA052").Manual);
+        Assert.Null(RecordForm.HeadOf(external, "WI-QA052").Manual);
     }
 
     [Fact] // print-samples: the external sheet has the company in "หน่วยงานสอบเทียบ" and nothing in "ผู้สอบเทียบ"; no standard instrument
