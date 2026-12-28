@@ -11,19 +11,19 @@
 <h1 class="mb-4">ประกาศ</h1>
 
 <MudPaper Class="pa-4 mb-4" Outlined="true">
-    <MudTextField T="string" @bind-Value="message" Label="ข้อความ" Lines="2" AutoGrow="true" MaxLength="@Announcement.MessageLength" Counter="@Announcement.MessageLength" Immediate="true" />
+    <MudTextField T="string" Variant="Variant.Outlined" @bind-Value="message" Label="ข้อความ" Lines="3" AutoGrow="true" MaxLength="@Announcement.MessageLength" Counter="@Announcement.MessageLength" Immediate="true" />
     <MudGrid Spacing="2" Class="mt-1">
         <MudItem xs="12" sm="4">
-            <MudSelect T="bool" @bind-Value="important" Label="ระดับ">
+            <MudSelect T="bool" Variant="Variant.Outlined" @bind-Value="important" Label="ระดับ">
                 <MudSelectItem T="bool" Value="false">ทั่วไป (ปิดได้)</MudSelectItem>
                 <MudSelectItem T="bool" Value="true">สำคัญ (ปิดไม่ได้)</MudSelectItem>
             </MudSelect>
         </MudItem>
         <MudItem xs="12" sm="4">
-            <MudDatePicker Editable="true" @bind-Date="from" Label="เริ่มแสดง" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" />
+            <MudDatePicker Editable="true" Variant="Variant.Outlined" @bind-Date="from" Label="เริ่มแสดง" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" />
         </MudItem>
         <MudItem xs="12" sm="4">
-            <MudDatePicker Editable="true" @bind-Date="to" Label="ถึงวันที่" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" />
+            <MudDatePicker Editable="true" Variant="Variant.Outlined" @bind-Date="to" Label="ถึงวันที่" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" />
         </MudItem>
     </MudGrid>
     <div class="d-flex justify-end mt-3" style="gap: 8px">

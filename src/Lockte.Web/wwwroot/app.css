@@ -116,6 +116,11 @@ h1:focus { outline: none; }
 
 /* ช่องกรอก */
 .mud-input-label { font-weight: 500; }
+/* วรรณยุกต์ที่ซ้อนบนสระบน (เริ่ม, ที่) สูงเกินกรอบของป้ายและช่องหลายบรรทัดที่ MudBlazor ตัดขอบ
+   — เพิ่มที่ว่างด้านบนแล้วดึง margin กลับเท่ากัน ตำแหน่งข้อความจึงไม่ขยับ */
+.mud-input-label { padding-top: .35em !important; margin-top: -.35em; }
+.mud-input > textarea.mud-input-root.mud-input-root-text { padding-top: .35em; margin-top: calc(6px - .35em); }
+.mud-input > textarea.mud-input-root.mud-input-root-outlined { padding-top: .35em; margin-top: calc(18.5px - .35em); }
 .mud-input-outlined .mud-input-outlined-border { border-color: var(--lk-input-line); }
 .mud-input-control:not(.mud-disabled) .mud-input.mud-input-outlined:hover .mud-input-outlined-border { border-color: var(--lk-ink); }
 .mud-input-control .mud-input.mud-input-outlined.mud-focused .mud-input-outlined-border { border-color: var(--lk-primary); border-width: 2px; }
