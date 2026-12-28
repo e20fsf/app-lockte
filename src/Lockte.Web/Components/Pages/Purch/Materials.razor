@@ -1,4 +1,5 @@
 @page "/purch/materials"
+@using Lockte.Web.Reports
 @page "/purch/materials/new"
 @attribute [Authorize]
 @using Lockte.Prod
@@ -52,8 +53,6 @@
     @* แก้ไขวัตถุดิบครั้งที่ 3: the other buttons sit right under บันทึก, not under the list *@
     <MudStack Row="true" Spacing="2" Class="mt-3" Wrap="Wrap.Wrap">
         <MudButton Variant="Variant.Outlined" Href="purch/materials/groups" StartIcon="@Icons.Material.Filled.Tune">แก้กลุ่มรหัสวัตถุดิบ</MudButton>
-        <MudButton Variant="Variant.Outlined" Href="reports/purch/lists/materials?byName=true" Target="_blank" StartIcon="@Icons.Material.Filled.Print">พิมพ์รายชื่อตามชื่อ (ทั้งหมด)</MudButton>
-        <MudButton Variant="Variant.Outlined" Href="reports/purch/lists/materials/excel" Target="_blank" StartIcon="@Icons.Material.Filled.TableView">ส่งออก Excel (ทั้งหมด)</MudButton>
     </MudStack>
 </MudPaper>
 
@@ -66,9 +65,10 @@
                 <MudSelectItem T="string" Value="g">@g*</MudSelectItem>
             }
         </MudSelect>
+        <MudTextField @bind-Value="search" Immediate="true" Label="ค้นหา (รหัสหรือชื่อ)" Clearable="true" Margin="Margin.Dense" Style="max-width:18rem" />
         @* #508: the code-order print sits beside กลุ่มรหัส and prints the group chosen there at once (blank = every group) *@
         <MudButton Variant="Variant.Outlined" Href="@PrintByCodeHref(group)" Target="_blank" StartIcon="@Icons.Material.Filled.Print">@PrintByCodeLabel(group)</MudButton>
-        <MudTextField @bind-Value="search" Immediate="true" Label="ค้นหา (รหัสหรือชื่อ)" Clearable="true" Margin="Margin.Dense" Style="max-width:18rem" />
+        <MudButton Variant="Variant.Outlined" Href="@ListExcel.Href("reports/purch/lists/materials/excel", ("group", group), ("search", search))" Target="_blank" StartIcon="@Icons.Material.Filled.TableView">ส่งออก Excel (ตามที่แสดง @Shown.Count รายการ)</MudButton>
     </MudStack>
     <MudTable Items="Shown" Dense="true" Hover="true" Loading="materials is null" T="MaterialDto" Breakpoint="Breakpoint.None"
               OnRowClick="@((TableRowClickEventArgs<MaterialDto> e) => Edit(e.Item!))" Virtualize="true" FixedHeader="true" Height="28rem">
@@ -112,10 +112,7 @@
     private bool busy;
 
     /// <summary>A–Z, then ก–ฮ, by ชื่อ (UAT วัตถุดิบ รอบ 2).</summary>
-    private IEnumerable<MaterialDto> Shown => NameOrder.ByName((materials ?? [])
-        .Where(m => string.IsNullOrEmpty(group) || m.Code.StartsWith(group, StringComparison.OrdinalIgnoreCase))
-        .Where(m => string.IsNullOrWhiteSpace(search)
-            || m.Code.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) || m.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase)), m => m.Name, m => m.Code);
+    private IReadOnlyList<MaterialDto> Shown => ListExcel.Materials(materials ?? [], group, search);
 
     protected override async Task OnInitializedAsync()
     {

@@ -1,4 +1,5 @@
 @page "/purch/suppliers"
+@using Lockte.Web.Reports
 @page "/purch/suppliers/new"
 @attribute [Authorize]
 @using Lockte.Purch
@@ -73,9 +74,6 @@
     @* แก้ไขวัตถุดิบครั้งที่ 3: the other buttons sit right under บันทึก, not under the list *@
     <MudStack Row="true" Spacing="2" Class="mt-3" Wrap="Wrap.Wrap">
         <MudButton Variant="Variant.Outlined" Href="purch/suppliers/options" StartIcon="@Icons.Material.Filled.Tune">แก้ตัวเลือกเครดิตและประเภทธุรกิจ</MudButton>
-        <MudButton Variant="Variant.Outlined" Href="reports/purch/lists/suppliers" Target="_blank" StartIcon="@Icons.Material.Filled.Print">พิมพ์รายชื่อผู้ขายตามรหัส</MudButton>
-        <MudButton Variant="Variant.Outlined" Href="reports/purch/lists/suppliers?byName=true" Target="_blank" StartIcon="@Icons.Material.Filled.Print">พิมพ์รายชื่อผู้ขายตามชื่อ</MudButton>
-        <MudButton Variant="Variant.Outlined" Href="reports/purch/approved-suppliers" Target="_blank" StartIcon="@Icons.Material.Filled.Print">พิมพ์ทะเบียนผู้ขาย (ASL)</MudButton>
         <MudButton Variant="Variant.Outlined" Href="purch/reports/commitment" StartIcon="@Icons.Material.Filled.Print">พิมพ์หนังสือแสดงความมุ่งมั่น</MudButton>
     </MudStack>
 </MudPaper>
@@ -84,6 +82,16 @@
     <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Class="mb-2">
         <MudText Typo="Typo.h6">รายชื่อผู้ขาย</MudText>
         <MudTextField @bind-Value="search" Immediate="true" Label="ค้นหา (รหัสหรือชื่อ)" Clearable="true" Margin="Margin.Dense" Style="max-width:18rem" />
+        <MudMenu Label="พิมพ์" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Print" EndIcon="@Icons.Material.Filled.ArrowDropDown">
+            <MudMenuItem Href="reports/purch/lists/suppliers" Target="_blank">ผู้ขายตามรหัส</MudMenuItem>
+            <MudMenuItem Href="reports/purch/lists/suppliers?byName=true" Target="_blank">ผู้ขายตามชื่อ</MudMenuItem>
+            <MudMenuItem Href="reports/purch/approved-suppliers" Target="_blank">ทะเบียนผู้ขาย (ASL)</MudMenuItem>
+        </MudMenu>
+        <MudMenu Label="ส่งออก Excel" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.TableView" EndIcon="@Icons.Material.Filled.ArrowDropDown">
+            <MudMenuItem Href="@ListExcel.Href("reports/purch/lists/suppliers/excel", ("search", search))" Target="_blank">ผู้ขายตามรหัส</MudMenuItem>
+            <MudMenuItem Href="@ListExcel.Href("reports/purch/lists/suppliers/excel", ("byName", "true"), ("search", search))" Target="_blank">ผู้ขายตามชื่อ</MudMenuItem>
+            <MudMenuItem Href="reports/purch/approved-suppliers/excel" Target="_blank">ทะเบียนผู้ขาย (ASL)</MudMenuItem>
+        </MudMenu>
     </MudStack>
     <MudTable Items="Shown" Dense="true" Hover="true" Loading="suppliers is null" T="SupplierDto" Breakpoint="Breakpoint.None"
               OnRowClick="@((TableRowClickEventArgs<SupplierDto> e) => Edit(e.Item!))">
@@ -116,9 +124,7 @@
     private IEnumerable<string> BusinessChoices => form.BusinessType is { } t && !businessOptions.Contains(t) ? businessOptions.Append(t) : businessOptions;
 
     /// <summary>A–Z, then ก–ฮ, by ชื่อ (UAT วัตถุดิบ รอบ 2).</summary>
-    private IEnumerable<SupplierDto> Shown => NameOrder.ByName((suppliers ?? [])
-        .Where(s => string.IsNullOrWhiteSpace(search)
-            || s.Code.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) || s.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase)), s => s.Name, s => s.Code);
+    private IReadOnlyList<SupplierDto> Shown => ListExcel.Suppliers(suppliers ?? [], search);
 
     protected override async Task OnInitializedAsync()
     {

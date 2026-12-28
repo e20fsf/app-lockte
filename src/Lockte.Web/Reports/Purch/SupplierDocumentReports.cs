@@ -38,6 +38,9 @@ public static class SupplierDocumentReports
             return ReportsRegistration.Pdf(http, pdf, "ทะเบียนผู้ขาย");
         });
 
+        reports.MapGet("/purch/approved-suppliers/excel", async (SupplierDirectory suppliers) =>
+            ListExcel.File(ListExcel.ApprovedSuppliersTable(await suppliers.GetAllAsync(usedInProductionOnly: true)), "ทะเบียนผู้ขาย"));
+
         reports.MapGet("/purch/commitment", async (int? supplier, DateOnly? date, SupplierDirectory suppliers, TimeProvider clock, IOptionsSnapshot<PurchLetterheadOptions> letterhead,
             HttpContext http, ReportPrinter printer, CancellationToken cancellationToken) =>
         {
