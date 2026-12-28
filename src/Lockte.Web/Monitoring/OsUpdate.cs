@@ -20,6 +20,9 @@ public static class OsUpdate
     private const int LogLines = 40;
     private static readonly TimeSpan LongestRun = TimeSpan.FromHours(1); // the service stops itself after 45 minutes
 
+    /// <summary>The button is off while a run is waiting or going, and when the server counts nothing to install (an unknown count leaves it on).</summary>
+    public static bool CanInstall(OsUpdateStatus status, int? pending) => status.State != OsUpdateState.NotSetUp && !status.Busy && pending != 0;
+
     public static OsUpdateStatus Read(string? requestPath, string? statusPath, DateTimeOffset now)
     {
         if (ServerMonitor.Blank(requestPath) is null || ServerMonitor.Blank(statusPath) is null || !File.Exists(Path.Combine(statusPath!, "agent")))

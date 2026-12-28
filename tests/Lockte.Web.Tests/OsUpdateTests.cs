@@ -65,6 +65,17 @@ public sealed class OsUpdateTests : IDisposable
         Assert.True(OsUpdate.Request(Requests, Status, "admin"));
     }
 
+    [Theory]
+    [InlineData(OsUpdateState.Idle, 11, true)]
+    [InlineData(OsUpdateState.Done, 0, false)]
+    [InlineData(OsUpdateState.Failed, 3, true)]
+    [InlineData(OsUpdateState.Idle, null, true)]
+    [InlineData(OsUpdateState.Requested, 11, false)]
+    [InlineData(OsUpdateState.Running, 11, false)]
+    [InlineData(OsUpdateState.NotSetUp, 11, false)]
+    public void The_button_works_only_when_there_is_something_to_install(OsUpdateState state, int? pending, bool expected)
+        => Assert.Equal(expected, OsUpdate.CanInstall(new OsUpdateStatus(state), pending));
+
     [Fact]
     public void Nothing_is_requested_while_the_server_is_installing()
     {
