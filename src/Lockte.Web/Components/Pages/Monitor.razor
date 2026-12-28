@@ -51,7 +51,7 @@ else
             <MonitorOverview Snapshot="m" />
         </MudTabPanel>
         <MudTabPanel Text="@Tx["ความปลอดภัย", "Security"]" Icon="@Icons.Material.Filled.Security">
-            <MonitorSecurity Details="security" Error="@error" OnUnlock="UnlockAsync" />
+            <MonitorSecurity Details="security" Error="@error" OnUnlock="UnlockAsync" OnOsUpdate="OsUpdateAsync" />
         </MudTabPanel>
         <MudTabPanel Text="@Tx["ฐานข้อมูล", "Database"]" Icon="@Icons.Material.Filled.TableChart">
             <MonitorDatabase Stats="m.Database" Details="database" Error="@error" OnCancelQuery="CancelQueryAsync" />
@@ -180,6 +180,19 @@ else
         var result = await ServerMonitor.UnlockAsync(user.Id, await AdminAsync());
         if (result.Succeeded) Snackbar.Add(Tx[$"ปลดล็อก {user.UserName} แล้ว", $"{user.UserName} unlocked"], Severity.Success);
         else Snackbar.Add(string.Join(" ", result.Errors), Severity.Error);
+        await RefreshAsync();
+    }
+
+    private async Task OsUpdateAsync()
+    {
+        var ok = await Dialogs.ShowMessageBoxAsync(Tx["ติดตั้ง OS update", "Install OS updates"],
+            Tx["สำรองฐานข้อมูลก่อน แล้วติดตั้ง update ของ Ubuntu เว็บอาจหลุดช่วงสั้น ๆ และจะไม่รีบูตเครื่องเอง",
+               "The database is backed up, then Ubuntu's updates are installed. The site may drop for a moment; the server does not restart by itself."],
+            yesText: Tx["ติดตั้ง", "Install"], cancelText: Tx["ยกเลิก", "Cancel"]);
+        if (ok != true) return;
+        var done = ServerMonitor.RequestOsUpdate(await AdminAsync());
+        Snackbar.Add(done ? Tx["ส่งคำขอแล้ว", "Requested"] : Tx["ส่งคำขอไม่ได้ (กำลังติดตั้งอยู่ หรือบริการบนเซิร์ฟเวอร์ไม่พร้อม)", "Not accepted (already installing, or the server's service is not ready)"],
+            done ? Severity.Success : Severity.Warning);
         await RefreshAsync();
     }
 

@@ -203,6 +203,15 @@ cd ~/lockte && docker compose cp caddy-pki/. proxy:/data/caddy/pki/ && docker co
 - คำสั่งที่ช้าที่สุด: ใช้ `pg_stat_statements` (install.sh สร้างให้)
 - Caddyfile ที่มีอยู่แล้วจะไม่ถูกเขียนทับ ถ้าต้องการ access log ให้เพิ่ม snippet `(access_log)` จาก `deploy/docker/Caddyfile` และใส่ `import access_log` ในแต่ละ site
 
+### ปุ่มติดตั้ง OS update (แท็บความปลอดภัย)
+
+เปิดใช้ครั้งเดียวบนเซิร์ฟเวอร์ (หลัง `install.sh`): `sudo ~/lockte/os-update-setup.sh`
+
+- แอปไม่มีสิทธิ์บนเครื่อง: ปุ่มแค่สร้างไฟล์ `/var/lib/lockte-os-update/request/request` แล้ว systemd (`lockte-os-update.path`) รัน `/usr/local/sbin/lockte-os-update` เป็น root โดยไม่อ่านเนื้อในไฟล์
+- สคริปต์สำรองฐานข้อมูลก่อน (สำรองไม่ได้ = ไม่ติดตั้ง) แล้ว `apt-get update` และ `apt-get upgrade --with-new-pkgs` — ไม่ลบแพ็กเกจ ไม่รีบูตเอง
+- ดูผลที่หน้าเว็บ หรือ `/var/lib/lockte-os-update/status/log.txt` · แก้สคริปต์แล้วต้องรัน setup ซ้ำ
+- ปิด: `sudo systemctl disable --now lockte-os-update.path`
+
 ### แจ้งเตือน
 
 ตรวจทุกนาที: ดิสก์ > 85%, RAM > 90%, CPU เฉลี่ย 10 นาที > 90%, ต่อฐานข้อมูลไม่ได้, backup เก่ากว่า 26 ชั่วโมงหรือล้มเหลว, ทดสอบกู้คืนไม่ผ่าน, login ผิด ≥ 20 ครั้ง/ชั่วโมง, นาฬิกาคลาด > 5 วินาที — แสดงบนหน้าเสมอ ส่งออกเมื่อตั้งช่องทางใน `appsettings.Production.json` (แจ้งซ้ำทุก 6 ชั่วโมงถ้ายังไม่หาย และแจ้งเมื่อหาย):

@@ -66,7 +66,28 @@ else
                     }
                 </dd>
             </dl>
-            <p class="monitor-muted">@Tx["ติดตั้ง update บนเซิร์ฟเวอร์:", "Install updates on the server:"] <code>sudo apt update && sudo apt upgrade</code> @Tx["แล้วรีบูตถ้าขึ้นว่าต้องรีบูต", "then restart if a restart is needed"]</p>
+            @if (d.OsUpdate.State == OsUpdateState.NotSetUp)
+            {
+                <p class="monitor-muted">@Tx["เปิดปุ่มติดตั้ง update โดยรันบนเซิร์ฟเวอร์ครั้งเดียว:", "To get an install button, run once on the server:"] <code>sudo ~/lockte/os-update-setup.sh</code></p>
+            }
+            else
+            {
+                <div class="d-flex align-center flex-wrap mt-2" style="gap: 12px">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.SystemUpdateAlt"
+                               OnClick="() => OnOsUpdate.InvokeAsync()" Disabled="d.OsUpdate.Busy">@Tx["ติดตั้ง update", "Install updates"]</MudButton>
+                    @switch (d.OsUpdate.State)
+                    {
+                        case OsUpdateState.Requested: <span>@Tx["ส่งคำขอแล้ว รอเซิร์ฟเวอร์เริ่ม", "Requested, waiting for the server"]</span> break;
+                        case OsUpdateState.Running: <span>@Tx["กำลังติดตั้ง…", "Installing…"]</span> break;
+                        case OsUpdateState.Done: <span>@Tx["ติดตั้งสำเร็จ", "Installed"] @Tx.When(d.OsUpdate.At)</span> break;
+                        case OsUpdateState.Failed: <span class="monitor-bad">@Tx["ติดตั้งไม่สำเร็จ", "Failed"] @Tx.When(d.OsUpdate.At)</span> break;
+                    }
+                </div>
+                @if (d.OsUpdate.Log is { Length: > 0 } log)
+                {
+                    <details class="mt-2"><summary>log</summary><pre style="white-space: pre-wrap; max-height: 240px; overflow: auto; font-size: .75rem">@log</pre></details>
+                }
+            }
         </section>
     </div>
 
@@ -198,6 +219,7 @@ else
     [Parameter] public SecurityDetails? Details { get; set; }
     [Parameter] public string? Error { get; set; }
     [Parameter] public EventCallback<LockedUser> OnUnlock { get; set; }
+    [Parameter] public EventCallback OnOsUpdate { get; set; }
     [CascadingParameter] public MonitorText Tx { get; set; } = new(false);
 
     private string None => Tx["ไม่มี", "None"];
