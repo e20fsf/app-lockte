@@ -1,4 +1,5 @@
 @page "/order/molds"
+@using Lockte.Web.Reports
 @page "/order/molds/new"
 @attribute [Authorize]
 @using Lockte.Org
@@ -68,6 +69,11 @@
         <MudText Typo="Typo.h6">รายการแม่พิมพ์</MudText>
         <MudTextField @bind-Value="search" Immediate="true" Label="ค้นหา (รหัสหรือชื่อ)" Clearable="true" Margin="Margin.Dense" Style="max-width:18rem" />
         <MudCheckBox T="bool" @bind-Value="inUseOnly" Label="เฉพาะที่ยังใช้งานอยู่" />
+        <MudMenu Label="พิมพ์" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Print" EndIcon="@Icons.Material.Filled.ArrowDropDown">
+            <MudMenuItem Href="reports/order/molds" Target="_blank">แม่พิมพ์ทั้งหมด</MudMenuItem>
+            <MudMenuItem Href="reports/order/molds/active" Target="_blank">แม่พิมพ์ที่ยังใช้งานอยู่</MudMenuItem>
+        </MudMenu>
+        <MudButton Variant="Variant.Outlined" Href="@ListExcel.Href("reports/order/molds/excel", ("inUse", inUseOnly ? "true" : null), ("search", search))" Target="_blank" StartIcon="@Icons.Material.Filled.TableView">ส่งออก Excel (ตามที่แสดง @Shown.Count รายการ)</MudButton>
     </MudStack>
     <MudTable Items="Shown" Dense="true" Hover="true" Loading="molds is null" T="MoldDto" Breakpoint="Breakpoint.None"
               OnRowClick="@((TableRowClickEventArgs<MoldDto> e) => Edit(e.Item!))">
@@ -86,11 +92,6 @@
     </MudTable>
 </MudPaper>
 
-<MudStack Row="true" Spacing="2" Class="mt-4" Wrap="Wrap.Wrap">
-    <MudButton Variant="Variant.Outlined" Href="reports/order/molds" Target="_blank" StartIcon="@Icons.Material.Filled.Print">พิมพ์รายชื่อแม่พิมพ์</MudButton>
-    <MudButton Variant="Variant.Outlined" Href="reports/order/molds/active" Target="_blank" StartIcon="@Icons.Material.Filled.Print">พิมพ์รายชื่อแม่พิมพ์ที่ยังใช้งานอยู่</MudButton>
-</MudStack>
-
 <MudButton Href="@OrderMenu.HrefOf(6)" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mt-4">กลับเมนูเดิม</MudButton>
 
 @code {
@@ -103,10 +104,7 @@
     private bool busy;
     private bool adding;
 
-    private IEnumerable<MoldDto> Shown => (molds ?? [])
-        .Where(m => !inUseOnly || m.InUse)
-        .Where(m => string.IsNullOrWhiteSpace(search)
-            || m.Code.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) || m.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase));
+    private IReadOnlyList<MoldDto> Shown => ListExcel.Molds(molds ?? [], inUseOnly, search);
 
     protected override async Task OnInitializedAsync()
     {

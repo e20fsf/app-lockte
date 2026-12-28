@@ -85,6 +85,16 @@ public static class MasterListReports
             => await HrAttendanceReports.PrintAsync<TerritoryListView>(http, printer, TerritoriesTitle, Paper.A4Portrait,
                 await TerritoriesAsync(territories), TerritoriesTitle, cancellationToken));
 
+        // "ส่งออก Excel" above each list: what the screen shows (the customer file holds every match, not only the 200 the screen lists)
+        order.MapGet("/customers/excel", async (string? search, CustomerDirectory customers)
+            => ListExcel.File(ListExcel.CustomersTable(await customers.SearchAsync(search, int.MaxValue), search), CustomersTitle));
+        order.MapGet("/machines/excel", async (string? search, OrgDirectory org)
+            => ListExcel.File(ListExcel.MachinesTable(await org.GetMachinesAsync(), search), MachinesTitle));
+        order.MapGet("/molds/excel", async (bool? inUse, string? search, MoldDirectory molds, OrgDirectory org)
+            => ListExcel.File(ListExcel.MoldsTable(await molds.GetAllAsync(), await org.GetDepartmentsAsync(), inUse == true, search), "รายชื่อแม่พิมพ์"));
+        order.MapGet("/territories/excel", async (SalesTerritoryDirectory territories)
+            => ListExcel.File(ListExcel.TerritoriesTable(await territories.GetAllAsync()), TerritoriesTitle));
+
         return reports;
     }
 }

@@ -39,7 +39,10 @@
 </MudPaper>
 
 <MudPaper Class="pa-4 mt-4" Outlined="true">
-    <MudText Typo="Typo.h6" Class="mb-2">รายชื่อเขตการขาย</MudText>
+    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Class="mb-2">
+        <MudText Typo="Typo.h6">รายชื่อเขตการขาย</MudText>
+        <MudButton Variant="Variant.Outlined" Href="reports/order/territories/excel" Target="_blank" StartIcon="@Icons.Material.Filled.TableView">ส่งออก Excel</MudButton>
+    </MudStack>
     <MudTable Items="territories" Dense="true" Hover="true" Loading="territories is null" T="SalesTerritoryDto" Breakpoint="Breakpoint.None"
               OnRowClick="@((TableRowClickEventArgs<SalesTerritoryDto> e) => Edit(e.Item!))">
         <HeaderContent><MudTh>รหัสเขต</MudTh><MudTh>ชื่อ</MudTh><MudTh>พนักงานขาย</MudTh></HeaderContent>

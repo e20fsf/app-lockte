@@ -30,12 +30,30 @@ public sealed class ListReportTests
     }
 
     [Fact]
-    public void The_excel_table_of_materials_is_the_legacy_list_by_code()
+    public void The_excel_file_holds_the_rows_the_screen_shows_in_its_order()
     {
-        var table = ListReports.MaterialsTable([Material("C01", "กล่อง"), Material("B01", "ลวด", 12.5m)]);
+        var all = new[] { Material("B02", "เหล็ก"), Material("B01", "ลวด", 12.5m), Material("C01", "กล่อง"), Material("B03", "ขวด") };
+        var table = ListExcel.MaterialsTable(all, "B", null);
         Assert.Equal("บริษัท ล็อคเต้ จำกัด", table.Title);
-        Assert.Equal(["ที่", "รหัส", "ชื่อวัตถุดิบ", "หน่วย", "ราคา"], table.Columns.Select(c => c.Header));
-        Assert.Equal([[1, "B01", "ลวด", "กก.", 12.5m], [2, "C01", "กล่อง", "กก.", 1m]], table.Rows);
+        Assert.Equal("รายชื่อวัตถุดิบ\nกลุ่มรหัส B*", table.Filter);
+        Assert.Equal(["ที่", "รหัส", "ชื่อวัตถุดิบ", "หน่วย", "ราคา", "หลัก", "ผู้ขายล่าสุด"], table.Columns.Select(c => c.Header));
+        Assert.Equal(["B03", "B01", "B02"], table.Rows.Select(r => r[1])); // by name, as on the screen
+        Assert.Equal(12.5m, table.Rows[1][4]);
+
+        Assert.Equal(["B01"], ListExcel.Materials(all, "B", " ลว ").Select(m => m.Code));
+        Assert.Equal(4, ListExcel.MaterialsTable(all, null, "").Rows.Count);
+        var suppliers = new[] { Supplier("S2", "บริษัท ก"), Supplier("S1", "บริษัท ข") };
+        Assert.Equal(["S1"], ListExcel.SuppliersTable(suppliers, "s1", false).Rows.Select(r => r[1]));
+        Assert.Equal(["S1", "S2"], ListExcel.SuppliersTable(suppliers, null, false).Rows.Select(r => r[1]));
+        Assert.Equal(["S2", "S1"], ListExcel.SuppliersTable(suppliers, null, true).Rows.Select(r => r[1]));
+        Assert.Equal(["S1", "S2"], ListExcel.ApprovedSuppliersTable(suppliers).Rows.Select(r => r[1])); // by code, as the printed register
+    }
+
+    [Fact]
+    public void The_excel_address_carries_what_narrows_the_list_and_leaves_out_blanks()
+    {
+        Assert.Equal("x/excel", ListExcel.Href("x/excel", ("group", null), ("search", " ")));
+        Assert.Equal("x/excel?group=B&search=a%26b", ListExcel.Href("x/excel", ("group", "B"), ("search", " a&b ")));
     }
 
     [Fact]
