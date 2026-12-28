@@ -74,7 +74,7 @@ else
             {
                 <div class="d-flex align-center flex-wrap mt-2" style="gap: 12px">
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.SystemUpdateAlt"
-                               OnClick="() => OnOsUpdate.InvokeAsync()" Disabled="d.OsUpdate.Busy">@Tx["ติดตั้ง update", "Install updates"]</MudButton>
+                               OnClick="() => OnOsUpdate.InvokeAsync()" Disabled="!OsUpdate.CanInstall(d.OsUpdate, d.Updates.Pending)">@Tx["ติดตั้ง update", "Install updates"]</MudButton>
                     @switch (d.OsUpdate.State)
                     {
                         case OsUpdateState.Requested: <span>@Tx["ส่งคำขอแล้ว รอเซิร์ฟเวอร์เริ่ม", "Requested, waiting for the server"]</span> break;
