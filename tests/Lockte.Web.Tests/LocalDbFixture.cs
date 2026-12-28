@@ -8,6 +8,7 @@ using Lockte.Purch;
 using Lockte.Sales;
 using Lockte.SharedKernel.Persistence;
 using Lockte.Web.Accounts;
+using Lockte.Web.Announcements;
 using Lockte.Web.Monitoring;
 using Lockte.Web.Reports;
 using Microsoft.EntityFrameworkCore;
@@ -54,6 +55,7 @@ public class LocalDbFixture : IAsyncLifetime
         collection.AddCashModule(AccountsRegistration.ConnectionString(config));
         collection.AddReportData(AccountsRegistration.ConnectionString(config));
         collection.AddMonitorData(AccountsRegistration.ConnectionString(config));
+        collection.AddAnnouncements(AccountsRegistration.ConnectionString(config));
         collection.AddMasterDataMigration();
         collection.AddModuleDbContext<WidgetDbContext>(AccountsRegistration.ConnectionString(config), WidgetDbContext.Schema);
         services = collection.BuildServiceProvider(validateScopes: true);

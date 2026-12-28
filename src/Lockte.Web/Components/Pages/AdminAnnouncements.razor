@@ -1,0 +1,113 @@
+@page "/admin/announcements"
+@attribute [Authorize(Policy = AuthPolicies.Admin)]
+@using Lockte.SharedKernel
+@using Lockte.Web.Announcements
+@inject ScopedServices Services
+@inject ISnackbar Snackbar
+@inject IDialogService Dialogs
+@inject TimeProvider Clock
+
+<PageTitle>ประกาศ — LOCKTE</PageTitle>
+<h1 class="mb-4">ประกาศ</h1>
+
+<MudPaper Class="pa-4 mb-4" Outlined="true">
+    <MudTextField T="string" @bind-Value="message" Label="ข้อความ" Lines="2" AutoGrow="true" MaxLength="@Announcement.MessageLength" Counter="@Announcement.MessageLength" Immediate="true" />
+    <MudGrid Spacing="2" Class="mt-1">
+        <MudItem xs="12" sm="4">
+            <MudSelect T="bool" @bind-Value="important" Label="ระดับ">
+                <MudSelectItem T="bool" Value="false">ทั่วไป (ปิดได้)</MudSelectItem>
+                <MudSelectItem T="bool" Value="true">สำคัญ (ปิดไม่ได้)</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <MudDatePicker Editable="true" @bind-Date="from" Label="เริ่มแสดง" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" />
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <MudDatePicker Editable="true" @bind-Date="to" Label="ถึงวันที่" Culture="ThaiDate.Culture" DateFormat="@ThaiDate.Pattern" Converter="ThaiDateConverter.Instance" />
+        </MudItem>
+    </MudGrid>
+    <div class="d-flex justify-end mt-3" style="gap: 8px">
+        @if (editing is not null)
+        {
+            <MudButton Variant="Variant.Text" OnClick="Clear">ยกเลิกการแก้</MudButton>
+        }
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync">@(editing is null ? "บันทึกประกาศ" : "บันทึกการแก้")</MudButton>
+    </div>
+</MudPaper>
+
+@if (rows.Count == 0)
+{
+    <p>ยังไม่มีประกาศ</p>
+}
+else
+{
+    <MudSimpleTable Dense="true" Outlined="true">
+        <thead><tr><th>ข้อความ</th><th>ระดับ</th><th>เริ่มแสดง</th><th>ถึงวันที่</th><th>สถานะ</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var a in rows)
+            {
+                <tr>
+                    <td style="white-space: pre-line">@a.Message</td>
+                    <td>@(a.Important ? "สำคัญ" : "ทั่วไป")</td>
+                    <td>@Show(a.FromDate)</td>
+                    <td>@Show(a.ToDate)</td>
+                    <td>@(a.ToDate < Today ? "หมดอายุ" : a.FromDate > Today ? "รอแสดง" : "กำลังแสดง")</td>
+                    <td style="white-space: nowrap">
+                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" title="แก้ไข" aria-label="แก้ไข" OnClick="() => Edit(a)" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" title="ลบ" aria-label="ลบ" OnClick="() => DeleteAsync(a)" />
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+}
+
+@code {
+    private List<AnnouncementRow> rows = [];
+    private int? editing;
+    private string message = "";
+    private bool important;
+    private DateTime? from, to;
+
+    private DateOnly Today => DateOnly.FromDateTime(Clock.GetLocalNow().DateTime);
+    private static string Show(DateOnly date) => date.ToString(ThaiDate.Pattern, ThaiDate.Culture);
+
+    protected override async Task OnInitializedAsync()
+    {
+        Clear();
+        await ReadAsync();
+    }
+
+    private async Task ReadAsync() => rows = await Services.RunAsync<AnnouncementService, List<AnnouncementRow>>(s => s.AllAsync());
+
+    private void Clear()
+    {
+        (editing, message, important) = (null, "", false);
+        from = to = Today.ToDateTime(TimeOnly.MinValue);
+    }
+
+    private void Edit(AnnouncementRow a)
+    {
+        (editing, message, important) = (a.Id, a.Message, a.Important);
+        (from, to) = (a.FromDate.ToDateTime(TimeOnly.MinValue), a.ToDate.ToDateTime(TimeOnly.MinValue));
+    }
+
+    private async Task SaveAsync()
+    {
+        if (from is not { } start || to is not { } end) { Snackbar.Add("ใส่วันที่ให้ครบ", Severity.Warning); return; }
+        var input = new AnnouncementInput(editing, message, important, DateOnly.FromDateTime(start), DateOnly.FromDateTime(end));
+        if (await Services.RunAsync<AnnouncementService, string?>(s => s.SaveAsync(input)) is { } error) { Snackbar.Add(error, Severity.Warning); return; }
+        Snackbar.Add("บันทึกประกาศแล้ว", Severity.Success);
+        Clear();
+        await ReadAsync();
+    }
+
+    private async Task DeleteAsync(AnnouncementRow a)
+    {
+        var yes = await Dialogs.ShowMessageBoxAsync("ลบประกาศ", $"ลบประกาศ \"{a.Message}\"?", yesText: "ลบ", cancelText: "ไม่ลบ");
+        if (yes != true) return;
+        await Services.RunAsync<AnnouncementService, bool>(async s => { await s.DeleteAsync(a.Id); return true; });
+        if (editing == a.Id) Clear();
+        await ReadAsync();
+    }
+}

@@ -38,3 +38,8 @@ internal sealed class MonitorDbContextFactory : IDesignTimeDbContextFactory<Moni
 {
     public Monitoring.MonitorDbContext CreateDbContext(string[] args) => new(DesignTime.Options<Monitoring.MonitorDbContext>(Monitoring.MonitorDbContext.Schema));
 }
+
+internal sealed class AnnouncementDbContextFactory : IDesignTimeDbContextFactory<Announcements.AnnouncementDbContext>
+{
+    public Announcements.AnnouncementDbContext CreateDbContext(string[] args) => new(DesignTime.Options<Announcements.AnnouncementDbContext>(Announcements.AnnouncementDbContext.Schema));
+}

@@ -1,0 +1,56 @@
+@using Lockte.Web.Announcements
+@using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage
+@implements IDisposable
+@inject ScopedServices Services
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+@inject ProtectedLocalStorage Storage
+
+@* ประกาศของวันนี้ under the top bar. สำคัญ stays; ทั่วไป can be closed, remembered in this browser until the announcement is edited. *@
+@foreach (var a in rows.Where(a => a.Important || !closed.Contains(a.Version)))
+{
+    <MudAlert @key="a.Version" Severity="@(a.Important ? Severity.Error : Severity.Info)" Variant="Variant.Outlined" Dense="true" Class="mb-3"
+              ShowCloseIcon="@(!a.Important)" CloseIconClicked="() => CloseAsync(a.Version)">
+        <span style="white-space: pre-line">@if (a.Important) {<strong>สำคัญ: </strong>}@a.Message</span>
+    </MudAlert>
+}
+
+@code {
+    private const string ClosedKey = "announcements-closed";
+    private List<AnnouncementRow> rows = [];
+    private HashSet<string> closed = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        Navigation.LocationChanged += OnLocationChanged;
+        await ReadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            if (await Storage.GetAsync<string[]>(ClosedKey) is { Success: true, Value: { } saved }) { closed = [.. saved]; StateHasChanged(); }
+        }
+        catch (Exception e) when (e is System.Security.Cryptography.CryptographicException or InvalidOperationException or JSException) { }
+    }
+
+    private async Task ReadAsync()
+    {
+        var today = DateOnly.FromDateTime(Clock.GetLocalNow().DateTime);
+        rows = await Services.RunAsync<AnnouncementService, List<AnnouncementRow>>(s => s.ActiveAsync(today));
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+        => _ = InvokeAsync(async () => { await ReadAsync(); StateHasChanged(); });
+
+    private async Task CloseAsync(string version)
+    {
+        closed.Add(version);
+        try { await Storage.SetAsync(ClosedKey, closed.TakeLast(100).ToArray()); }
+        catch (Exception e) when (e is InvalidOperationException or JSException) { }
+    }
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+}
