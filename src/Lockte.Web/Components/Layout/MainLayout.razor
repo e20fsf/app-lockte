@@ -25,6 +25,7 @@
                 <MudButton Href="history" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.History" Class="@AdminNavClass("history")" title="ประวัติการแก้ไข"><span class="admin-nav-text">ประวัติการแก้ไข</span></MudButton>
                 <MudButton Href="admin/users" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ManageAccounts" Class="@AdminNavClass("admin/users")" title="จัดการ user"><span class="admin-nav-text">จัดการ user</span></MudButton>
                 <MudButton Href="admin/monitor" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.MonitorHeart" Class="@AdminNavClass("admin/monitor")" title="สถานะเซิร์ฟเวอร์"><span class="admin-nav-text">สถานะเซิร์ฟเวอร์</span></MudButton>
+                <MudButton Href="admin/announcements" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Campaign" Class="@AdminNavClass("admin/announcements")" title="ประกาศ"><span class="admin-nav-text">ประกาศ</span></MudButton>
                 <MudButton Href="program-history" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Article" Class="@AdminNavClass("program-history")" title="Version"><span class="admin-nav-text">Version</span></MudButton>
             </nav>
             <span class="admin-nav-sep" aria-hidden="true"></span>
@@ -61,7 +62,7 @@
     </MudAppBar>
     <MudMainContent>
         <MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
-            <AuthorizeView Policy="@AuthPolicies.StaffOrAdmin"><MenuTrail /></AuthorizeView>
+            <AuthorizeView Policy="@AuthPolicies.StaffOrAdmin"><AnnouncementBanner /><MenuTrail /></AuthorizeView>
             @if (blockedProgram is { } program)
             {
                 @* ADR 0005: a page of a program this user may not open is never created. *@
