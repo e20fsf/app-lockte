@@ -44,6 +44,8 @@ services:
       Monitor__TlsEndpoint: ${LOCKTE_TLS_CHECK:-}   # proxy:443 once HTTPS is on (README)
       Monitor__UpdateNotifierPath: /host/update-notifier
       Monitor__BootPath: /host/boot
+      Monitor__UpdateRequestPath: /host/os-update/request
+      Monitor__UpdateStatusPath: /host/os-update/status
       Audit__RetentionDays: ${AUDIT_RETENTION_DAYS:-60}
     volumes:
       - keys:/keys
@@ -52,6 +54,9 @@ services:
       - caddy-logs:/caddy-logs:ro
       - /var/lib/update-notifier:/host/update-notifier:ro
       - /boot:/host/boot:ro
+      # "install updates" button (os-update-setup.sh): the app may only leave a request and read what the server answers
+      - /var/lib/lockte-os-update/request:/host/os-update/request
+      - /var/lib/lockte-os-update/status:/host/os-update/status:ro
       - ./appsettings.Production.json:/app/appsettings.Production.json:ro
       - ./fonts:/usr/local/share/fonts/lockte:ro
     # no ports: the proxy forwards to app:8080

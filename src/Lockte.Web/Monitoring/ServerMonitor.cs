@@ -35,6 +35,9 @@ public sealed class MonitorOptions
     /// <summary>The server's <c>/var/lib/update-notifier</c> and <c>/boot</c>, read-only: OS updates and a kernel waiting for a restart.</summary>
     public string? UpdateNotifierPath { get; set; }
     public string? BootPath { get; set; }
+    /// <summary>The two folders shared with the server's OS update service (<see cref="OsUpdate"/>): requests (written here) and status (read only).</summary>
+    public string? UpdateRequestPath { get; set; }
+    public string? UpdateStatusPath { get; set; }
     /// <summary>How long the minute samples (graphs) and the login attempts are kept.</summary>
     public int SampleRetentionDays { get; set; } = 30;
     public int LoginRetentionDays { get; set; } = 60;
@@ -67,7 +70,7 @@ public sealed record AppDetails(RuntimeInfo Runtime, PrintStatsSnapshot Printing
     DateTimeOffset ErrorsSince, AppActivity? Activity, string? ActivityError);
 
 public sealed record SecurityDetails(SecurityStats Logins, IReadOnlyList<OnlineUser> Online, AccessSummary? Access, bool AccessConfigured, TlsCheck? Tls,
-    HostUpdates Updates, bool? GoLive);
+    HostUpdates Updates, bool? GoLive, OsUpdateStatus OsUpdate);
 
 /// <summary>What /admin/monitor shows, read fresh each time (a few slow checks are cached for minutes).</summary>
 public sealed class ServerMonitor(
@@ -159,7 +162,16 @@ public sealed class ServerMonitor(
             goLive = await cmd.ExecuteScalarAsync(cancel) as string == DatabaseDetails.GoLiveComment;
         }
         catch (NpgsqlException e) { logger.LogWarning(e, "Monitor: go-live flag"); }
-        return new(logins, await online.ListAsync(), access, Blank(options.AccessLogPath) is not null, await TlsAsync(cancel), Updates(), goLive);
+        return new(logins, await online.ListAsync(), access, Blank(options.AccessLogPath) is not null, await TlsAsync(cancel), Updates(), goLive, OsUpdateNow());
+    }
+
+    public OsUpdateStatus OsUpdateNow() => OsUpdate.Read(options.UpdateRequestPath, options.UpdateStatusPath, DateTimeOffset.UtcNow);
+
+    public bool RequestOsUpdate(string admin)
+    {
+        var done = OsUpdate.Request(options.UpdateRequestPath, options.UpdateStatusPath, admin);
+        logger.LogWarning("Monitor: {Admin} asked for an OS update ({Result})", admin, done ? "requested" : "not accepted");
+        return done;
     }
 
     public async Task<DatabaseDetails> ReadDatabaseDetailsAsync(CancellationToken cancel = default)
