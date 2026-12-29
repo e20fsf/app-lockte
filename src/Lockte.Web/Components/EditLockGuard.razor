@@ -47,7 +47,7 @@
         var user = (await Auth.GetAuthenticationStateAsync()).User;
         (userName, displayName, isAdmin) = (user.Identity?.Name ?? "", AccountClaims.DisplayNameOf(user), AccountClaims.IsAdmin(user));
         // A read-only user edits nothing, so takes no lock and keeps nobody out.
-        if (AccountClaims.IsReadOnly(user, Menus.OrderMenu.Menu.Key)) return;
+        if (AccountClaims.IsReadOnly(user)) return;
         await AcquireAsync(announce: true);
     }
 

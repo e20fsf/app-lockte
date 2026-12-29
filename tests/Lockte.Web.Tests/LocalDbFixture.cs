@@ -93,7 +93,6 @@ public sealed class TestPayAccess : IPayAccess
 public sealed class TestWriteAccess : IWriteAccess
 {
     public bool ReadOnly { get; set; }
-    public bool IsReadOnly(Type context) => ReadOnly;
 }
 
 public sealed class TestCurrentUser : ICurrentUser
