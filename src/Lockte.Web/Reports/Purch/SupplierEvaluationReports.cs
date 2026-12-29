@@ -43,7 +43,7 @@ public static class SupplierEvaluationReports
             var (print, errors) = await BuildAsync(evaluations, suppliers, settings, supplier, from.Value, to.Value, quarter, date ?? today, point1, point2);
             if (errors.Count > 0) return Results.BadRequest(string.Join(" ", errors));
             var pdf = await printer.PrintAsync<SupplierEvaluationView>(Title, Paper.A4Portrait, new() { [nameof(SupplierEvaluationView.Report)] = print }, AccountClaims.DisplayNameOf(http.User),
-                DocumentKeys.SupplierEvaluation, cancellationToken);
+                DocumentKeys.SupplierEvaluation, cancellationToken, printDate: false);
             return ReportsRegistration.Pdf(http, pdf, "ประเมินผู้ขาย " + (print?.Supplier.Code ?? supplier.ToString()));
         });
         return reports;
