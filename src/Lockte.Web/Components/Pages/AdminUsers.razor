@@ -1,12 +1,9 @@
 @page "/admin/users"
 @attribute [Authorize(Policy = AuthPolicies.Admin)]
 @using Lockte.SharedKernel.Persistence
-@using Lockte.Web.Components
-@using Lockte.Web.Menus
 @inject ScopedServices Services
 @inject ISnackbar Snackbar
 @inject IDialogService Dialogs
-@inject AuthenticationStateProvider Auth
 
 <PageTitle>จัดการ user — LOCKTE</PageTitle>
 <div class="users-head">
@@ -14,23 +11,34 @@
         <h1>จัดการ user</h1>
         <MudText Typo="Typo.body2" Class="users-muted">กำหนดผู้ใช้และสิทธิ์เข้าโปรแกรม</MudText>
     </div>
-    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ToggleAdd"
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => adding = !adding"
                StartIcon="@(adding ? Icons.Material.Filled.Close : Icons.Material.Filled.PersonAdd)">
         @(adding ? "ปิด" : "เพิ่ม user")
     </MudButton>
 </div>
 
-@* the form opens above the list: focusing it brings it on screen from any row *@
-<div @ref="formBox" tabindex="-1" class="user-form-box">
 @if (adding)
 {
-    <UserForm Busy="busy" OnSave="CreateAsync" OnCancel="() => adding = false" />
+    <MudPaper Class="pa-4 mb-4" Outlined="true">
+        <MudText Typo="Typo.h6" Class="mb-2">เพิ่ม user</MudText>
+        <MudGrid Spacing="2">
+            <MudItem xs="12" sm="3"><MudTextField @bind-Value="newUserName" Label="ชื่อ user" HelperText="อังกฤษ/ตัวเลข เช่น somchai" AutoFocus="true" /></MudItem>
+            <MudItem xs="12" sm="4"><MudTextField @bind-Value="newDisplayName" Label="ชื่อที่แสดง" /></MudItem>
+            <MudItem xs="12" sm="3"><MudTextField @bind-Value="newPassword" Label="รหัสชั่วคราว" HelperText="อย่างน้อย 8 ตัว" /></MudItem>
+            <MudItem xs="12" sm="2" Class="d-flex align-center">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateAsync" Disabled="busy">บันทึก</MudButton>
+            </MudItem>
+            <MudItem xs="12" Class="d-flex flex-wrap align-center mt-n2">
+                <MudText Typo="Typo.body2" Class="mr-2">เข้าโปรแกรมได้:</MudText>
+                @foreach (var (key, name) in ProgramNames)
+                {
+                    <MudCheckBox T="bool" Value="newPrograms.Contains(key)" ValueChanged="@(v => Toggle(newPrograms, key, v))" Label="@name" Dense="true" />
+                }
+                <MudCheckBox T="bool" @bind-Value="newCanViewPay" Label="ดูข้อมูลค่าจ้างได้" Dense="true" Class="ml-4" />
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
 }
-else if (editing is { } target)
-{
-    <UserForm @key="target.Id" User="target" TypeFixed="IsProtected(target)" Busy="busy" OnSave="SaveAsync" OnCancel="() => editing = null" />
-}
-</div>
 
 <div class="users-stats">
     <div><span>ผู้ใช้ทั้งหมด</span><strong>@(users?.Count ?? 0)</strong></div>
@@ -48,111 +56,123 @@ else if (editing is { } target)
     }
 </div>
 
-<div class="perm-legend">
-    <span><span class="level edit">แก้ไข</span> เพิ่ม แก้ ลบ ได้</span>
-    <span><span class="level view">ดู</span> ดูและพิมพ์ได้</span>
-    <span><span class="level">—</span> ไม่มีสิทธิ์</span>
-</div>
-
-<MudPaper Class="users-table-wrap" Outlined="true">
-    <table class="users-table">
-        <thead>
-            <tr>
-                <th class="left">ผู้ใช้</th>
-                <th>ประเภท</th>
-                <th>สถานะ</th>
-                @foreach (var (_, name) in ProgramNames)
+<MudTable Items="Shown" Dense="true" Hover="true" Loading="users is null" Class="users-table"
+          RowClassFunc="@((u, _) => tempFor?.Id == u.Id ? "user-row-open" : "")">
+    <HeaderContent>
+        <MudTh>ผู้ใช้</MudTh>
+        <MudTh>สถานะ</MudTh>
+        <MudTh>สิทธิ์เข้าโปรแกรม (กดเพื่อเปิด/ปิด)</MudTh>
+        <MudTh>จัดการ</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="ผู้ใช้">
+            <div class="@($"user-cell {(context.IsActive ? "" : "off")}")">
+                <span class="user-avatar" aria-hidden="true">@Initials(context.DisplayName)</span>
+                @if (nameFor?.Id == context.Id)
                 {
-                    <th>@name</th>
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="0">
+                        <MudTextField @bind-Value="newName" Margin="Margin.Dense" MaxLength="UserAdminService.DisplayNameLength" Immediate="true" AutoFocus="true"
+                                      OnKeyUp="@(e => e.Key == "Enter" ? SaveNameAsync() : e.Key == "Escape" ? CancelName() : Task.CompletedTask)"
+                                      aria-label="@($"ชื่อที่แสดงใหม่ {context.UserName}")" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Check" Size="Size.Small" Color="Color.Success" OnClick="SaveNameAsync" Disabled="busy" aria-label="บันทึกชื่อ" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="CancelName" aria-label="ยกเลิก" />
+                    </MudStack>
                 }
-                <th>ค่าจ้าง</th>
-                <th>จัดการ</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var u in Shown)
+                else
+                {
+                    <div title="@($"แก้ล่าสุดโดย {context.UpdatedBy} {context.UpdatedAt.ToLocalTime().ToString("d/M/yyyy HH:mm", ThaiCulture)}")">
+                        <div class="user-display">@context.DisplayName</div>
+                        <div class="users-muted">@context.UserName</div>
+                    </div>
+                    <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Info" StartIcon="@Icons.Material.Filled.Edit" Class="user-rename"
+                               OnClick="() => StartName(context)" Disabled="busy" aria-label="@($"แก้ชื่อที่แสดง {context.UserName}")">แก้ชื่อ</MudButton>
+                }
+            </div>
+        </MudTd>
+        <MudTd DataLabel="สถานะ">
+            <div class="user-status">
+                @if (!context.IsActive) { <MudChip T="string" Size="Size.Small" Color="Color.Default">ปิดใช้งาน</MudChip> }
+                else if (context.LockedUntil is { } until) { <MudChip T="string" Size="Size.Small" Color="Color.Error">ล็อกถึง @until.ToLocalTime().ToString("HH:mm") น.</MudChip> }
+                else if (context.MustChangePassword) { <MudChip T="string" Size="Size.Small" Color="Color.Warning">รอเปลี่ยนรหัส</MudChip> }
+                else { <MudChip T="string" Size="Size.Small" Color="Color.Success">ใช้งาน</MudChip> }
+            </div>
+        </MudTd>
+        <MudTd DataLabel="สิทธิ์">
+            @if (context.IsAdmin)
             {
-                <tr @key="u.Id" class="@($"{(u.IsActive ? "" : "off")} {(tempFor?.Id == u.Id || editing?.Id == u.Id ? "open" : "")}")">
-                    <td class="left">
-                        <div class="user-cell" title="@($"แก้ล่าสุดโดย {u.UpdatedBy} {u.UpdatedAt.ToLocalTime().ToString("d/M/yyyy HH:mm", ThaiCulture)}")">
-                            <span class="user-avatar" aria-hidden="true">@Initials(u.DisplayName)</span>
-                            <div>
-                                <div class="user-display">@u.DisplayName</div>
-                                <div class="users-muted">@u.UserName</div>
-                            </div>
-                        </div>
-                    </td>
-                    <td><span class="@($"type-badge {(u.IsAdmin ? "admin" : "")}")">@(u.IsAdmin ? "Admin" : "User")</span></td>
-                    <td class="user-status">
-                        @if (!u.IsActive) { <MudChip T="string" Size="Size.Small" Color="Color.Default">ปิดใช้งาน</MudChip> }
-                        else if (u.LockedUntil is { } until) { <MudChip T="string" Size="Size.Small" Color="Color.Error">ล็อกถึง @until.ToLocalTime().ToString("HH:mm") น.</MudChip> }
-                        else if (u.MustChangePassword) { <MudChip T="string" Size="Size.Small" Color="Color.Warning">รอเปลี่ยนรหัส</MudChip> }
-                        else { <MudChip T="string" Size="Size.Small" Color="Color.Success">ใช้งาน</MudChip> }
-                    </td>
-                    @if (u.IsAdmin)
-                    {
-                        <td colspan="@(ProgramNames.Length + 1)" class="users-muted">จัดการระบบ ไม่เข้าโปรแกรมงาน</td>
-                    }
-                    else
-                    {
-                        @foreach (var (key, name) in ProgramNames)
-                        {
-                            <td data-label="@name">
-                                @if (!u.Programs.Contains(key)) { <span class="level">—</span> }
-                                else if (u.ReadOnlyPrograms.Contains(key)) { <span class="level view">ดู</span> }
-                                else { <span class="level edit">แก้ไข</span> }
-                            </td>
-                        }
-                        <td>@if (u.CanViewPay) { <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" Color="Color.Error" Title="ดูค่าจ้างได้" /> } else { <span class="level">—</span> }</td>
-                    }
-                    <td>
-                        <div class="row-actions">
-                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info" StartIcon="@Icons.Material.Filled.Edit"
-                                   OnClick="() => StartEdit(u)" Disabled="busy" aria-label="@($"แก้สิทธิ์ {u.UserName}")">แก้</MudButton>
-                        <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true" aria-label="@($"จัดการ {u.UserName}")" Disabled="busy">
-                            <MudMenuItem Icon="@Icons.Material.Filled.Key" OnClick="() => StartTempPassword(u)">ตั้งรหัสชั่วคราว</MudMenuItem>
-                            @if (!IsProtected(u))
-                            {
-                                <MudMenuItem Icon="@(u.IsActive ? Icons.Material.Filled.Block : Icons.Material.Filled.CheckCircle)"
-                                             OnClick="() => SetActiveAsync(u, !u.IsActive)">@(u.IsActive ? "ปิดใช้งาน" : "เปิดใช้งาน")</MudMenuItem>
-                                <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="() => DeleteAsync(u)">ลบออกจากระบบ</MudMenuItem>
-                            }
-                        </MudMenu>
-                        </div>
-                    </td>
-                </tr>
-                @* ตั้งรหัสชั่วคราว: เปิดใต้แถวของคนที่กด ไม่ต้องเลื่อนไปท้ายตาราง (แก้ไข 13/12/2569) *@
-                @if (tempFor?.Id == u.Id)
-                {
-                    <tr class="user-temp-row">
-                        <td colspan="@(ProgramNames.Length + 5)" class="left">
-                            <div class="user-temp-panel">
-                                <div class="user-temp-title">ตั้งรหัสชั่วคราวให้ @u.DisplayName (@u.UserName)</div>
-                                <div class="users-muted mb-2">ผู้ใช้จะถูกบังคับเปลี่ยนรหัสตอน login ครั้งถัดไป และถ้าถูกล็อกอยู่จะปลดล็อกด้วย</div>
-                                <MudStack Row="true" AlignItems="AlignItems.Center" Class="user-temp-form">
-                                    <MudTextField @bind-Value="tempPassword" Label="รหัสชั่วคราว" HelperText="อย่างน้อย 8 ตัว" Immediate="true" AutoFocus="true"
-                                                  OnKeyUp="@(e => e.Key == "Enter" ? SetTempPasswordAsync() : e.Key == "Escape" ? CancelTempPassword() : Task.CompletedTask)"
-                                                  aria-label="@($"รหัสชั่วคราว {u.UserName}")" />
-                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SetTempPasswordAsync" Disabled="busy">บันทึก</MudButton>
-                                    <MudButton OnClick="CancelTempPassword">ยกเลิก</MudButton>
-                                </MudStack>
-                            </div>
-                        </td>
-                    </tr>
-                }
+                <span class="users-muted">ผู้ดูแลระบบ — จัดการ user และประวัติ ไม่เข้าโปรแกรมงาน</span>
             }
-        </tbody>
-    </table>
-    @if (users is null) { <MudProgressLinear Indeterminate="true" /> }
-    else if (!Shown.Any()) { <MudText Class="users-muted pa-4">ไม่พบ user ที่ค้นหา</MudText> }
-</MudPaper>
+            else
+            {
+                <div class="user-perms">
+                    @foreach (var (key, name) in ProgramNames)
+                    {
+                        var on = context.Programs.Contains(key);
+                        <button type="button" class="@($"user-chip {(on ? "on" : "")}")" aria-pressed="@(on ? "true" : "false")" disabled="@busy"
+                                aria-label="@($"เข้าโปรแกรม{name} {context.UserName}")" @onclick="() => SetProgramAsync(context, key, !on)">
+                            @name
+                        </button>
+                    }
+                    <button type="button" class="@($"user-chip pay {(context.CanViewPay ? "on" : "")}")" aria-pressed="@(context.CanViewPay ? "true" : "false")" disabled="@busy"
+                            aria-label="@($"ดูข้อมูลค่าจ้างได้ {context.UserName}")" @onclick="() => SetCanViewPayAsync(context, !context.CanViewPay)">
+                        ดูค่าจ้าง
+                    </button>
+                    <button type="button" class="@($"user-chip readonly {(context.ReadOnly ? "on" : "")}")" aria-pressed="@(context.ReadOnly ? "true" : "false")" disabled="@busy"
+                            aria-label="@($"อ่านอย่างเดียว {context.UserName}")" @onclick="() => SetReadOnlyAsync(context, !context.ReadOnly)">
+                        @(context.ReadOnly ? "✓ " : "")อ่านอย่างเดียว
+                    </button>
+                </div>
+            }
+        </MudTd>
+        <MudTd DataLabel="จัดการ">
+            <div class="row-actions">
+                <MudButton Size="Size.Small" Variant="@(tempFor?.Id == context.Id ? Variant.Filled : Variant.Outlined)" Color="Color.Info" StartIcon="@Icons.Material.Filled.Key"
+                           OnClick="() => StartTempPassword(context)" Disabled="busy" title="ตั้งรหัสชั่วคราว" aria-expanded="@(tempFor?.Id == context.Id ? "true" : "false")"
+                           aria-label="@($"ตั้งรหัสชั่วคราว {context.UserName}")">ตั้งรหัส</MudButton>
+                @if (!context.IsAdmin)
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Class="row-toggle" Color="@(context.IsActive ? Color.Warning : Color.Success)"
+                               StartIcon="@(context.IsActive ? Icons.Material.Filled.Block : Icons.Material.Filled.CheckCircle)"
+                               OnClick="() => SetActiveAsync(context, !context.IsActive)" Disabled="busy">
+                        @(context.IsActive ? "ปิดใช้งาน" : "เปิดใช้งาน")
+                    </MudButton>
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete"
+                               OnClick="() => DeleteAsync(context)" Disabled="busy" title="ลบออกจากระบบ"
+                               aria-label="@($"ลบ {context.UserName} ออกจากระบบ")">ลบ</MudButton>
+                }
+            </div>
+        </MudTd>
+    </RowTemplate>
+    @* ตั้งรหัสชั่วคราว: เปิดใต้แถวของคนที่กด ไม่ต้องเลื่อนไปท้ายตาราง (แก้ไข 13/12/2569) *@
+    <ChildRowContent>
+        @if (tempFor?.Id == context.Id)
+        {
+            <MudTr Class="user-temp-row">
+                <td colspan="4">
+                    <div class="user-temp-panel">
+                        <div class="user-temp-title">ตั้งรหัสชั่วคราวให้ @context.DisplayName (@context.UserName)</div>
+                        <div class="users-muted mb-2">ผู้ใช้จะถูกบังคับเปลี่ยนรหัสตอน login ครั้งถัดไป และถ้าถูกล็อกอยู่จะปลดล็อกด้วย</div>
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Class="user-temp-form">
+                            <MudTextField @bind-Value="tempPassword" Label="รหัสชั่วคราว" HelperText="อย่างน้อย 8 ตัว" Immediate="true" AutoFocus="true"
+                                          OnKeyUp="@(e => e.Key == "Enter" ? SetTempPasswordAsync() : e.Key == "Escape" ? CancelTempPassword() : Task.CompletedTask)"
+                                          aria-label="@($"รหัสชั่วคราว {context.UserName}")" />
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SetTempPasswordAsync" Disabled="busy">บันทึก</MudButton>
+                            <MudButton OnClick="CancelTempPassword">ยกเลิก</MudButton>
+                        </MudStack>
+                    </div>
+                </td>
+            </MudTr>
+        }
+    </ChildRowContent>
+    <NoRecordsContent>
+        <MudText Class="users-muted">ไม่พบ user ที่ค้นหา</MudText>
+    </NoRecordsContent>
+</MudTable>
 
 @code {
     private IReadOnlyList<UserSummary>? users;
-    private UserSummary? editing;
-    private ElementReference formBox;
-    private bool showForm;
-    private string me = "";
+    private string newUserName = "", newDisplayName = "", newPassword = "";
+    private bool newCanViewPay;
     private bool adding;
     private string? search = "";
     private bool? activeFilter;
@@ -172,6 +192,8 @@ else if (editing is { } target)
         for (var i = 0; i < 2 && letters.MoveNext(); i++) text += letters.GetTextElement();
         return text;
     }
+    private readonly HashSet<string> newPrograms = [];
+
     /// <summary>ADR 0005: the programs' short names, as on the sheet "จำนวนคนใช้ program", in chooser order.</summary>
     private static readonly (string Key, string Name)[] ProgramNames =
     [
@@ -179,55 +201,45 @@ else if (editing is { } target)
         (CalibMenu.Menu.Key, "สอบเทียบ"), (CashMenu.Menu.Key, "เงินสดย่อย"),
     ];
 
+    private static void Toggle(HashSet<string> programs, string key, bool on)
+    {
+        if (on) programs.Add(key); else programs.Remove(key);
+    }
     private UserSummary? tempFor;
+    private UserSummary? nameFor;
+    private string newName = "";
     private string tempPassword = "";
     private bool busy;
     private static readonly System.Globalization.CultureInfo ThaiCulture = new("th-TH");
 
-    protected override async Task OnInitializedAsync()
-    {
-        me = (await Auth.GetAuthenticationStateAsync()).User.Identity?.Name ?? "";
-        await ReloadAsync();
-    }
+    protected override Task OnInitializedAsync() => ReloadAsync();
 
     private Task<T> UseAsync<T>(Func<UserAdminService, Task<T>> action) => Services.RunAsync(action);
 
     private async Task ReloadAsync() => users = await UseAsync(s => s.ListAsync());
 
-    private bool IsProtected(UserSummary user)
-        => string.Equals(user.UserName, AppUser.AdminUserName, StringComparison.OrdinalIgnoreCase) || string.Equals(user.UserName, me, StringComparison.OrdinalIgnoreCase);
+    private Task CreateAsync() => RunAsync(
+        s => s.CreateAsync(newUserName, newDisplayName, newPassword, newCanViewPay, newPrograms),
+        $"เพิ่ม user {newUserName.Trim()} แล้ว",
+        () => { newUserName = newDisplayName = newPassword = ""; newCanViewPay = false; newPrograms.Clear(); adding = false; });
 
-    private void ToggleAdd()
+    private Task SetProgramAsync(UserSummary user, string key, bool allowed)
     {
-        adding = !adding;
-        editing = null;
+        var programs = user.Programs.ToHashSet();
+        Toggle(programs, key, allowed);
+        var name = ProgramNames.First(p => p.Key == key).Name;
+        return RunAsync(
+            s => s.SetProgramsAsync(user.Id, programs, user.RowVersion),
+            allowed ? $"{user.UserName} เข้าโปรแกรม{name}ได้แล้ว (มีผลเมื่อเข้าระบบใหม่)" : $"{user.UserName} เข้าโปรแกรม{name}ไม่ได้แล้ว");
     }
 
-    private void StartEdit(UserSummary user)
-    {
-        adding = false;
-        tempFor = null;
-        editing = user;
-        showForm = true;
-    }
+    private Task SetCanViewPayAsync(UserSummary user, bool allowed) => RunAsync(
+        s => s.SetCanViewPayAsync(user.Id, allowed, user.RowVersion),
+        allowed ? $"{user.UserName} ดูข้อมูลค่าจ้างได้แล้ว (มีผลเมื่อเข้าระบบใหม่)" : $"{user.UserName} ดูข้อมูลค่าจ้างไม่ได้แล้ว");
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!showForm) return;
-        showForm = false;
-        await formBox.FocusAsync();
-    }
-
-    private Task CreateAsync((string UserName, string Password, UserAccess Access) form) => RunAsync(
-        s => s.CreateAsync(form.UserName, form.Access.DisplayName, form.Password, form.Access.CanViewPay, form.Access.Programs,
-            form.Access.ReadOnlyPrograms, form.Access.IsAdmin),
-        $"เพิ่ม user {form.UserName.Trim()} แล้ว",
-        () => adding = false);
-
-    private Task SaveAsync((string UserName, string Password, UserAccess Access) form) => RunAsync(
-        s => s.SaveAccessAsync(editing!.Id, form.Access, editing.RowVersion),
-        $"บันทึกสิทธิ์ของ {form.UserName} แล้ว (มีผลเมื่อเข้าระบบใหม่)",
-        () => editing = null);
+    private Task SetReadOnlyAsync(UserSummary user, bool readOnly) => RunAsync(
+        s => s.SetReadOnlyAsync(user.Id, readOnly, user.RowVersion),
+        readOnly ? $"{user.UserName} เป็นอ่านอย่างเดียวแล้ว (มีผลเมื่อเข้าระบบใหม่)" : $"{user.UserName} บันทึกข้อมูลได้แล้ว (มีผลเมื่อเข้าระบบใหม่)");
 
     private Task SetActiveAsync(UserSummary user, bool active) => RunAsync(
         s => s.SetActiveAsync(user.Id, active, user.RowVersion),
@@ -240,9 +252,26 @@ else if (editing is { } target)
             yesText: "ลบ", cancelText: "ยกเลิก");
         if (yes != true) return;
         tempFor = null;
-        editing = null;
+        nameFor = null;
         await RunAsync(s => s.DeleteAsync(user.Id, user.RowVersion), $"ลบ {user.UserName} ออกจากระบบแล้ว");
     }
+
+    private void StartName(UserSummary user)
+    {
+        nameFor = user;
+        newName = user.DisplayName;
+    }
+
+    private Task CancelName()
+    {
+        nameFor = null;
+        return Task.CompletedTask;
+    }
+
+    private Task SaveNameAsync() => RunAsync(
+        s => s.SetDisplayNameAsync(nameFor!.Id, newName, nameFor.RowVersion),
+        $"แก้ชื่อที่แสดงของ {nameFor!.UserName} เป็น {UserAdminService.NormalizeDisplayName(newName)} แล้ว (แถบหัวเปลี่ยนเมื่อเข้าระบบใหม่)",
+        () => nameFor = null);
 
     // กดปุ่มตั้งรหัสของแถวที่เปิดอยู่ซ้ำ = ปิด; กดของอีกคน = ย้ายไปเปิดใต้แถวนั้น
     private void StartTempPassword(UserSummary user)
@@ -283,7 +312,7 @@ else if (editing is { } target)
         {
             Snackbar.Add(ex.Message, Severity.Warning);
             tempFor = null;
-            editing = null;
+            nameFor = null;
         }
         finally
         {
