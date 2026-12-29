@@ -20,7 +20,7 @@ public static class ModuleDbContextRegistration
             options.UseLockteDatabase(connectionString, schema, sp);
             // Sign-in records, preferences and the user's own password live in contexts that stay writable (IAlwaysWritable).
             if (!typeof(IAlwaysWritable).IsAssignableFrom(typeof(TContext)) && sp.GetService<IWriteAccess>() is { } access)
-                options.AddInterceptors(new ReadOnlySessionInterceptor(access));
+                options.AddInterceptors(new ReadOnlySessionInterceptor(access, typeof(TContext)));
         });
         return services;
     }

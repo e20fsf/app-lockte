@@ -3,10 +3,10 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace Lockte.SharedKernel.Persistence;
 
-/// <summary>Whether the user acting may only look (สิทธิ์ "อ่านอย่างเดียว" set per user by the admin).</summary>
+/// <summary>Whether the user acting may only look at the data of a DbContext (สิทธิ์ "ดูอย่างเดียว", set per user and program).</summary>
 public interface IWriteAccess
 {
-    bool ReadOnly { get; }
+    bool IsReadOnly(Type context);
 }
 
 /// <summary>A DbContext a read-only user still writes through: it holds no business data.</summary>
@@ -17,13 +17,13 @@ public interface IAlwaysWritable;
 /// delete — SaveChanges, ExecuteUpdate and raw SQL alike — whatever a screen forgot to switch off. The pool resets a session
 /// before it is reused, so the setting never reaches the next user.
 /// </summary>
-public sealed class ReadOnlySessionInterceptor(IWriteAccess access) : DbConnectionInterceptor
+public sealed class ReadOnlySessionInterceptor(IWriteAccess access, Type context) : DbConnectionInterceptor
 {
     private const string Sql = "SET default_transaction_read_only = on";
 
     public override void ConnectionOpened(DbConnection connection, ConnectionEndEventData eventData)
     {
-        if (!access.ReadOnly) return;
+        if (!access.IsReadOnly(context)) return;
         using var command = connection.CreateCommand();
         command.CommandText = Sql;
         command.ExecuteNonQuery();
@@ -31,7 +31,7 @@ public sealed class ReadOnlySessionInterceptor(IWriteAccess access) : DbConnecti
 
     public override async Task ConnectionOpenedAsync(DbConnection connection, ConnectionEndEventData eventData, CancellationToken cancellationToken = default)
     {
-        if (!access.ReadOnly) return;
+        if (!access.IsReadOnly(context)) return;
         await using var command = connection.CreateCommand();
         command.CommandText = Sql;
         await command.ExecuteNonQueryAsync(cancellationToken);

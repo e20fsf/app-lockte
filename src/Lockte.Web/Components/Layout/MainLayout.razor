@@ -32,7 +32,7 @@
         </AuthorizeView>
         @if (readOnly)
         {
-            <span class="readonly-badge"><MudIcon Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" />อ่านอย่างเดียว</span>
+            <span class="readonly-badge"><MudIcon Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" />ดูอย่างเดียว</span>
         }
         <AuthorizeView Policy="@AuthPolicies.SignedIn"> @* not the default policy (Staff): the admin and a temporary password need the log out button too (UAT-2, #276) *@
             <Authorized>
@@ -69,7 +69,7 @@
             <AuthorizeView Policy="@AuthPolicies.StaffOrAdmin"><AnnouncementBanner /><MenuTrail /></AuthorizeView>
             @if (readOnly)
             {
-                <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-4 readonly-note">บัญชีนี้ดูและพิมพ์รายงานได้ แต่เพิ่ม แก้ไข หรือลบข้อมูลไม่ได้</MudAlert>
+                <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-4 readonly-note">ส่วนนี้บัญชีของคุณดูและพิมพ์รายงานได้ แต่เพิ่ม แก้ไข หรือลบข้อมูลไม่ได้</MudAlert>
                 @* wwwroot/js/read-only.js greys the buttons that would save; the database refuses the save whatever the screen does *@
                 <span id="lk-read-only" hidden></span>
             }
@@ -115,7 +115,6 @@
 
     protected override async Task OnInitializedAsync()
     {
-        readOnly = AccountClaims.IsReadOnly((await AuthState).User);
         if ((await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier) is { } userId)
             theme = LockteTheme.Of(await Services.RunAsync<UserThemeService, string?>(s => s.GetAsync(userId)));
     }
@@ -138,5 +137,9 @@
         HomeHref = home.Length == 0 ? "programs" : home;
         // Runs on every navigation: the router hands the layout a new Body each time.
         await CheckProgramAsync();
+        var user = (await AuthState).User;
+        readOnly = ProgramMenus.Of(Navigation.ToBaseRelativePath(Navigation.Uri)) is { } here
+            ? AccountClaims.IsReadOnly(user, here.Key)
+            : AccountClaims.IsReadOnlyEverywhere(user);
     }
 }

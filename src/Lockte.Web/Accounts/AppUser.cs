@@ -14,7 +14,7 @@ public sealed class AppUser : IdentityUser, IAudited
 
     public string DisplayName { get; set; } = "";
 
-    /// <summary>The single admin account: sees only the user-management page.</summary>
+    /// <summary>ผู้ดูแลระบบ: sees only the administration pages. The account <see cref="AdminUserName"/> is always one.</summary>
     public bool IsAdmin { get; set; }
 
     public bool IsActive { get; set; } = true;
@@ -31,8 +31,11 @@ public sealed class AppUser : IdentityUser, IAudited
     /// </summary>
     public string Programs { get; set; } = "";
 
-    /// <summary>อ่านอย่างเดียว: looks and prints in the programs given, changes nothing. Never the admin.</summary>
-    public bool ReadOnly { get; set; }
+    /// <summary>
+    /// ดูอย่างเดียว: the keys among <see cref="Programs"/> in which the user looks and prints but changes nothing;
+    /// stored the same way. Never the admin.
+    /// </summary>
+    public string ReadOnlyPrograms { get; set; } = "";
 
     /// <summary>Set by a temporary password; the user must choose a new one before using the system.</summary>
     public bool MustChangePassword { get; set; }

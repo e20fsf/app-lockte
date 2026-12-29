@@ -10,6 +10,7 @@ public static class AccountClaims
     public const string Admin = "lockte:admin";
     public const string MustChangePassword = "lockte:must_change_password";
     public const string ViewPay = "lockte:view_pay";
+    /// <summary>One claim per program the user may only look at; the value is the program key.</summary>
     public const string ReadOnly = "lockte:read_only";
     /// <summary>One claim per program the user may open; the value is the program key (ADR 0005).</summary>
     public const string Program = "lockte:program";
@@ -22,8 +23,12 @@ public static class AccountClaims
     /// <summary>#277: the user may see ข้อมูลค่าจ้าง. The admin never does.</summary>
     public static bool CanViewPay(ClaimsPrincipal user) => user.HasClaim(c => c.Type == ViewPay) && !IsAdmin(user);
 
-    /// <summary>อ่านอย่างเดียว (<see cref="AppUser.ReadOnly"/>).</summary>
-    public static bool IsReadOnly(ClaimsPrincipal user) => user.HasClaim(c => c.Type == ReadOnly) && !IsAdmin(user);
+    /// <summary>ดูอย่างเดียว in this program (<see cref="AppUser.ReadOnlyPrograms"/>).</summary>
+    public static bool IsReadOnly(ClaimsPrincipal user, string programKey) => user.HasClaim(ReadOnly, programKey) && !IsAdmin(user);
+
+    /// <summary>Every program the user may open is ดูอย่างเดียว: what decides pages and data of no single program.</summary>
+    public static bool IsReadOnlyEverywhere(ClaimsPrincipal user)
+        => !IsAdmin(user) && user.HasClaim(c => c.Type == ReadOnly) && user.FindAll(Program).All(c => user.HasClaim(ReadOnly, c.Value));
 
     /// <summary>ADR 0005: the user may open this program. The admin never does.</summary>
     public static bool CanUseProgram(ClaimsPrincipal user, string programKey)
@@ -53,9 +58,11 @@ public sealed class AppClaimsPrincipalFactory(UserManager<AppUser> userManager, 
         identity.AddClaim(new Claim(AccountClaims.DisplayName, user.DisplayName));
         if (user.IsAdmin) identity.AddClaim(new Claim(AccountClaims.Admin, "1"));
         if (user.CanViewPay && !user.IsAdmin) identity.AddClaim(new Claim(AccountClaims.ViewPay, "1"));
-        if (user.ReadOnly && !user.IsAdmin) identity.AddClaim(new Claim(AccountClaims.ReadOnly, "1"));
         if (!user.IsAdmin)
+        {
             foreach (var program in ProgramAccess.Parse(user.Programs)) identity.AddClaim(new Claim(AccountClaims.Program, program));
+            foreach (var program in ProgramAccess.Parse(user.ReadOnlyPrograms)) identity.AddClaim(new Claim(AccountClaims.ReadOnly, program));
+        }
         if (user.MustChangePassword) identity.AddClaim(new Claim(AccountClaims.MustChangePassword, "1"));
         return identity;
     }

@@ -9,7 +9,7 @@ namespace Lockte.Web.Accounts;
 /// Changes that came from a list the admin loaded carry its rowversion; a newer save by someone else
 /// throws <see cref="ConcurrencyConflictException"/>.
 /// </summary>
-public sealed class UserAdminService(UserManager<AppUser> users, AccountsDbContext db, TimeProvider clock)
+public sealed class UserAdminService(UserManager<AppUser> users, AccountsDbContext db, TimeProvider clock, ICurrentUser currentUser)
 {
     public const string AdminDisplayName = "ผู้ดูแลระบบ";
     public const int DisplayNameLength = 100;
@@ -22,8 +22,9 @@ public sealed class UserAdminService(UserManager<AppUser> users, AccountsDbConte
         var now = clock.GetUtcNow();
         var rows = await db.Users.AsNoTracking().OrderByDescending(u => u.IsAdmin).ThenBy(u => u.UserName).ToListAsync();
         return rows.Select(u => new UserSummary(
-            u.Id, u.UserName!, u.DisplayName, u.IsAdmin, u.IsActive, u.MustChangePassword, u.CanViewPay, u.ReadOnly,
+            u.Id, u.UserName!, u.DisplayName, u.IsAdmin, u.IsActive, u.MustChangePassword, u.CanViewPay,
             u.IsAdmin ? [] : ProgramAccess.Parse(u.Programs),
+            u.IsAdmin ? [] : ProgramAccess.Parse(u.ReadOnlyPrograms),
             u.LockoutEnd > now ? u.LockoutEnd : null,
             u.CreatedBy, u.CreatedAt, u.UpdatedBy, u.UpdatedAt, u.RowVersion)).ToList();
     }
@@ -33,7 +34,7 @@ public sealed class UserAdminService(UserManager<AppUser> users, AccountsDbConte
     /// <paramref name="programs"/> given (none when omitted, ADR 0005).
     /// </summary>
     public async Task<AccountResult> CreateAsync(string userName, string displayName, string temporaryPassword, bool canViewPay = false,
-        IEnumerable<string>? programs = null)
+        IEnumerable<string>? programs = null, IEnumerable<string>? readOnlyPrograms = null, bool isAdmin = false)
     {
         userName = userName.Trim();
         displayName = NormalizeDisplayName(displayName);
@@ -42,11 +43,8 @@ public sealed class UserAdminService(UserManager<AppUser> users, AccountsDbConte
         if (string.Equals(userName, AppUser.AdminUserName, StringComparison.OrdinalIgnoreCase))
             return AccountResult.Fail($"ชื่อ user '{AppUser.AdminUserName}' สงวนไว้สำหรับผู้ดูแลระบบ");
 
-        var user = new AppUser
-        {
-            UserName = userName, DisplayName = displayName, MustChangePassword = true, CanViewPay = canViewPay,
-            Programs = ProgramAccess.Format(programs),
-        };
+        var user = new AppUser { UserName = userName, DisplayName = displayName, MustChangePassword = true };
+        Grant(user, isAdmin, programs, readOnlyPrograms, canViewPay);
         return AccountResult.From(await users.CreateAsync(user, temporaryPassword));
     }
 
@@ -78,7 +76,8 @@ public sealed class UserAdminService(UserManager<AppUser> users, AccountsDbConte
     {
         var user = await users.FindByIdAsync(userId);
         if (user is null) return AccountResult.Fail("ไม่พบผู้ใช้");
-        if (user.IsAdmin && !active) return AccountResult.Fail("ปิดใช้งานบัญชี admin ไม่ได้");
+        if (!active && IsMainAdmin(user)) return AccountResult.Fail("ปิดใช้งานบัญชี admin ไม่ได้");
+        if (!active && IsSelf(user)) return AccountResult.Fail("ปิดใช้งานบัญชีของตัวเองไม่ได้");
 
         user.ExpectRowVersion(loadedRowVersion);
         user.IsActive = active;
@@ -94,7 +93,8 @@ public sealed class UserAdminService(UserManager<AppUser> users, AccountsDbConte
     {
         var user = await users.FindByIdAsync(userId);
         if (user is null) return AccountResult.Ok;
-        if (user.IsAdmin) return AccountResult.Fail("ลบบัญชี admin ไม่ได้");
+        if (IsMainAdmin(user)) return AccountResult.Fail("ลบบัญชี admin ไม่ได้");
+        if (IsSelf(user)) return AccountResult.Fail("ลบบัญชีของตัวเองไม่ได้");
 
         user.ExpectRowVersion(loadedRowVersion);
         return AccountResult.From(await users.DeleteAsync(user));
@@ -134,17 +134,42 @@ public sealed class UserAdminService(UserManager<AppUser> users, AccountsDbConte
         return AccountResult.From(await users.UpdateSecurityStampAsync(user));
     }
 
-    /// <summary>อ่านอย่างเดียว. Like <see cref="SetCanViewPayAsync"/>: in the change history, and ends the user's open sessions.</summary>
-    public async Task<AccountResult> SetReadOnlyAsync(string userId, bool readOnly, byte[] loadedRowVersion)
+    /// <summary>
+    /// แก้สิทธิ์: name, type, programs and pay right in one save. In the change history; a change of rights ends the user's
+    /// open sessions so the next login carries them. The account <c>admin</c> and one's own account stay what they are.
+    /// </summary>
+    public async Task<AccountResult> SaveAccessAsync(string userId, UserAccess access, byte[] loadedRowVersion)
     {
+        var displayName = NormalizeDisplayName(access.DisplayName);
+        if (displayName.Length == 0) return AccountResult.Fail("กรุณากรอกชื่อที่แสดง");
+        if (displayName.Length > DisplayNameLength) return AccountResult.Fail($"ชื่อที่แสดงยาวได้ไม่เกิน {DisplayNameLength} ตัว");
         var user = await users.FindByIdAsync(userId);
         if (user is null) return AccountResult.Fail("ไม่พบผู้ใช้");
-        if (user.IsAdmin) return AccountResult.Fail("ตั้งบัญชี admin เป็นอ่านอย่างเดียวไม่ได้");
+        if (access.IsAdmin != user.IsAdmin && (IsMainAdmin(user) || IsSelf(user)))
+            return AccountResult.Fail("เปลี่ยนประเภทของบัญชี admin หรือของตัวเองไม่ได้");
 
         user.ExpectRowVersion(loadedRowVersion);
-        user.ReadOnly = readOnly;
-        return AccountResult.From(await users.UpdateSecurityStampAsync(user));
+        var before = (user.IsAdmin, user.Programs, user.ReadOnlyPrograms, user.CanViewPay);
+        user.DisplayName = displayName;
+        Grant(user, access.IsAdmin, access.Programs, access.ReadOnlyPrograms, access.CanViewPay);
+        return AccountResult.From(before == (user.IsAdmin, user.Programs, user.ReadOnlyPrograms, user.CanViewPay)
+            ? await users.UpdateAsync(user)
+            : await users.UpdateSecurityStampAsync(user));
     }
+
+    private static void Grant(AppUser user, bool isAdmin, IEnumerable<string>? programs, IEnumerable<string>? readOnlyPrograms, bool canViewPay)
+    {
+        user.IsAdmin = isAdmin;
+        user.Programs = isAdmin ? "" : ProgramAccess.Format(programs);
+        var given = ProgramAccess.Parse(user.Programs);
+        user.ReadOnlyPrograms = ProgramAccess.Format((readOnlyPrograms ?? []).Where(given.Contains));
+        user.CanViewPay = !isAdmin && canViewPay;
+    }
+
+    private static bool IsMainAdmin(AppUser user)
+        => string.Equals(user.UserName, AppUser.AdminUserName, StringComparison.OrdinalIgnoreCase);
+
+    private bool IsSelf(AppUser user) => string.Equals(user.UserName, currentUser.UserName, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// ADR 0005 เข้าโปรแกรมได้. Like <see cref="SetCanViewPayAsync"/>: in the change history, and the new security stamp
@@ -158,6 +183,8 @@ public sealed class UserAdminService(UserManager<AppUser> users, AccountsDbConte
 
         user.ExpectRowVersion(loadedRowVersion);
         user.Programs = ProgramAccess.Format(programs);
+        var given = ProgramAccess.Parse(user.Programs);
+        user.ReadOnlyPrograms = ProgramAccess.Format(ProgramAccess.Parse(user.ReadOnlyPrograms).Where(given.Contains));
         return AccountResult.From(await users.UpdateSecurityStampAsync(user));
     }
 
