@@ -33,7 +33,7 @@ public sealed class UserAdminService(UserManager<AppUser> users, AccountsDbConte
     /// <paramref name="programs"/> given (none when omitted, ADR 0005).
     /// </summary>
     public async Task<AccountResult> CreateAsync(string userName, string displayName, string temporaryPassword, bool canViewPay = false,
-        IEnumerable<string>? programs = null)
+        IEnumerable<string>? programs = null, bool readOnly = false)
     {
         userName = userName.Trim();
         displayName = NormalizeDisplayName(displayName);
@@ -45,7 +45,7 @@ public sealed class UserAdminService(UserManager<AppUser> users, AccountsDbConte
         var user = new AppUser
         {
             UserName = userName, DisplayName = displayName, MustChangePassword = true, CanViewPay = canViewPay,
-            Programs = ProgramAccess.Format(programs),
+            Programs = ProgramAccess.Format(programs), ReadOnly = readOnly,
         };
         return AccountResult.From(await users.CreateAsync(user, temporaryPassword));
     }

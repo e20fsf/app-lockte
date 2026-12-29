@@ -35,6 +35,7 @@
                     <MudCheckBox T="bool" Value="newPrograms.Contains(key)" ValueChanged="@(v => Toggle(newPrograms, key, v))" Label="@name" Dense="true" />
                 }
                 <MudCheckBox T="bool" @bind-Value="newCanViewPay" Label="ดูข้อมูลค่าจ้างได้" Dense="true" Class="ml-4" />
+                <MudCheckBox T="bool" @bind-Value="newReadOnly" Label="อ่านอย่างเดียว (แก้ไขข้อมูลไม่ได้)" Dense="true" Class="ml-4" />
             </MudItem>
         </MudGrid>
     </MudPaper>
@@ -172,7 +173,7 @@
 @code {
     private IReadOnlyList<UserSummary>? users;
     private string newUserName = "", newDisplayName = "", newPassword = "";
-    private bool newCanViewPay;
+    private bool newCanViewPay, newReadOnly;
     private bool adding;
     private string? search = "";
     private bool? activeFilter;
@@ -219,9 +220,9 @@
     private async Task ReloadAsync() => users = await UseAsync(s => s.ListAsync());
 
     private Task CreateAsync() => RunAsync(
-        s => s.CreateAsync(newUserName, newDisplayName, newPassword, newCanViewPay, newPrograms),
+        s => s.CreateAsync(newUserName, newDisplayName, newPassword, newCanViewPay, newPrograms, newReadOnly),
         $"เพิ่ม user {newUserName.Trim()} แล้ว",
-        () => { newUserName = newDisplayName = newPassword = ""; newCanViewPay = false; newPrograms.Clear(); adding = false; });
+        () => { newUserName = newDisplayName = newPassword = ""; newCanViewPay = newReadOnly = false; newPrograms.Clear(); adding = false; });
 
     private Task SetProgramAsync(UserSummary user, string key, bool allowed)
     {

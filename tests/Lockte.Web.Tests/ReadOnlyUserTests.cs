@@ -52,4 +52,14 @@ public class ReadOnlyUserTests(LocalDbFixture db)
         var principal = await scope.Get<IUserClaimsPrincipalFactory<AppUser>>().CreateAsync(user);
         Assert.True(AccountClaims.IsReadOnly(principal));
     }
+
+    [Fact]
+    public async Task A_user_can_be_created_read_only()
+    {
+        await using var scope = db.Scope("admin");
+        var admin = scope.Get<UserAdminService>();
+        var name = "ro" + Guid.NewGuid().ToString("N")[..8];
+        Assert.True((await admin.CreateAsync(name, "ดูอย่างเดียว", "temp-pass-1", readOnly: true)).Succeeded);
+        Assert.True((await admin.ListAsync()).Single(u => u.UserName == name).ReadOnly);
+    }
 }
