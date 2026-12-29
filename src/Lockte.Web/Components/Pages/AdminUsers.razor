@@ -117,6 +117,10 @@
                             aria-label="@($"ดูข้อมูลค่าจ้างได้ {context.UserName}")" @onclick="() => SetCanViewPayAsync(context, !context.CanViewPay)">
                         ดูค่าจ้าง
                     </button>
+                    <button type="button" class="@($"user-chip readonly {(context.ReadOnly ? "on" : "")}")" aria-pressed="@(context.ReadOnly ? "true" : "false")" disabled="@busy"
+                            aria-label="@($"อ่านอย่างเดียว {context.UserName}")" @onclick="() => SetReadOnlyAsync(context, !context.ReadOnly)">
+                        @(context.ReadOnly ? "✓ " : "")อ่านอย่างเดียว
+                    </button>
                 </div>
             }
         </MudTd>
@@ -232,6 +236,10 @@
     private Task SetCanViewPayAsync(UserSummary user, bool allowed) => RunAsync(
         s => s.SetCanViewPayAsync(user.Id, allowed, user.RowVersion),
         allowed ? $"{user.UserName} ดูข้อมูลค่าจ้างได้แล้ว (มีผลเมื่อเข้าระบบใหม่)" : $"{user.UserName} ดูข้อมูลค่าจ้างไม่ได้แล้ว");
+
+    private Task SetReadOnlyAsync(UserSummary user, bool readOnly) => RunAsync(
+        s => s.SetReadOnlyAsync(user.Id, readOnly, user.RowVersion),
+        readOnly ? $"{user.UserName} เป็นอ่านอย่างเดียวแล้ว (มีผลเมื่อเข้าระบบใหม่)" : $"{user.UserName} บันทึกข้อมูลได้แล้ว (มีผลเมื่อเข้าระบบใหม่)");
 
     private Task SetActiveAsync(UserSummary user, bool active) => RunAsync(
         s => s.SetActiveAsync(user.Id, active, user.RowVersion),

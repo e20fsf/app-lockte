@@ -36,6 +36,7 @@ public sealed record UserSummary(
     bool IsActive,
     bool MustChangePassword,
     bool CanViewPay,
+    bool ReadOnly,
     IReadOnlyList<string> Programs,
     DateTimeOffset? LockedUntil,
     string CreatedBy,

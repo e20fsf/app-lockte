@@ -44,6 +44,8 @@ public class LocalDbFixture : IAsyncLifetime
         collection.AddScoped<TestCurrentUser>();
         collection.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<TestCurrentUser>());
         collection.AddLockteAccounts(config);
+        collection.AddScoped<TestWriteAccess>();
+        collection.AddScoped<IWriteAccess>(sp => sp.GetRequiredService<TestWriteAccess>());
         collection.AddOrgModule(AccountsRegistration.ConnectionString(config));
         collection.AddHrModule(AccountsRegistration.ConnectionString(config));
         collection.AddScoped<TestPayAccess>(); // #277: the scope says whether its user may see ข้อมูลค่าจ้าง (default yes)
@@ -73,11 +75,12 @@ public class LocalDbFixture : IAsyncLifetime
     }
 
     /// <summary>One request / circuit acting as <paramref name="actingUser"/>.</summary>
-    public TestScope Scope(string actingUser = "tester", bool canViewPay = true)
+    public TestScope Scope(string actingUser = "tester", bool canViewPay = true, bool readOnly = false)
     {
         var scope = services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<TestCurrentUser>().UserName = actingUser;
         scope.ServiceProvider.GetRequiredService<TestPayAccess>().CanViewPay = canViewPay;
+        scope.ServiceProvider.GetRequiredService<TestWriteAccess>().ReadOnly = readOnly;
         return new TestScope(scope);
     }
 }
@@ -85,6 +88,11 @@ public class LocalDbFixture : IAsyncLifetime
 public sealed class TestPayAccess : IPayAccess
 {
     public bool CanViewPay { get; set; } = true;
+}
+
+public sealed class TestWriteAccess : IWriteAccess
+{
+    public bool ReadOnly { get; set; }
 }
 
 public sealed class TestCurrentUser : ICurrentUser

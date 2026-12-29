@@ -5,9 +5,22 @@ namespace Lockte.SharedKernel.Persistence;
 /// <summary>
 /// Someone else saved the row after this user loaded it (rowversion mismatch). The message is shown to the user as is.
 /// </summary>
-public sealed class ConcurrencyConflictException(Exception? inner = null) : Exception(UserMessage, inner)
+public class ConcurrencyConflictException(Exception? inner = null, string message = ConcurrencyConflictException.UserMessage)
+    : Exception(message, inner)
 {
     public const string UserMessage = "รายการนี้ถูกผู้ใช้อื่นบันทึกไปก่อนแล้ว กรุณาโหลดข้อมูลใหม่แล้วแก้อีกครั้ง";
+}
+
+/// <summary>
+/// A save by a user who may only look (<see cref="IWriteAccess"/>). A kind of conflict so that every screen that already shows
+/// a refused save shows this one too.
+/// </summary>
+public sealed class ReadOnlyAccessException(Exception? inner = null) : ConcurrencyConflictException(inner, ReadOnlyMessage)
+{
+    public const string ReadOnlyMessage = "บัญชีนี้อ่านอย่างเดียว บันทึกหรือลบข้อมูลไม่ได้";
+
+    /// <summary>PostgreSQL read_only_sql_transaction.</summary>
+    public static bool Is(Exception ex) => ex.InnerException is System.Data.Common.DbException { SqlState: "25006" };
 }
 
 public static class DbContextConcurrencyExtensions
@@ -26,6 +39,10 @@ public static class DbContextConcurrencyExtensions
         {
             throw new ConcurrencyConflictException(ex);
         }
+        catch (DbUpdateException ex) when (ReadOnlyAccessException.Is(ex))
+        {
+            throw new ReadOnlyAccessException(ex);
+        }
     }
 
     public static int SaveWithConflictCheck(Func<int> save)
@@ -37,6 +54,10 @@ public static class DbContextConcurrencyExtensions
         catch (DbUpdateConcurrencyException ex)
         {
             throw new ConcurrencyConflictException(ex);
+        }
+        catch (DbUpdateException ex) when (ReadOnlyAccessException.Is(ex))
+        {
+            throw new ReadOnlyAccessException(ex);
         }
     }
 

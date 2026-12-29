@@ -176,6 +176,10 @@ namespace Lockte.Web.Accounts.Migrations
                         .HasColumnType("citext")
                         .HasAnnotation("Lockte:AuditName", "เข้าโปรแกรมได้");
 
+                    b.Property<bool>("ReadOnly")
+                        .HasColumnType("boolean")
+                        .HasAnnotation("Lockte:AuditName", "อ่านอย่างเดียว");
+
                     b.Property<uint>("RowVersion")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
