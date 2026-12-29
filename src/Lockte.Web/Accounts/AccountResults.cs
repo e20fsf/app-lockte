@@ -36,8 +36,8 @@ public sealed record UserSummary(
     bool IsActive,
     bool MustChangePassword,
     bool CanViewPay,
-    bool ReadOnly,
     IReadOnlyList<string> Programs,
+    IReadOnlyList<string> ReadOnlyPrograms,
     DateTimeOffset? LockedUntil,
     string CreatedBy,
     DateTimeOffset CreatedAt,
@@ -47,3 +47,7 @@ public sealed record UserSummary(
 
 /// <summary>What <see cref="UserAdminService.CreateMissingAsync"/> did, by user name.</summary>
 public sealed record SeedUsersResult(IReadOnlyList<string> Created, IReadOnlyList<string> Skipped, IReadOnlyList<string> Errors);
+
+/// <summary>What the form แก้สิทธิ์ saves. For an admin the programs and the pay right are dropped.</summary>
+public sealed record UserAccess(string DisplayName, bool IsAdmin, IReadOnlyCollection<string> Programs,
+    IReadOnlyCollection<string> ReadOnlyPrograms, bool CanViewPay);

@@ -1,5 +1,13 @@
 using System.Security.Claims;
+using Lockte.Calib.Data;
+using Lockte.Cash.Data;
+using Lockte.Hr.Data;
+using Lockte.Org.Data;
+using Lockte.Prod.Data;
+using Lockte.Purch.Data;
+using Lockte.Sales.Data;
 using Lockte.SharedKernel.Persistence;
+using Lockte.Web.Menus;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Server.Circuits;
 
@@ -30,10 +38,31 @@ public sealed class UserPayAccess(CurrentUser current) : IPayAccess
     public bool CanViewPay => current.OverrideUserName is not null || (current.Principal is { } user && AccountClaims.CanViewPay(user));
 }
 
-/// <summary>Work outside a signed-in user (reset-admin) writes as before.</summary>
+/// <summary>
+/// ดูอย่างเดียว per data: each module's DbContext belongs to a program. A context of a program the user may edit is writable;
+/// data of no program (เลขเอกสาร), or of programs the user does not have, is read-only only for a user who edits nothing.
+/// Work outside a signed-in user (reset-admin) writes as before.
+/// </summary>
 public sealed class UserWriteAccess(CurrentUser current) : IWriteAccess
 {
-    public bool ReadOnly => current.OverrideUserName is null && current.Principal is { } user && AccountClaims.IsReadOnly(user);
+    private static readonly Dictionary<Type, string> Owners = new()
+    {
+        [typeof(OrgDbContext)] = EmployeeMenu.Menu.Key,
+        [typeof(HrDbContext)] = EmployeeMenu.Menu.Key,
+        [typeof(SalesDbContext)] = OrderMenu.Menu.Key,
+        [typeof(ProdDbContext)] = OrderMenu.Menu.Key,
+        [typeof(PurchDbContext)] = PurchMenu.Menu.Key,
+        [typeof(CalibDbContext)] = CalibMenu.Menu.Key,
+        [typeof(CashDbContext)] = CashMenu.Menu.Key,
+    };
+
+    public bool IsReadOnly(Type context)
+    {
+        if (current.OverrideUserName is not null || current.Principal is not { } user) return false;
+        return Owners.TryGetValue(context, out var program) && AccountClaims.CanUseProgram(user, program)
+            ? AccountClaims.IsReadOnly(user, program)
+            : AccountClaims.IsReadOnlyEverywhere(user);
+    }
 }
 
 internal sealed class CurrentUserCircuitHandler(AuthenticationStateProvider authState, CurrentUser currentUser)

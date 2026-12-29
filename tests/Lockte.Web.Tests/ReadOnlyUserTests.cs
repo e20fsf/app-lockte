@@ -1,6 +1,10 @@
+using Lockte.Hr.Data;
+using Lockte.Purch.Data;
+using Lockte.Sales.Data;
 using Lockte.SharedKernel.Persistence;
 using Lockte.Web.Accounts;
 using Lockte.Web.Announcements;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -36,20 +40,44 @@ public class ReadOnlyUserTests(LocalDbFixture db)
     }
 
     [Fact]
-    public async Task The_admin_sets_it_per_user_and_the_login_carries_it()
+    public async Task Rights_are_per_program_and_decide_which_data_may_be_changed()
     {
         await using var scope = db.Scope("admin");
         var admin = scope.Get<UserAdminService>();
         var name = "ro" + Guid.NewGuid().ToString("N")[..8];
-        Assert.True((await admin.CreateAsync(name, "ดูอย่างเดียว", "temp-pass-1")).Succeeded);
-        var created = (await admin.ListAsync()).Single(u => u.UserName == name);
-        Assert.False(created.ReadOnly);
+        var (hr, order) = (ProgramAccess.AllKeys[0], ProgramAccess.AllKeys[1]);
+        Assert.True((await admin.CreateAsync(name, "ดูบางส่วน", "temp-pass-1", programs: [hr, order], readOnlyPrograms: [hr])).Succeeded);
+        var user = await scope.Get<UserManager<AppUser>>().FindByNameAsync(name);
+        var principal = await scope.Get<IUserClaimsPrincipalFactory<AppUser>>().CreateAsync(user!);
+        var access = new UserWriteAccess(new CurrentUser(new HttpContextAccessor { HttpContext = new DefaultHttpContext { User = principal } }));
 
-        Assert.True((await admin.SetReadOnlyAsync(created.Id, true, created.RowVersion)).Succeeded);
+        Assert.True(access.IsReadOnly(typeof(HrDbContext)));
+        Assert.False(access.IsReadOnly(typeof(SalesDbContext)));
+        Assert.False(access.IsReadOnly(typeof(PurchDbContext))); // no right there: the pages keep them out, as before
+    }
 
-        var users = scope.Get<UserManager<AppUser>>();
-        var user = (await users.FindByIdAsync(created.Id))!;
-        var principal = await scope.Get<IUserClaimsPrincipalFactory<AppUser>>().CreateAsync(user);
-        Assert.True(AccountClaims.IsReadOnly(principal));
+    [Fact]
+    public async Task A_user_can_be_made_an_admin_and_back_but_the_account_admin_and_oneself_cannot()
+    {
+        await using var scope = db.Scope("admin");
+        var service = scope.Get<UserAdminService>();
+        await service.ResetAdminAsync("temp-pass-1");
+        var name = "ad" + Guid.NewGuid().ToString("N")[..8];
+        Assert.True((await service.CreateAsync(name, "คนใหม่", "temp-pass-1", programs: ProgramAccess.AllKeys)).Succeeded);
+
+        async Task<UserSummary> Get(string userName) => (await service.ListAsync()).Single(u => u.UserName == userName);
+        var user = await Get(name);
+        Assert.True((await service.SaveAccessAsync(user.Id, new("คนใหม่", true, ProgramAccess.AllKeys.ToList(), [], true), user.RowVersion)).Succeeded);
+        var promoted = await Get(name);
+        Assert.True(promoted.IsAdmin);
+        Assert.Empty(promoted.Programs);
+        Assert.False(promoted.CanViewPay);
+
+        var main = await Get(AppUser.AdminUserName);
+        Assert.False((await service.SaveAccessAsync(main.Id, new("ผู้ดูแลระบบ", false, [], [], false), main.RowVersion)).Succeeded);
+
+        await using var own = db.Scope(name);
+        Assert.False((await own.Get<UserAdminService>().DeleteAsync(promoted.Id, promoted.RowVersion)).Succeeded);
+        Assert.True((await service.DeleteAsync(promoted.Id, promoted.RowVersion)).Succeeded);
     }
 }
