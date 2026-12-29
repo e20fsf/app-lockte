@@ -22,14 +22,15 @@ public sealed class ReportPrinter(ReportPdfRenderer pdf, DocumentNumberService d
     /// <param name="footerCenter">Text in the middle of the standard footer of every page, between the print date and the page number (UAT-46: the sign line).</param>
     /// <param name="numberBesideTitle">เลขเอกสารควบคุม on the level of the title line (แผนการสอบเทียบ).</param>
     /// <param name="header">False when the report draws its own head on every page (<see cref="ReportDocument.Header"/>).</param>
+    /// <param name="printDate">False to leave the print date off the footer (<see cref="ReportDocument.PrintDate"/>).</param>
     /// <param name="printedBy">The signed-in user's display name, printed in the footer.</param>
     public async Task<byte[]> PrintAsync<TReport>(string title, Paper paper, Dictionary<string, object?> parameters, string printedBy,
         string? documentKey = null, CancellationToken cancellationToken = default, ReportProgram? program = null, bool footer = true, bool dateAtTop = false, int? headerPt = null,
-        bool companyOnly = false, (string Left, string Right)? pageFooter = null, string? footerCenter = null, bool numberBesideTitle = false, bool header = true, bool pageNumberAtTop = false) where TReport : IComponent
+        bool companyOnly = false, (string Left, string Right)? pageFooter = null, string? footerCenter = null, bool numberBesideTitle = false, bool header = true, bool pageNumberAtTop = false, bool printDate = true) where TReport : IComponent
     {
         var number = documentKey is null ? null : await documentNumbers.PrintedTextAsync(documentKey);
         var body = await ReportBody.RenderAsync<TReport>(parameters);
-        var html = ReportHtml.Compose(new ReportDocument(title, paper, number, footer, dateAtTop, headerPt, companyOnly, pageFooter, footerCenter, numberBesideTitle, header, pageNumberAtTop), new PrintStamp(clock.GetLocalNow(), printedBy), body,
+        var html = ReportHtml.Compose(new ReportDocument(title, paper, number, footer, dateAtTop, headerPt, companyOnly, pageFooter, footerCenter, numberBesideTitle, header, pageNumberAtTop, printDate), new PrintStamp(clock.GetLocalNow(), printedBy), body,
             fonts.For(program ?? ProgramOf(typeof(TReport))));
         return await pdf.RenderAsync(html, paper, cancellationToken);
     }

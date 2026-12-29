@@ -27,6 +27,16 @@ public sealed class SupplierEvaluationViewTests
     private static async Task<string> RenderAsync(SupplierEvaluationPrint? print)
         => System.Net.WebUtility.HtmlDecode(await ReportBody.RenderAsync<SupplierEvaluationView>(new() { [nameof(SupplierEvaluationView.Report)] = print }));
 
+    [Fact]
+    public void The_footer_without_the_print_date_keeps_the_page_number()
+    {
+        var at = new DateTimeOffset(2026, 12, 29, 9, 0, 0, TimeSpan.FromHours(7));
+        var html = ReportHtml.Compose(new ReportDocument("ทดสอบ", Paper.A4Portrait, PrintDate: false), new PrintStamp(at, "t"), "");
+        Assert.DoesNotContain("29 ธันวาคม 2569", html);
+        Assert.Contains("@bottom-right", html);
+        Assert.Contains("29 ธันวาคม 2569", ReportHtml.Compose(new ReportDocument("ทดสอบ", Paper.A4Portrait), new PrintStamp(at, "t"), ""));
+    }
+
     [Fact] // AC-22
     public async Task Two_failures_and_no_certificate_print_15_points_60_percent_grade_C()
     {

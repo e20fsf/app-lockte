@@ -22,8 +22,9 @@ public enum Paper
 /// <param name="NumberBesideTitle">The Access layout of แผนการสอบเทียบ: เลขเอกสารควบคุม at the right on the level of the title line, not at the top of the page.</param>
 /// <param name="Header">False for a sheet that draws its own head on every page (WI-QA033: "LOCKTE CO.,LTD." over the title) — no company, title or number at the top, and the top margin as small as the bottom one.</param>
 /// <param name="Footer">False for a one-page sheet that prints no footer at all (no print date, no page number — #408 ใบขออนุมัติทำงานล่วงเวลา).</param>
+/// <param name="PrintDate">False to leave the print date off the standard footer; the page number stays (แบบประเมินผู้ขาย).</param>
 public sealed record ReportDocument(string Title, Paper Paper, string? DocumentNumber = null, bool Footer = true, bool DateAtTop = false, int? HeaderPt = null,
-    bool CompanyOnly = false, (string Left, string Right)? PageFooter = null, string? FooterCenter = null, bool NumberBesideTitle = false, bool Header = true, bool PageNumberAtTop = false);
+    bool CompanyOnly = false, (string Left, string Right)? PageFooter = null, string? FooterCenter = null, bool NumberBesideTitle = false, bool Header = true, bool PageNumberAtTop = false, bool PrintDate = true);
 
 /// <summary>ท้ายหน้า: when it was printed and by whom (#40 แบบกลาง, #39 login).</summary>
 public sealed record PrintStamp(DateTimeOffset PrintedAt, string PrintedBy);
@@ -132,7 +133,8 @@ public static class ReportHtml
         else if (document.Footer)
         {
             // #408: the footer is the print date in full Thai (5 พฤศจิกายน 2569) on every page, no time and no user
-            css.Append($"@bottom-left{{content:{CssString(PrintDate(stamp.PrintedAt))};{margin}vertical-align:top;padding-top:2mm}}");
+            if (document.PrintDate)
+                css.Append($"@bottom-left{{content:{CssString(PrintDate(stamp.PrintedAt))};{margin}vertical-align:top;padding-top:2mm}}");
             css.Append($"@bottom-right{{content:\"หน้า \" counter(page) \" จาก \" counter(pages);text-align:right;{margin}vertical-align:top;padding-top:2mm}}");
             if (!string.IsNullOrWhiteSpace(document.FooterCenter))
                 css.Append($"@bottom-center{{content:{CssString(document.FooterCenter)};white-space:pre;text-align:center;{margin}font-weight:bold;vertical-align:top;padding-top:2mm}}");
