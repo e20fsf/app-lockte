@@ -36,6 +36,7 @@ builder.Services.AddScoped<CircuitHandler, CircuitActivityHandler>();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddScoped<AuthenticationStateProvider, RevalidatingAuthStateProvider>();
 builder.Services.AddLockteAccounts(builder.Configuration);
+builder.Services.AddScoped<IWriteAccess, UserWriteAccess>();
 builder.Services.AddAuthorization(AuthPolicies.Configure);
 builder.Services.AddContainerHosting(builder.Configuration);
 

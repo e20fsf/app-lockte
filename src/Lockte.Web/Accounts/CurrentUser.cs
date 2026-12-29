@@ -30,6 +30,12 @@ public sealed class UserPayAccess(CurrentUser current) : IPayAccess
     public bool CanViewPay => current.OverrideUserName is not null || (current.Principal is { } user && AccountClaims.CanViewPay(user));
 }
 
+/// <summary>Work outside a signed-in user (reset-admin) writes as before.</summary>
+public sealed class UserWriteAccess(CurrentUser current) : IWriteAccess
+{
+    public bool ReadOnly => current.OverrideUserName is null && current.Principal is { } user && AccountClaims.IsReadOnly(user);
+}
+
 internal sealed class CurrentUserCircuitHandler(AuthenticationStateProvider authState, CurrentUser currentUser)
     : CircuitHandler, IDisposable
 {

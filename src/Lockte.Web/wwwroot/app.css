@@ -472,3 +472,8 @@ tr.prod-line-carried > td { background: color-mix(in srgb, var(--mud-palette-inf
 /* แก้ไขใบสั่งซื้อ: สถานะรับของท้ายแถว */
 .po-receive-status { display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; min-width: 12rem; }
 .po-outstanding { color: var(--mud-palette-warning-darken); font-weight: 600; }
+
+/* อ่านอย่างเดียว */
+.readonly-badge { display: inline-flex; align-items: center; gap: .3rem; margin: 0 .5rem; padding: .1rem .7rem; border-radius: 999px; font-size: .85rem; white-space: nowrap; background: #FFF4E0; color: #5C3600; }
+.lk-ro-off { pointer-events: none !important; opacity: .4; filter: grayscale(1); box-shadow: none !important; }
+.user-chip.readonly.on { background: #FFF4E0; border: 1px solid #B7791F; color: #5C3600; }

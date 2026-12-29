@@ -42,6 +42,7 @@
     <script src="@Assets["js/copy-above.js"]"></script>
     <script src="@Assets["js/pick.js"]"></script>
     <script src="@Assets["js/chart-hover.js"]"></script>
+    <script src="@Assets["js/read-only.js"]"></script>
     @if (HttpContext.User.Identity?.IsAuthenticated == true)
     {
         <script src="@Assets["js/idle.js"]" data-timeout-minutes="@AuthOptions.Value.IdleTimeoutMinutes"></script>

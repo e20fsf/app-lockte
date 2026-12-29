@@ -31,6 +31,9 @@ public sealed class AppUser : IdentityUser, IAudited
     /// </summary>
     public string Programs { get; set; } = "";
 
+    /// <summary>อ่านอย่างเดียว: looks and prints in the programs given, changes nothing. Never the admin.</summary>
+    public bool ReadOnly { get; set; }
+
     /// <summary>Set by a temporary password; the user must choose a new one before using the system.</summary>
     public bool MustChangePassword { get; set; }
 

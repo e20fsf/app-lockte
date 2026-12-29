@@ -30,6 +30,10 @@
             </nav>
             <span class="admin-nav-sep" aria-hidden="true"></span>
         </AuthorizeView>
+        @if (readOnly)
+        {
+            <span class="readonly-badge"><MudIcon Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" />อ่านอย่างเดียว</span>
+        }
         <AuthorizeView Policy="@AuthPolicies.SignedIn"> @* not the default policy (Staff): the admin and a temporary password need the log out button too (UAT-2, #276) *@
             <Authorized>
                 @* เมนูชื่อผู้ใช้: เปลี่ยนรหัสผ่าน, ธีมสี (นาน ๆ ใช้ — ไม่ต้องอยู่บนแถบ) และออกจากระบบ (แก้ไข 12/12/2569) *@
@@ -63,6 +67,12 @@
     <MudMainContent>
         <MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
             <AuthorizeView Policy="@AuthPolicies.StaffOrAdmin"><AnnouncementBanner /><MenuTrail /></AuthorizeView>
+            @if (readOnly)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-4 readonly-note">บัญชีนี้ดูและพิมพ์รายงานได้ แต่เพิ่ม แก้ไข หรือลบข้อมูลไม่ได้</MudAlert>
+                @* wwwroot/js/read-only.js greys the buttons that would save; the database refuses the save whatever the screen does *@
+                <span id="lk-read-only" hidden></span>
+            }
             @if (blockedProgram is { } program)
             {
                 @* ADR 0005: a page of a program this user may not open is never created. *@
@@ -100,10 +110,12 @@
 
     private string HomeHref = "";
     private ProgramMenu? blockedProgram;
+    private bool readOnly;
     private ThemeChoice theme = LockteTheme.Choices[0];
 
     protected override async Task OnInitializedAsync()
     {
+        readOnly = AccountClaims.IsReadOnly((await AuthState).User);
         if ((await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier) is { } userId)
             theme = LockteTheme.Of(await Services.RunAsync<UserThemeService, string?>(s => s.GetAsync(userId)));
     }

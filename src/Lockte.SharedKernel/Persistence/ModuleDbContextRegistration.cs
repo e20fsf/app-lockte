@@ -15,7 +15,13 @@ public static class ModuleDbContextRegistration
         this IServiceCollection services, string connectionString, string schema) where TContext : DbContext
     {
         services.TryAddScoped<AuditScope>();
-        services.AddDbContext<TContext>((sp, options) => options.UseLockteDatabase(connectionString, schema, sp));
+        services.AddDbContext<TContext>((sp, options) =>
+        {
+            options.UseLockteDatabase(connectionString, schema, sp);
+            // Sign-in records, preferences and the user's own password live in contexts that stay writable (IAlwaysWritable).
+            if (!typeof(IAlwaysWritable).IsAssignableFrom(typeof(TContext)) && sp.GetService<IWriteAccess>() is { } access)
+                options.AddInterceptors(new ReadOnlySessionInterceptor(access));
+        });
         return services;
     }
 

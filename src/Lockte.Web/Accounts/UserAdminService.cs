@@ -22,7 +22,7 @@ public sealed class UserAdminService(UserManager<AppUser> users, AccountsDbConte
         var now = clock.GetUtcNow();
         var rows = await db.Users.AsNoTracking().OrderByDescending(u => u.IsAdmin).ThenBy(u => u.UserName).ToListAsync();
         return rows.Select(u => new UserSummary(
-            u.Id, u.UserName!, u.DisplayName, u.IsAdmin, u.IsActive, u.MustChangePassword, u.CanViewPay,
+            u.Id, u.UserName!, u.DisplayName, u.IsAdmin, u.IsActive, u.MustChangePassword, u.CanViewPay, u.ReadOnly,
             u.IsAdmin ? [] : ProgramAccess.Parse(u.Programs),
             u.LockoutEnd > now ? u.LockoutEnd : null,
             u.CreatedBy, u.CreatedAt, u.UpdatedBy, u.UpdatedAt, u.RowVersion)).ToList();
@@ -131,6 +131,18 @@ public sealed class UserAdminService(UserManager<AppUser> users, AccountsDbConte
 
         user.ExpectRowVersion(loadedRowVersion);
         user.CanViewPay = canViewPay;
+        return AccountResult.From(await users.UpdateSecurityStampAsync(user));
+    }
+
+    /// <summary>อ่านอย่างเดียว. Like <see cref="SetCanViewPayAsync"/>: in the change history, and ends the user's open sessions.</summary>
+    public async Task<AccountResult> SetReadOnlyAsync(string userId, bool readOnly, byte[] loadedRowVersion)
+    {
+        var user = await users.FindByIdAsync(userId);
+        if (user is null) return AccountResult.Fail("ไม่พบผู้ใช้");
+        if (user.IsAdmin) return AccountResult.Fail("ตั้งบัญชี admin เป็นอ่านอย่างเดียวไม่ได้");
+
+        user.ExpectRowVersion(loadedRowVersion);
+        user.ReadOnly = readOnly;
         return AccountResult.From(await users.UpdateSecurityStampAsync(user));
     }
 
