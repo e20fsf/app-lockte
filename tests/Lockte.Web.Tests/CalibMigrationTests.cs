@@ -115,7 +115,7 @@ public sealed class CalibMigrationTests(MigrationDbFixture db) : IDisposable
 
     private string Save(FakeLegacyFile file) => file.Save(Path.Combine(work.FullName, "สอบเทียบ.accdb"));
 
-    [Fact]
+    [AccessFact]
     public async Task Loads_the_instruments_and_companies_fixes_what_has_one_answer_and_reports_what_needs_a_person()
     {
         var tag = Unique();
@@ -217,7 +217,7 @@ public sealed class CalibMigrationTests(MigrationDbFixture db) : IDisposable
         Assert.True(File.Exists(Path.Combine(work.FullName, "out", MigrationReport.DqFile)));
     }
 
-    [Fact] // the decision on the date written back in the code map, and the run repeated: the same result, the decision applied
+    [AccessFact] // the decision on the date written back in the code map, and the run repeated: the same result, the decision applied
     public async Task A_second_run_gives_the_same_rows_and_applies_the_decisions_of_the_map()
     {
         var tag = Unique();
@@ -241,7 +241,7 @@ public sealed class CalibMigrationTests(MigrationDbFixture db) : IDisposable
         Assert.DoesNotContain(second.Exceptions, e => e.Key == $"PG-{tag}07/2565" && e.Action == MigrationReport.LoadedBlank);
     }
 
-    [Fact] // the loading is not in the change history (#39)
+    [AccessFact] // the loading is not in the change history (#39)
     public async Task The_load_leaves_no_history()
     {
         var tag = Unique();
@@ -252,7 +252,7 @@ public sealed class CalibMigrationTests(MigrationDbFixture db) : IDisposable
         Assert.Empty(rows);
     }
 
-    [Fact] // --jig-images: the pictures of a folder written by tools/calib-jig-images are loaded after the instruments and the gaps are in the report
+    [AccessFact] // --jig-images: the pictures of a folder written by tools/calib-jig-images are loaded after the instruments and the gaps are in the report
     public async Task The_jig_pictures_of_a_folder_are_loaded_and_the_sheets_without_one_are_reported()
     {
         var folder = Path.Combine(work.FullName, "jig-images");

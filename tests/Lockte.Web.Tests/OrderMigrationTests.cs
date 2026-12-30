@@ -123,7 +123,7 @@ public sealed class OrderMigrationTests(MigrationDbFixture db) : IDisposable
     private static int Exceptions(MigrationReport report, string table, string? rule = null)
         => report.Exceptions.Count(e => e.Table == table && (rule is null || e.Rule == rule));
 
-    [Fact]
+    [AccessFact]
     public async Task Loads_the_master_data_of_ORDER_from_a_copy_and_reports_what_it_cannot()
     {
         await SetUpEmployeeProgramDataAsync();
@@ -221,7 +221,7 @@ public sealed class OrderMigrationTests(MigrationDbFixture db) : IDisposable
         });
     }
 
-    [Fact]
+    [AccessFact]
     public async Task Decisions_in_the_code_map_clear_the_exceptions_and_a_second_run_gives_the_same_data()
     {
         await SetUpEmployeeProgramDataAsync();

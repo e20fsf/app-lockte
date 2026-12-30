@@ -170,7 +170,7 @@ public sealed class CashMigrationTests(MigrationDbFixture db) : IDisposable
         return file;
     }
 
-    [Fact]
+    [AccessFact]
     public async Task Loads_the_three_registers_retires_the_names_only_the_lines_use_and_reports_what_needs_a_person()
     {
         var source = Legacy().Save(Path.Combine(work.FullName, "เงินสดย่อย.accdb"));
@@ -218,7 +218,7 @@ public sealed class CashMigrationTests(MigrationDbFixture db) : IDisposable
         Assert.Contains(report.CodeMapUsed, u => u.Kind == CodeKinds.CashExpenseType && u.Legacy == "ค่าขนส่ง" && u.Code == "ค่าขนส่ง" && !u.FromMap);
     }
 
-    [Fact]
+    [AccessFact]
     public async Task Loads_every_line_as_it_was_keeps_the_amounts_and_reports_the_odd_vouchers()
     {
         var file = FakeCashFile.Empty()
@@ -268,7 +268,7 @@ public sealed class CashMigrationTests(MigrationDbFixture db) : IDisposable
         Assert.Contains(report.Notes, n => n.StartsWith("ยอดตามชื่อดิบ 'ค่าน้ำมัน'", StringComparison.Ordinal));
     }
 
-    [Fact] // AC-23, AC-24, AC-01: the receipts, their lines and their state
+    [AccessFact] // AC-23, AC-24, AC-01: the receipts, their lines and their state
     public async Task Loads_the_receipts_with_their_lines_and_works_the_state_out_from_the_waiting_table()
     {
         var file = FakeCashFile.Empty()
@@ -338,7 +338,7 @@ public sealed class CashMigrationTests(MigrationDbFixture db) : IDisposable
         Assert.Contains(report.Notes, n => n.StartsWith("นำส่งก่อนย้ายข้อมูล: 2 ใบ", StringComparison.Ordinal));
     }
 
-    [Fact]
+    [AccessFact]
     public async Task Running_it_again_gives_the_same_registers()
     {
         var source = Legacy().Save(Path.Combine(work.FullName, "เงินสดย่อย.accdb"));

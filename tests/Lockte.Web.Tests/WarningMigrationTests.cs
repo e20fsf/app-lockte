@@ -47,7 +47,7 @@ public sealed class WarningMigrationTests(MigrationDbFixture db) : IDisposable
     private Task<IReadOnlyList<WarningDto>> WarningsOfAsync(string code)
         => ReadAsync(async s => await s.Get<WarningDirectory>().ListOfEmployeeAsync((await s.Get<EmployeeDirectory>().FindByCodeAsync(code))!.Id));
 
-    [Fact]
+    [AccessFact]
     public async Task Warnings_of_every_round_are_loaded_with_their_department_and_level_and_counted()
     {
         var report = await RunAsync();
@@ -66,7 +66,7 @@ public sealed class WarningMigrationTests(MigrationDbFixture db) : IDisposable
         Assert.Contains(report.Exceptions, e => e.Table == "ใบเตือนADD" && e.Problem.Contains("แผนกที่เลิกแล้ว"));
     }
 
-    [Fact] // ลบแล้วโหลดใหม่ รันซ้ำได้ · ไม่เข้าประวัติการแก้ไข (#41)
+    [AccessFact] // ลบแล้วโหลดใหม่ รันซ้ำได้ · ไม่เข้าประวัติการแก้ไข (#41)
     public async Task A_second_run_loads_the_same_rows_again_without_history()
     {
         await RunAsync();

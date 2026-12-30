@@ -66,7 +66,7 @@ public sealed class HistoryMigrationTests(MigrationDbFixture db) : IDisposable
     private Task<IReadOnlyList<WorkTimeDto>> WorkTimesAsync(int employeeId)
         => ReadAsync(s => s.Get<WorkTimeDirectory>().ListOfEmployeeAsync(employeeId, new DateOnly(2000, 1, 1), new DateOnly(2100, 1, 1)));
 
-    [Fact]
+    [AccessFact]
     public async Task Loads_work_time_from_2568_and_leave_of_2569_into_one_table_each()
     {
         var historyBefore = await ReadAsync(async s => (await s.Get<HistoryService>().SearchAsync(new HistoryFilter(Max: 100_000))).Count);
@@ -119,7 +119,7 @@ public sealed class HistoryMigrationTests(MigrationDbFixture db) : IDisposable
             Assert.True(File.Exists(Path.Combine(work.FullName, "out", file)), file);
     }
 
-    [Fact]
+    [AccessFact]
     public async Task Each_run_deletes_the_history_and_loads_it_again()
     {
         var legacy = WithHistory();
@@ -139,7 +139,7 @@ public sealed class HistoryMigrationTests(MigrationDbFixture db) : IDisposable
         Assert.Equal(first.MonthlyTotals, second.MonthlyTotals);
     }
 
-    [Fact]
+    [AccessFact]
     public async Task Rows_that_cannot_be_loaded_as_they_are_go_to_the_DQ_report()
     {
         var legacy = FakeLegacyFile.Standard()
@@ -202,7 +202,7 @@ public sealed class HistoryMigrationTests(MigrationDbFixture db) : IDisposable
         Assert.Contains("D001", File.ReadAllText(Path.Combine(work.FullName, "out", MigrationReport.WorkTFile)));
     }
 
-    [Fact] // #370: a leave of the retired types 7 / 9 is loaded as it is and goes to the DQ report for HR
+    [AccessFact] // #370: a leave of the retired types 7 / 9 is loaded as it is and goes to the DQ report for HR
     public async Task Leave_of_a_retired_type_is_loaded_and_reported()
     {
         var legacy = FakeLegacyFile.Standard()

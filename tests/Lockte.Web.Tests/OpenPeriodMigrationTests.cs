@@ -50,7 +50,7 @@ public sealed class OpenPeriodMigrationTests(MigrationDbFixture db) : IDisposabl
     private Task<int> HistoryCountAsync()
         => ReadAsync(async s => (await s.Get<HistoryService>().SearchAsync(new HistoryFilter(Max: 100_000))).Count);
 
-    [Fact]
+    [AccessFact]
     public async Task Loads_the_open_period_and_the_absences_from_its_first_day_on()
     {
         var historyBefore = await HistoryCountAsync();
@@ -76,7 +76,7 @@ public sealed class OpenPeriodMigrationTests(MigrationDbFixture db) : IDisposabl
         Assert.Equal(historyBefore, await HistoryCountAsync());
     }
 
-    [Fact]
+    [AccessFact]
     public async Task Each_run_loads_the_legacy_period_again()
     {
         var legacy = WithAbsences();
@@ -94,7 +94,7 @@ public sealed class OpenPeriodMigrationTests(MigrationDbFixture db) : IDisposabl
         Assert.Equal(first.Tables, second.Tables);
     }
 
-    [Fact]
+    [AccessFact]
     public async Task Absences_that_cannot_be_loaded_as_they_are_go_to_the_DQ_report()
     {
         var legacy = FakeLegacyFile.Standard()
@@ -124,7 +124,7 @@ public sealed class OpenPeriodMigrationTests(MigrationDbFixture db) : IDisposabl
         Assert.Contains(report.Tables, t => t is { NewTable: "hr.Absences", SourceRows: 7, Excluded: 0, Rejected: 6, Loaded: 1, InDatabase: 1 });
     }
 
-    [Fact]
+    [AccessFact]
     public async Task Without_a_usable_period_nothing_of_the_open_period_is_loaded()
     {
         var legacy = WithAbsences();

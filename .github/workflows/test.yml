@@ -1,0 +1,44 @@
+# รันเทสต์ทั้งชุดทุก PR และทุกครั้งที่ develop เปลี่ยน
+# ใช้ Windows เหมือนเครื่องพัฒนา (เทสต์พิมพ์ PDF ด้วยฟอนต์ไทยของ Windows) กับ PostgreSQL ที่ติดมากับ runner
+name: test
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      LOCKTE_TEST_PG: Host=localhost;Port=5432;Username=lockte
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Thai time zone
+        run: tzutil /s "SE Asia Standard Time"
+      - name: Start PostgreSQL
+        shell: pwsh
+        run: |
+          $data = "$env:RUNNER_TEMP\pgdata"
+          & "$env:PGBIN\initdb.exe" -D $data -U lockte --auth=trust -E UTF8 --locale-provider=icu --icu-locale=en-US
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & "$env:PGBIN\pg_ctl.exe" -D $data -l "$env:RUNNER_TEMP\pg.log" -o "-p 5432 -c max_connections=300" -w start
+      - name: Build
+        run: dotnet build tests/Lockte.Web.Tests -c Release
+      - name: Install Chromium for the report tests
+        shell: pwsh
+        run: tests/Lockte.Web.Tests/bin/Release/net10.0/playwright.ps1 install --only-shell chromium
+      - name: Test
+        run: dotnet test tests/Lockte.Web.Tests -c Release --no-build

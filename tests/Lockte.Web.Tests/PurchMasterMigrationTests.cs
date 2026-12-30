@@ -58,7 +58,7 @@ public sealed class PurchMasterMigrationTests(MigrationDbFixture db) : IDisposab
 
     private static string Unique() => Guid.NewGuid().ToString("N")[..5].ToUpperInvariant();
 
-    [Fact]
+    [AccessFact]
     public async Task Loads_the_lists_suppliers_and_materials_from_a_copy_and_reports_what_it_cannot()
     {
         // the test database is shared with the other migration tests: the documents of other tests would refuse a reload, so this one runs on a database without any
@@ -127,7 +127,7 @@ public sealed class PurchMasterMigrationTests(MigrationDbFixture db) : IDisposab
         Assert.DoesNotContain(report.Exceptions, e => e.Problem.Contains("ผู้ขายสมมุติ")); // the exceptions name the code and the reason, not the supplier
     }
 
-    [Fact]
+    [AccessFact]
     public async Task Refuses_a_database_that_already_holds_purchasing_documents()
     {
         var tag = Unique();

@@ -11,7 +11,7 @@ public sealed class LegacyFileTests : IDisposable
 
     public void Dispose() => TestFiles.DeleteScratch(work);
 
-    [Fact]
+    [AccessFact]
     public void History_tables_are_read_from_their_first_date_and_counted_in_full()
     {
         var source = FakeLegacyFile.Standard()
@@ -34,7 +34,7 @@ public sealed class LegacyFileTests : IDisposable
         Assert.Equal(4, legacy.SourceRows("EMPLO"));
     }
 
-    [Fact]
+    [AccessFact]
     public void The_open_period_and_NO_WORK_are_read_in_full()
     {
         var source = FakeLegacyFile.Standard()

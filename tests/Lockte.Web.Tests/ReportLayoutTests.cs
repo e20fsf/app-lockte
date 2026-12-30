@@ -165,7 +165,8 @@ public sealed class ReportLayoutTests
     {
         var html = ReportHtml.Compose(new ReportDocument("", Paper.A4Portrait), new PrintStamp(DateTimeOffset.Now, "x"), "<p>x</p>");
 
-        Assert.Contains("content:\"" + ReportHtml.Company + "\";", html);
+        // The empty title still leaves a line break after the company (\\A), with no text after it.
+        Assert.Matches("content:\"" + ReportHtml.Company + @"(\\A )?"";", html);
     }
 
     [Fact] // SCR-41 "*"

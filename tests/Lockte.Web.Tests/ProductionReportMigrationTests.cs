@@ -62,7 +62,7 @@ public sealed class ProductionReportMigrationTests(MigrationDbFixture db) : IDis
 
     private static TableCount Table(MigrationReport report, string legacyTable) => report.Tables.Single(t => t.LegacyTable == legacyTable);
 
-    [Fact]
+    [AccessFact]
     public async Task Moves_the_reports_of_the_seven_departments_into_one_table_and_balances_every_count()
     {
         var report = await RunAsync(Save(Standard()));
@@ -82,7 +82,7 @@ public sealed class ProductionReportMigrationTests(MigrationDbFixture db) : IDis
         Assert.Contains(report.Notes, n => n.Contains("เลขที่+ลำดับซ้ำ") || n.Contains("ลำดับซ้ำ"));
     }
 
-    [Fact] // เข้าสต็อกแล้ว comes from the copy; a copy that differs and a copy with no source are counted; a source row with no copy
+    [AccessFact] // เข้าสต็อกแล้ว comes from the copy; a copy that differs and a copy with no source are counted; a source row with no copy
     public async Task The_stocked_status_comes_from_the_transferred_copy()
     {
         var report = await RunAsync(Save(Standard()));
@@ -92,7 +92,7 @@ public sealed class ProductionReportMigrationTests(MigrationDbFixture db) : IDis
         Assert.Contains(report.Notes, n => n.StartsWith("สำเนา P_REP (ถึงสต็อก) 4 แถว: ตรงกับต้นทาง 2 แถว") && n.Contains("ไม่ตรงกับต้นทาง (แก้หลังโอนหรือไม่มีต้นทางตั้งแต่ปี 2568) 2 แถว") && n.Contains("แถวต้นทาง 4 แถวไม่อยู่ในสำเนา"));
     }
 
-    [Fact] // a product that is not in the register or a malformed shift: the line is kept, the field blank, and reported
+    [AccessFact] // a product that is not in the register or a malformed shift: the line is kept, the field blank, and reported
     public async Task Values_that_are_not_in_the_registers_are_left_blank_and_reported()
     {
         var report = await RunAsync(Save(Standard()));
@@ -104,7 +104,7 @@ public sealed class ProductionReportMigrationTests(MigrationDbFixture db) : IDis
         Assert.Contains(report.Exceptions, e => e.Table == "P_REPไดคาสท์" && e.Problem.Contains("กะ 'ก'"));
     }
 
-    [Fact] // run again: the same reports, once
+    [AccessFact] // run again: the same reports, once
     public async Task Runs_again_with_the_same_result()
     {
         var source = Save(Standard());
@@ -117,7 +117,7 @@ public sealed class ProductionReportMigrationTests(MigrationDbFixture db) : IDis
         Assert.Equal(3, again.Lines.Count);
     }
 
-    [Fact] // the machine is kept line by line: an unknown code is listed and left blank
+    [AccessFact] // the machine is kept line by line: an unknown code is listed and left blank
     public async Task The_machine_of_each_line_is_checked()
     {
         var file = Standard();
@@ -131,7 +131,7 @@ public sealed class ProductionReportMigrationTests(MigrationDbFixture db) : IDis
         Assert.True(report.Tables.All(t => t.Balanced));
     }
 
-    [Fact] // MARK1 = Y (any case) is the QA's mark (SCR-12): kept as the user left it, counted in a note
+    [AccessFact] // MARK1 = Y (any case) is the QA's mark (SCR-12): kept as the user left it, counted in a note
     public async Task The_qa_mark_is_kept()
     {
         var file = Standard();

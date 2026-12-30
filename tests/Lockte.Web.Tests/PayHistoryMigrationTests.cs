@@ -82,7 +82,7 @@ public sealed class PayHistoryMigrationTests(MigrationDbFixture db) : IDisposabl
 
     private Task<IReadOnlyList<EmployeePay>> PayOfAsync(PayPeriodDto period) => ReadAsync(s => s.Get<PayPeriodDirectory>().GetPayAsync(period.Id));
 
-    [Fact]
+    [AccessFact]
     public async Task Pay_of_every_period_started_or_paid_from_2568_is_loaded_into_its_period_and_counted()
     {
         var historyBefore = await HistoryCountAsync();
@@ -142,7 +142,7 @@ public sealed class PayHistoryMigrationTests(MigrationDbFixture db) : IDisposabl
             report.Exceptions.Where(e => e.Action == "โหลดเป็น 0").Select(e => e.Key).Order());
     }
 
-    [Fact] // ลบแล้วโหลดใหม่ รันซ้ำได้
+    [AccessFact] // ลบแล้วโหลดใหม่ รันซ้ำได้
     public async Task A_second_run_loads_the_same_results_again()
     {
         await RunAsync();
@@ -153,7 +153,7 @@ public sealed class PayHistoryMigrationTests(MigrationDbFixture db) : IDisposabl
         Assert.Equal(2, Assert.Single(report.Tables, t => t.LegacyTable == OrphanPayEmployeeMigration.CountTable).InDatabase); // the stand-ins are deleted and made again
     }
 
-    [Fact] // the stand-in is only for the pay results: the legacy had no EMPLO row, so no list, form or register shows it (decided 2026-10-25)
+    [AccessFact] // the stand-in is only for the pay results: the legacy had no EMPLO row, so no list, form or register shows it (decided 2026-10-25)
     public async Task A_stand_in_is_hidden_from_every_list_and_register_but_counted_in_the_pay_reports()
     {
         var historyBefore = await HistoryCountAsync();
@@ -186,7 +186,7 @@ public sealed class PayHistoryMigrationTests(MigrationDbFixture db) : IDisposabl
         Assert.Equal(historyBefore, await HistoryCountAsync());
     }
 
-    [Fact] // a screen cannot open, change or resign the stand-in
+    [AccessFact] // a screen cannot open, change or resign the stand-in
     public async Task A_stand_in_cannot_be_changed_on_a_screen()
     {
         await RunAsync();
@@ -202,7 +202,7 @@ public sealed class PayHistoryMigrationTests(MigrationDbFixture db) : IDisposabl
         Assert.False(clash.Succeeded); // the code stays taken
     }
 
-    [Fact]
+    [AccessFact]
     public async Task Without_an_orphan_code_no_stand_in_is_made()
     {
         var source = Path.Combine(work.FullName, "plain.accdb");

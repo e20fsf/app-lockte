@@ -86,7 +86,7 @@ public sealed class OrderHistoryMigrationTests(MigrationDbFixture db) : IDisposa
 
     private Task<SalesOrderDto?> OrderAsync(string number) => AsAsync(s => s.Get<SalesOrderDirectory>().FindByNumberAsync(number));
 
-    [Fact]
+    [AccessFact]
     public async Task Merges_the_backorder_with_the_history_into_one_line_with_two_sets_of_values()
     {
         var report = await RunAsync(Save(Standard()));
@@ -108,7 +108,7 @@ public sealed class OrderHistoryMigrationTests(MigrationDbFixture db) : IDisposa
         Assert.Contains(report.Notes, n => n.StartsWith("ORDER: มูลค่าที่เก็บไว้ไม่ตรงจำนวน×ราคา 1 แถว"));
     }
 
-    [Fact]
+    [AccessFact]
     public async Task A_number_several_customers_used_keeps_one_order_and_renumbers_the_others()
     {
         var report = await RunAsync(Save(Standard()));
@@ -125,7 +125,7 @@ public sealed class OrderHistoryMigrationTests(MigrationDbFixture db) : IDisposa
         Assert.Contains(report.Notes, n => n.Contains("แถวมีวันที่หลายวัน"));
     }
 
-    [Fact]
+    [AccessFact]
     public async Task A_delivery_is_tied_to_the_order_of_its_number_and_customer()
     {
         await RunAsync(Save(Standard()));
@@ -144,7 +144,7 @@ public sealed class OrderHistoryMigrationTests(MigrationDbFixture db) : IDisposa
         Assert.Contains(deliveries, d => d.OrderNo == "07-67-0100" && d.DeliveryDate == new DateOnly(2025, 2, 1) && !d.Complete);
     }
 
-    [Fact]
+    [AccessFact]
     public async Task Reports_the_rows_it_cannot_take_and_balances_every_count()
     {
         var report = await RunAsync(Save(Standard()));
@@ -167,7 +167,7 @@ public sealed class OrderHistoryMigrationTests(MigrationDbFixture db) : IDisposa
         Assert.Null(await OrderAsync("08-69-0009")); // nothing left to deliver and not in the history
     }
 
-    [Fact]
+    [AccessFact]
     public async Task The_monthly_totals_match_the_source_and_the_database()
     {
         var report = await RunAsync(Save(Standard()));
@@ -184,7 +184,7 @@ public sealed class OrderHistoryMigrationTests(MigrationDbFixture db) : IDisposa
         Assert.Equal(40d, report.MonthlyTotals.Single(m => m.Table == "ODD" && m.Month == "2026-03" && m.Measure == "ค้างส่ง จำนวน").InDatabase);
     }
 
-    [Fact]
+    [AccessFact]
     public async Task Runs_again_with_the_same_result_and_writes_no_row_history()
     {
         var source = Save(Standard());
@@ -206,7 +206,7 @@ public sealed class OrderHistoryMigrationTests(MigrationDbFixture db) : IDisposa
         Assert.True(File.Exists(Path.Combine(work.FullName, "second", MigrationReport.MonthlyFile)));
     }
 
-    [Fact] // a delivery with no line number is still a delivery: loaded with line 0 and reported, not left out
+    [AccessFact] // a delivery with no line number is still a delivery: loaded with line 0 and reported, not left out
     public async Task A_delivery_without_a_line_number_is_loaded_with_line_zero()
     {
         var file = Standard();

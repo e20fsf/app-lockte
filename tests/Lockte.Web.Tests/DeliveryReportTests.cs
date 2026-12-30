@@ -115,7 +115,7 @@ public sealed class DeliveryReportTests(LocalDbFixture db)
         Assert.Equal((4, 3100m, 7m, 3, 3), (report.Rows, report.Amount, report.Boxes, report.Invoices, report.Orders));
 
         var html = await HtmlAsync<DeliveryReportView>(report);
-        Assert.Contains("<td><b>รวม</b></td><td colspan=\"3\">3 รายการ</td>", html);
+        Assert.Matches("<td><b>รวม</b></td>\\s*<td colspan=\"3\">3 รายการ</td>", html);
         Assert.Contains("รวมทั้งหมด", html);
         Assert.Contains("บิล 3 ใบ", html);
         Assert.Contains("SALE ORDER 3 ใบ", html);
