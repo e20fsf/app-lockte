@@ -73,7 +73,7 @@ public sealed class StockMigrationTests(MigrationDbFixture db) : IDisposable
 
     private static TableCount Table(MigrationReport report, string legacyTable) => report.Tables.Single(t => t.LegacyTable == legacyTable);
 
-    [Fact]
+    [AccessFact]
     public async Task Moves_the_ledger_closed_and_open_and_balances_every_count()
     {
         var report = await RunAsync(Save(Standard()));
@@ -92,7 +92,7 @@ public sealed class StockMigrationTests(MigrationDbFixture db) : IDisposable
         Assert.Equal(89m, balances["G1002"]);  // 60 + 25 (counted twice, Q-47: not removed) + 3 + 1
     }
 
-    [Fact] // closed entries carry the cut that closed them; the opening of the earlier cut is closed by the next one, the latest is open
+    [AccessFact] // closed entries carry the cut that closed them; the opening of the earlier cut is closed by the next one, the latest is open
     public async Task Closed_entries_are_marked_with_the_cut_that_closed_them()
     {
         await RunAsync(Save(Standard()));
@@ -111,7 +111,7 @@ public sealed class StockMigrationTests(MigrationDbFixture db) : IDisposable
         Assert.DoesNotContain(all, e => e.Date == new DateOnly(2024, 12, 31)); // before 2025: not moved
     }
 
-    [Fact] // the history of the cuts is what RPT-14 reads
+    [AccessFact] // the history of the cuts is what RPT-14 reads
     public async Task The_opening_balance_of_each_cut_is_kept_as_history()
     {
         await RunAsync(Save(Standard()));
@@ -125,7 +125,7 @@ public sealed class StockMigrationTests(MigrationDbFixture db) : IDisposable
         Assert.Equal((100m, 120m), (first.Balances[new DateOnly(2025, 6, 30)], first.Balances[new DateOnly(2025, 12, 31)]));
     }
 
-    [Fact] // a kind that is not pd/tr/opening becomes a hand entry with what was typed kept in the remark; a hand entry keeps its remark
+    [AccessFact] // a kind that is not pd/tr/opening becomes a hand entry with what was typed kept in the remark; a hand entry keeps its remark
     public async Task The_kind_of_an_entry_is_kept_apart_from_the_remark()
     {
         var report = await RunAsync(Save(Standard()));
@@ -143,7 +143,7 @@ public sealed class StockMigrationTests(MigrationDbFixture db) : IDisposable
         Assert.Contains(report.Exceptions, e => e.Table == "P_ADDST" && e.Problem.Contains("de"));
     }
 
-    [Fact] // Q-47: found and reported every time; left out only when asked
+    [AccessFact] // Q-47: found and reported every time; left out only when asked
     public async Task Production_counted_twice_is_reported_and_removed_only_when_asked()
     {
         var source = Save(Standard());
@@ -160,7 +160,7 @@ public sealed class StockMigrationTests(MigrationDbFixture db) : IDisposable
         Assert.Equal(6, Table(removed, "P_ST").Loaded);
     }
 
-    [Fact] // the usage of the open period and the total at each cut date; a temporary row, a mold not in the register and a repeated cut row are listed
+    [AccessFact] // the usage of the open period and the total at each cut date; a temporary row, a mold not in the register and a repeated cut row are listed
     public async Task Moves_the_mold_usage_and_the_totals_of_the_cuts()
     {
         var file = Standard();
@@ -190,7 +190,7 @@ public sealed class StockMigrationTests(MigrationDbFixture db) : IDisposable
         Assert.Equal([(5000, true), (200, false)], rows.Select(r => (r.Shots, r.IsOpening)));
     }
 
-    [Fact] // run again: the same ledger, once
+    [AccessFact] // run again: the same ledger, once
     public async Task Runs_again_with_the_same_result()
     {
         var source = Save(Standard());

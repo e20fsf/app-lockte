@@ -55,7 +55,7 @@ public sealed class FullMigrationTests(MigrationDbFixture db) : IDisposable
         return file.Save(Path.Combine(work.FullName, "เงินสดย่อย.accdb"));
     }
 
-    [Fact] // เงินสดย่อย is the third program of the one command: after the order program, with its own folder of reports, run again with the same counts
+    [AccessFact] // เงินสดย่อย is the third program of the one command: after the order program, with its own folder of reports, run again with the same counts
     public async Task Runs_the_petty_cash_program_as_the_third_step_and_again_with_the_same_counts()
     {
         var (employee, order, _) = Files();
@@ -78,7 +78,7 @@ public sealed class FullMigrationTests(MigrationDbFixture db) : IDisposable
         Assert.Contains("เงินสดย่อย.accdb", info);
     }
 
-    [Fact]
+    [AccessFact]
     public async Task A_petty_cash_file_that_is_not_access_stops_the_run_before_anything_is_deleted()
     {
         var (employee, order, _) = Files();
@@ -91,7 +91,7 @@ public sealed class FullMigrationTests(MigrationDbFixture db) : IDisposable
         Assert.False(Directory.Exists(Output("bad")) && Directory.EnumerateFileSystemEntries(Output("bad")).Any()); // nothing was run
     }
 
-    [Fact] // one command: the employee program, then the order program; one report; run again, the same counts
+    [AccessFact] // one command: the employee program, then the order program; one report; run again, the same counts
     public async Task Runs_both_programs_with_one_report_and_runs_again_with_the_same_result()
     {
         var (employee, order, definitions) = Files();
@@ -112,7 +112,7 @@ public sealed class FullMigrationTests(MigrationDbFixture db) : IDisposable
         Assert.True(Directory.Exists(Path.Combine(Output("first"), "02-order")));
     }
 
-    [Fact] // the QA specs are the third step when the folder of definitions is given
+    [AccessFact] // the QA specs are the third step when the folder of definitions is given
     public async Task The_qa_specs_are_the_third_step_when_the_definitions_are_given()
     {
         var (employee, order, definitions) = Files();
@@ -124,7 +124,7 @@ public sealed class FullMigrationTests(MigrationDbFixture db) : IDisposable
         Assert.True(File.Exists(Path.Combine(Output(), "03-qa-spec", "row-counts.csv")));
     }
 
-    [Fact] // a file that is not the one asked for stops the run before anything is deleted, with the reason in words
+    [AccessFact] // a file that is not the one asked for stops the run before anything is deleted, with the reason in words
     public async Task A_file_that_is_not_an_access_copy_stops_the_run_with_a_clear_message()
     {
         var (employee, _, definitions) = Files();
@@ -146,7 +146,7 @@ public sealed class FullMigrationTests(MigrationDbFixture db) : IDisposable
         Assert.Contains("ไม่พบไฟล์", missing.Message);
     }
 
-    [Fact] // the go-live flag: the tool does not run on a database marked as in use; the mark is by the program and is dropped by hand
+    [AccessFact] // the go-live flag: the tool does not run on a database marked as in use; the mark is by the program and is dropped by hand
     public async Task A_database_marked_as_live_is_not_migrated_again()
     {
         var (employee, order, definitions) = Files();

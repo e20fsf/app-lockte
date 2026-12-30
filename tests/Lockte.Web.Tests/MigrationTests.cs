@@ -31,7 +31,7 @@ public sealed class MigrationTests(MigrationDbFixture db) : IDisposable
         return await read(scope);
     }
 
-    [Fact]
+    [AccessFact]
     public async Task Loads_the_master_data_from_a_copy_without_touching_the_source_file()
     {
         var source = Save(FakeLegacyFile.Standard());
@@ -108,7 +108,7 @@ public sealed class MigrationTests(MigrationDbFixture db) : IDisposable
             Assert.True(File.Exists(Path.Combine(work.FullName, "out", file)), file);
     }
 
-    [Fact]
+    [AccessFact]
     public async Task Each_run_deletes_and_loads_again_with_the_same_result()
     {
         var source = Save(FakeLegacyFile.Standard());
@@ -124,7 +124,7 @@ public sealed class MigrationTests(MigrationDbFixture db) : IDisposable
             Assert.Equal(File.ReadAllText(Path.Combine(work.FullName, "first", file)), File.ReadAllText(Path.Combine(work.FullName, "second", file)));
     }
 
-    [Fact]
+    [AccessFact]
     public async Task The_code_map_gives_codes_and_names_to_legacy_values()
     {
         var legacy = FakeLegacyFile.Standard();
@@ -164,7 +164,7 @@ public sealed class MigrationTests(MigrationDbFixture db) : IDisposable
         Assert.Contains(report.CodeMapUsed, u => u is { Kind: CodeKinds.Customer, Legacy: "S", FromMap: false });
     }
 
-    [Fact]
+    [AccessFact]
     public async Task Rows_that_cannot_be_loaded_as_they_are_go_to_the_DQ_report()
     {
         var legacy = FakeLegacyFile.Standard()
@@ -221,7 +221,7 @@ public sealed class MigrationTests(MigrationDbFixture db) : IDisposable
         Assert.Contains(report.Tables, t => t is { LegacyTable: "SUNDAY", SourceRows: 7, Rejected: 4, Loaded: 3 });
     }
 
-    [Fact]
+    [AccessFact]
     public async Task The_load_writes_no_change_history()
     {
         var source = Save(FakeLegacyFile.Standard());

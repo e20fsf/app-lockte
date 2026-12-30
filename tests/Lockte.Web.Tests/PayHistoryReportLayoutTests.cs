@@ -63,7 +63,7 @@ public sealed class PayHistoryReportLayoutTests
         Assert.DoesNotContain("<p class=\"sub\">", html);
         Assert.True(html.IndexOf("แผนก ทั้งหมด", StringComparison.Ordinal) < html.IndexOf("<tbody>", StringComparison.Ordinal));
         Assert.Matches("<thead>\\s*<tr><th class=\"dept\"[^>]*>แผนก ทั้งหมด", html);
-        Assert.Contains("<col style=\"width:12%\" />", html);
+        Assert.Contains("<col style=\"width:12%\">", html, StringComparison.Ordinal);
     }
 
     [Fact] // สรุปบัญชีคำนวณค่าจ้าง: Σค่าจ้าง; หัวตามถึงวันที่ (ปุ่ม "พิมพ์สรุป (ต้นทุน)" เอาออกแล้ว, UAT-23)

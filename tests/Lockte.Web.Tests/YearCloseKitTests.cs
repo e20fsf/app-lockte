@@ -82,7 +82,7 @@ public sealed class YearCloseKitTests : IDisposable
             Execute(connection, Statements(file)[0]);
     }
 
-    [Fact] // the exact twins and the row whose quantity differs (decided by the user, 28 Oct 2026) go, each with its backup; the others stay
+    [AccessFact] // the exact twins and the row whose quantity differs (decided by the user, 28 Oct 2026) go, each with its backup; the others stay
     public void The_exact_twins_and_the_row_with_a_different_quantity_in_the_range_are_deleted_with_a_backup()
     {
         var path = BuildCopy();
@@ -101,7 +101,7 @@ public sealed class YearCloseKitTests : IDisposable
         }
     }
 
-    [Fact] // the report of the products whose balance changed: before, after and the difference
+    [AccessFact] // the report of the products whose balance changed: before, after and the difference
     public void The_products_whose_balance_changed_are_listed()
     {
         using var connection = Open(BuildCopy());
@@ -113,7 +113,7 @@ public sealed class YearCloseKitTests : IDisposable
         Assert.Equal([("G1001", 880d, 530d, -350d), ("G2002", 2424d, 0d, -2424d)], changed);
     }
 
-    [Fact] // run again (the kit starts by clearing its own work tables): the second run finds nothing more to delete
+    [AccessFact] // run again (the kit starts by clearing its own work tables): the second run finds nothing more to delete
     public void The_kit_can_be_run_again_and_finds_nothing_more()
     {
         using var connection = Open(BuildCopy());
@@ -126,7 +126,7 @@ public sealed class YearCloseKitTests : IDisposable
         Assert.Equal(0, Convert.ToInt32(Scalar(connection, "SELECT COUNT(*) FROM chk_P_ST_ambiguous_2569")));
     }
 
-    [Fact] // before the row goes the user sees it: the quantity in P_ST (to delete) beside the quantity in P_ADDST (closed, kept)
+    [AccessFact] // before the row goes the user sees it: the quantity in P_ST (to delete) beside the quantity in P_ADDST (closed, kept)
     public void The_row_with_a_different_quantity_is_shown_with_both_quantities_before_it_is_deleted()
     {
         using var connection = Open(BuildCopy());

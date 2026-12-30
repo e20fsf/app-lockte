@@ -142,7 +142,7 @@ public sealed class ComparisonTests(MigrationDbFixture db) : IDisposable
     }
 
     /// <summary>A migrated made-up database and a baseline of the same data: all eight checks pass; the baseline row of a product that is not in the register is set aside with its reason; a baseline row nobody explains fails.</summary>
-    [Fact]
+    [AccessFact]
     public async Task A_migrated_database_is_compared_with_its_baseline()
     {
         var employee = FakeLegacyFile.Standard().Save(Path.Combine(work.FullName, "พนักงาน.accdb"));

@@ -21,7 +21,7 @@ public sealed class PurchStockMigrationTests(MigrationDbFixture db) : IDisposabl
 
     private static string Unique() => Guid.NewGuid().ToString("N")[..5].ToUpperInvariant();
 
-    [Fact]
+    [AccessFact]
     public async Task The_balance_of_every_material_is_the_sum_of_its_rows_and_the_odd_rows_are_reported()
     {
         var tag = Unique()[..4]; // PD_C of the cut table is Text(6): the codes are tag + 1 letter

@@ -62,7 +62,7 @@ public sealed class PurchHistoryMigrationTests(MigrationDbFixture db) : IDisposa
 
     private async Task<int> SupplierAsync(string code, string name) => (await AsAsync(s => s.Get<SupplierRegistry>().SaveAsync(new SupplierInput(null, code, name, null)))).Id!.Value;
 
-    [Fact]
+    [AccessFact]
     public async Task Matches_the_names_to_the_codes_and_reports_the_rest()
     {
         var tag = Unique();

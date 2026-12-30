@@ -22,7 +22,7 @@ public sealed class PurchDocumentMigrationTests(MigrationDbFixture db) : IDispos
 
     private static string Unique() => Guid.NewGuid().ToString("N")[..5].ToUpperInvariant();
 
-    [Fact]
+    [AccessFact]
     public async Task Takes_the_flat_rows_apart_and_works_out_what_was_ordered()
     {
         var tag = Unique();
