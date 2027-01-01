@@ -28,5 +28,4 @@
     }
 
     document.getElementById("components-reconnect-button").addEventListener("click", retry);
-    document.getElementById("components-reload-button").addEventListener("click", () => location.reload());
 })();
