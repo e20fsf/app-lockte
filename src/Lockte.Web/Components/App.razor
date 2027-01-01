@@ -21,16 +21,18 @@
     @* Replaces Blazor's own English "Rejoining the server..." box; js/reconnect.js drives it. *@
     <dialog id="components-reconnect-modal" class="reconnect-box" data-nosnippet>
         @* drawn in the page itself: a picture file could not be fetched while the connection is down *@
-        <div class="reconnect-icon" aria-hidden="true"><svg viewBox="0 0 24 24">@((MarkupString)MudBlazor.Icons.Material.Filled.WifiOff)</svg></div>
-        <p class="components-reconnect-first-attempt-visible components-reconnect-repeated-attempt-visible">
-            <b>การเชื่อมต่อกับเซิร์ฟเวอร์ขาดหาย</b><br />กำลังเชื่อมต่อใหม่ กรุณารอสักครู่…
-        </p>
-        <p class="components-reconnect-failed-visible components-pause-visible components-resume-failed-visible">
-            <b>เชื่อมต่อเซิร์ฟเวอร์ไม่ได้</b><br />ตรวจสอบเครือข่าย แล้วกด "ลองใหม่"<br />หรือ "โหลดหน้าใหม่"<br />ข้อมูลที่ยังไม่ได้กดบันทึกอาจหายไป
-        </p>
-        <div class="reconnect-actions components-reconnect-failed-visible components-pause-visible components-resume-failed-visible">
-            <button type="button" id="components-reconnect-button">ลองใหม่</button>
-            <button type="button" id="components-reload-button">โหลดหน้าใหม่</button>
+        <div class="reconnect-icon waiting components-reconnect-first-attempt-visible components-reconnect-repeated-attempt-visible" aria-hidden="true"><svg viewBox="0 0 24 24">@((MarkupString)MudBlazor.Icons.Material.Filled.Sync)</svg></div>
+        <div class="reconnect-icon components-reconnect-failed-visible components-pause-visible components-resume-failed-visible" aria-hidden="true"><svg viewBox="0 0 24 24">@((MarkupString)MudBlazor.Icons.Material.Outlined.WarningAmber)</svg></div>
+        <div class="components-reconnect-first-attempt-visible components-reconnect-repeated-attempt-visible">
+            <p class="reconnect-title">กำลังเชื่อมต่อใหม่…</p>
+            <p class="reconnect-sub">รอสักครู่ ไม่ต้องปิดหน้านี้</p>
+        </div>
+        <div class="components-reconnect-failed-visible components-pause-visible components-resume-failed-visible">
+            <p class="reconnect-title">เชื่อมต่อระบบไม่ได้</p>
+            <p class="reconnect-sub">กรุณาตรวจสอบเครือข่ายของคุณ<br />ข้อมูลที่ยังไม่ได้กดบันทึกอาจหายไป</p>
+            <p class="reconnect-code">ERR_SERVER_UNREACHABLE</p>
+            @* tries the open page again first, so what was typed stays when the server is back *@
+            <button type="button" id="components-reconnect-button">โหลดใหม่</button>
         </div>
     </dialog>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
